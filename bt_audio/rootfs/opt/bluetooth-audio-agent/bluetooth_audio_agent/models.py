@@ -1,0 +1,240 @@
+from __future__ import annotations
+from datetime import datetime, timezone
+from enum import Enum
+from typing import Any, Literal, Optional
+from uuid import uuid4
+from pydantic import BaseModel, Field, field_validator
+
+
+def now_iso() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+class ZoneState(str, Enum):
+    UNAVAILABLE = 'UNAVAILABLE'
+    PAIRING = 'PAIRING'
+    CONNECTING = 'CONNECTING'
+    CONNECTED_BT = 'CONNECTED_BT'
+    WAITING_FOR_A2DP_SINK = 'WAITING_FOR_A2DP_SINK'
+    ROUTING_AUDIO = 'ROUTING_AUDIO'
+    READY = 'READY'
+    BACKOFF = 'BACKOFF'
+    ERROR = 'ERROR'
+    DISABLED = 'DISABLED'
+
+
+class AudioBackend(str, Enum):
+    AUTO = 'auto'
+    PULSE = 'pulse'
+    ALSA = 'alsa'
+    NULL = 'null'
+
+
+class LossMode(str, Enum):
+    CONTINUE = 'continue'
+    PAUSE_RESUME = 'pause_resume'
+
+
+class SnapclientPolicy(str, Enum):
+    ALWAYS = 'always'
+    WHEN_ENABLED = 'when_enabled'
+    WHEN_SPEAKER_AVAILABLE = 'when_speaker_available'
+    DISABLED = 'disabled'
+
+
+class AudioClassification(str, Enum):
+    CONFIRMED = 'confirmed'
+    PROBABLE = 'probable'
+    UNKNOWN = 'unknown'
+    NOT_AUDIO = 'not_audio'
+
+
+class VolumeMode(str, Enum):
+    AUTO = 'auto'  # chosen from the sink: HW_VOLUME_CTRL -> absolute, otherwise software
+    ABSOLUTE = 'absolute'  # one knob: speaker hardware volume (AVRCP Absolute Volume), snapclient without a mixer
+    SOFTWARE = 'software'  # sink at 100%, software volume in snapclient; speaker buttons independent
+
+
+class Adapter(BaseModel):
+    id: str
+    path: str
+    address: Optional[str] = None
+    name: str = 'Bluetooth adapter'
+    alias: Optional[str] = None
+    powered: bool = False
+    discovering: bool = False
+    pairable: bool = False
+    discoverable: bool = False
+    zone_id: Optional[str] = None
+    warnings: list[str] = Field(default_factory=list)
+
+
+class Device(BaseModel):
+    mac: str
+    name: str = 'Unknown'
+    alias: Optional[str] = None
+    adapter_id: Optional[str] = None
+    paired: bool = False
+    trusted: bool = False
+    connected: bool = False
+    available: bool = False
+    currently_discovered: bool = False
+    battery: Optional[int] = None
+    rssi: Optional[int] = None
+    signal_percent: Optional[int] = None
+    signal_quality: Optional[str] = None
+    signal_updated_at: Optional[str] = None
+    # Signal of the live connection (HCI Read RSSI, link_quality.py); None when not connected or not readable.
+    link_rssi: Optional[int] = None
+    link_percent: Optional[int] = None
+    link_quality: Optional[str] = None
+    link_updated_at: Optional[str] = None
+    audio_classification: AudioClassification = AudioClassification.UNKNOWN
+    audio_profiles: list[str] = Field(default_factory=list)
+    audio_reasons: list[str] = Field(default_factory=list)
+    last_seen: Optional[str] = None
+    last_connected: Optional[str] = None
+    raw: dict[str, Any] = Field(default_factory=dict)
+    # A2DP transport (exists only while connected). None = not known yet.
+    transport_volume_supported: Optional[bool] = None
+    transport_volume: Optional[int] = None
+    transport_state: Optional[str] = None
+    codec: Optional[int] = None
+    # Whether the PulseAudio sink has HW_VOLUME_CTRL (AVRCP Absolute Volume active). Kept between connections.
+    hw_volume: Optional[bool] = None
+
+
+class Zone(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid4()))
+    name: str = ''  # empty = unnamed zone; the MA player is then "BT Audio", "BT Audio 2"… (naming.py)
+    ma_name: Optional[str] = None  # player name in Music Assistant; None/empty = automatic
+    created_at: str = Field(default_factory=now_iso)  # order of the automatic names "BT Audio N"
+    enabled: bool = True
+    adapter_id: str
+    device_mac: str
+    snapserver_host: Optional[str] = None  # None = Snapserver from the BT Audio settings
+    snapserver_port: Optional[int] = None
+    snapclient_id: str = ''
+    music_assistant_player_id: Optional[str] = None
+    audio_backend: AudioBackend = AudioBackend.AUTO
+    audio_device: Optional[str] = None
+    snapclient_policy: SnapclientPolicy = SnapclientPolicy.ALWAYS
+    loss_mode: LossMode = LossMode.CONTINUE
+    pause_group: bool = False
+    state: ZoneState = ZoneState.UNAVAILABLE
+    state_reason: Optional[str] = None
+    sink_name: Optional[str] = None
+    snapclient_pid: Optional[int] = None
+    snapclient_exit_code: Optional[int] = None
+    snapclient_last_error: Optional[str] = None
+    routing_ok: bool = False
+    streaming: bool = False
+    playback_state: str = 'idle'
+    volume: Optional[int] = None
+    music_assistant_available: bool = False
+    retry_count: int = 0
+    manual_disconnect: bool = False
+    updated_at: str = Field(default_factory=now_iso)
+    volume_mode: VolumeMode = VolumeMode.AUTO
+    effective_volume_mode: Optional[VolumeMode] = None
+    snapclient_mixer: Optional[str] = None
+    # Snapshot for resuming after a Music Assistant restart (persisted in state.json).
+    ma_was_playing: bool = False
+    ma_snapshot_at: Optional[str] = None
+
+
+class Settings(BaseModel):
+    schema_version: int = 5
+    snapserver_host: str = '127.0.0.1'
+    snapserver_port: int = 1704
+    pulse_server: str = 'auto'
+    autoconnect: bool = True
+    audio_backend: AudioBackend = AudioBackend.AUTO
+    snapserver_control_port: int = 1705
+    reconnect_interval: int = 5
+    resume_after_ma_restart: bool = True
+    music_assistant_url: str = 'http://127.0.0.1:8095'
+    music_assistant_token: str = ''  # never leaves through the API (public())
+    scan_seconds: int = 30
+    player_name_suffix: str = 'BT'  # "Kitchen BT"; empty = zone name only
+    allow_lan_api: bool = False  # API/panel from the LAN without a login (access.py); default: HA Ingress only
+    signal_unit: Literal['percent', 'db', 'label'] = 'percent'  # how the panel shows signal strength
+    single_device_per_adapter: bool = True  # a second audio device on an adapter is refused / disconnected
+
+    def public(self) -> dict:
+        """Settings for the UI/diagnostics: no MA token, only whether one is set."""
+        data = self.model_dump(exclude={'music_assistant_token'})
+        data['music_assistant_token_set'] = bool(self.music_assistant_token)
+        return data
+
+
+class SettingsUpdate(BaseModel):
+    """PUT /api/v1/settings: omitted fields (None) stay unchanged. Token: None = unchanged, '' = remove."""
+
+    snapserver_host: Optional[str] = None
+    snapserver_port: Optional[int] = Field(None, ge=1, le=65535)
+    snapserver_control_port: Optional[int] = Field(None, ge=1, le=65535)
+    reconnect_interval: Optional[int] = Field(None, ge=2, le=120)
+    resume_after_ma_restart: Optional[bool] = None
+    music_assistant_url: Optional[str] = None
+    music_assistant_token: Optional[str] = None
+    scan_seconds: Optional[int] = Field(None, ge=5, le=120)
+    player_name_suffix: Optional[str] = Field(None, max_length=30)
+    allow_lan_api: Optional[bool] = None
+    signal_unit: Optional[Literal['percent', 'db', 'label']] = None
+    single_device_per_adapter: Optional[bool] = None
+
+
+class DiscoveryStatus(BaseModel):
+    running: bool = False
+    session_id: Optional[str] = None
+    adapter_id: Optional[str] = None
+    transport: str = 'bredr'
+    started_at: Optional[str] = None
+    deadline_epoch: Optional[float] = None
+    remaining_seconds: int = 0
+    paired_audio_count: int = 0
+    new_audio_count: int = 0
+    error: Optional[str] = None
+
+
+class EventItem(BaseModel):
+    ts: str = Field(default_factory=now_iso)
+    level: str = 'info'
+    type: str = 'event'
+    message: str  # English; the panel shows the translation of `code` when it has one
+    code: Optional[str] = None  # i18n key in static/i18n/*.json: events.<code>
+    zone_id: Optional[str] = None
+    data: dict[str, Any] = Field(default_factory=dict)
+
+
+class ZoneCreate(BaseModel):
+    name: str = ''
+    ma_name: Optional[str] = None
+    enabled: bool = True
+    adapter_id: str
+    device_mac: str
+    snapserver_host: Optional[str] = None  # None = Snapserver from the BT Audio settings
+    snapserver_port: Optional[int] = None
+    music_assistant_player_id: Optional[str] = None
+    audio_backend: AudioBackend = AudioBackend.AUTO
+    audio_device: Optional[str] = None
+    snapclient_policy: SnapclientPolicy = SnapclientPolicy.ALWAYS
+    loss_mode: LossMode = LossMode.CONTINUE
+    pause_group: bool = False
+    volume_mode: VolumeMode = VolumeMode.AUTO
+
+    @field_validator('name')
+    @classmethod
+    def strip_name(cls, v):
+        return v.strip()
+
+    @field_validator('ma_name')
+    @classmethod
+    def blank_ma_name_is_auto(cls, v):
+        return (v or '').strip() or None
+
+    @field_validator('device_mac')
+    @classmethod
+    def upper_mac(cls, v):
+        return v.upper()

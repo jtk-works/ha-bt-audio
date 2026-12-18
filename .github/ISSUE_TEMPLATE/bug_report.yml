@@ -1,0 +1,52 @@
+name: Bug report
+description: Something in BT Audio does not work as expected.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. Please check the **Troubleshooting** section in the add-on's Documentation tab first.
+  - type: input
+    id: version
+    attributes:
+      label: BT Audio version
+      description: Shown in the panel header and on the add-on page.
+    validations:
+      required: true
+  - type: input
+    id: ha
+    attributes:
+      label: Home Assistant
+      description: Installation type and versions (Settings → About), e.g. "HAOS 16.3, Core 2026.12, Music Assistant 2.9".
+    validations:
+      required: true
+  - type: input
+    id: adapter
+    attributes:
+      label: Bluetooth adapter(s)
+      description: Built-in or USB, model if known.
+  - type: input
+    id: speaker
+    attributes:
+      label: Speaker(s)
+      description: Brand and model.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+  - type: textarea
+    id: events
+    attributes:
+      label: Events and add-on log
+      description: |
+        The Events log from the panel (☰) and the add-on log (Settings → Add-ons → BT Audio → Log) around the problem.
+        Optional: with ⚙ Settings → "API access from the local network" enabled, attach
+        `http://<home-assistant>:8765/api/v1/diagnostics/bundle` (it never contains the Music Assistant token),
+        then switch local network access off again.
+      render: text

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="250" height="100" viewBox="0 0 250 100">
+  <!-- BT Audio logo: the icon on the left, the name on the right; solid background works in light and dark themes. -->
+  <rect width="250" height="100" fill="#1d2228"/>
+  <rect width="8" height="100" fill="#3fbf83"/>
+  <g transform="translate(14,10) scale(0.625)">
+    <rect x="38" y="18" width="56" height="92" fill="none" stroke="#fff" stroke-width="6"/>
+    <polyline points="59,36 73,50 66,57 66,23 73,30 59,44" fill="none" stroke="#4c9bff" stroke-width="4.5" stroke-linejoin="miter" stroke-linecap="square"/>
+    <circle cx="66" cy="82" r="16" fill="none" stroke="#fff" stroke-width="6"/>
+    <circle cx="66" cy="82" r="4" fill="#fff"/>
+  </g>
+  <text x="96" y="56" fill="#fff" font-family="Segoe UI, system-ui, sans-serif" font-weight="700" font-size="32">BT Audio</text>
+  <text x="97" y="74" fill="#98a1ad" font-family="Segoe UI, system-ui, sans-serif" font-weight="600" font-size="9.5" letter-spacing="1.2">BLUETOOTH SPEAKERS</text>
+</svg>

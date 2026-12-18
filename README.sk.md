@@ -1,0 +1,140 @@
+# BT Audio pre Home Assistant
+
+[![Pridať repozitár do Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fjtk-works%2Fha-bt-audio)
+[![Licencia: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
+
+🌐 [English](README.md) · [Čeština](README.cs.md) · [Dansk](README.da.md) · [Deutsch](README.de.md) · [Español](README.es.md) ·
+[Français](README.fr.md) · [Italiano](README.it.md) · [Magyar](README.hu.md) · [Nederlands](README.nl.md) ·
+[Polski](README.pl.md) · [Português](README.pt.md) · [Română](README.ro.md) · **Slovenčina** ·
+[Suomi](README.fi.md) · [Svenska](README.sv.md)
+
+*Strojový preklad anglického README – opravy sú vítané.*
+
+Doplnok pre Home Assistant, ktorý z reproduktorov Bluetooth (A2DP) robí **prehrávače Snapcast / Music Assistant**.
+Spárujte reproduktor v paneli, dajte mu názov zóny a v Music Assistant sa objaví ako prehrávač, napríklad
+„Kuchyňa BT“. Netreba inštalovať žiadnu integráciu: všetko beží v doplnku a v jeho paneli na bočnom paneli.
+
+![Panel BT Audio](docs/images/panel-en.png)
+
+## Funkcie
+
+- **Pridávanie a párovanie reproduktorov v paneli**: hľadanie, párovanie a pripojenie bez SSH a `bluetoothctl`.
+- **Jeden reproduktor = jeden prehrávač** v Music Assistant (samostatný snapclient pre každý adaptér Bluetooth).
+- **Jeden ovládač hlasitosti**: posuvník v Music Assistant a tlačidlá reproduktora zostávajú synchronizované
+  (AVRCP Absolute Volume).
+- **Tlačidlá reproduktora ovládajú Music Assistant**: Prehrať/Pozastaviť, Ďalej, Späť.
+- **Automatické pripojenie** po zapnutí reproduktora a **obnovenie prehrávania** po reštarte alebo aktualizácii Music
+  Assistant.
+- **Sila signálu** každého pripojeného reproduktora v percentách, v dB alebo slovným popisom.
+- **Jedno zvukové zariadenie na adaptér**: druhý reproduktor alebo telefón na tom istom adaptéri by zdieľal jeho
+  šírku pásma a spôsoboval výpadky, preto to BT Audio odmietne a upozorní vás (dá sa vypnúť).
+- **Panel vo vašom jazyku**: riadi sa jazykom vášho profilu Home Assistant (15 európskych jazykov, inak angličtina).
+- **Predvolene bezpečný**: panel a API sú dostupné len cez Home Assistant (Ingress, za prihlásením do HA).
+
+## Požiadavky
+
+| | |
+|---|---|
+| Home Assistant | Home Assistant OS alebo Supervised (doplnky vyžadujú Supervisor); `amd64` alebo `aarch64` |
+| Music Assistant | s poskytovateľom prehrávačov **Snapcast** (stačí jeho vstavaný Snapserver) |
+| Adaptér Bluetooth | jeden adaptér na každý reproduktor, ktorý hrá súčasne (vstavaný alebo USB, podporovaný jadrom HAOS) |
+| Reproduktor | akýkoľvek reproduktor Bluetooth s A2DP; pre spoločný ovládač hlasitosti AVRCP Absolute Volume |
+
+## Inštalácia
+
+1. Kliknite na tlačidlo **Pridať repozitár** vyššie, alebo ho pridajte ručne: Home Assistant → **Nastavenia →
+   Doplnky → Obchod s doplnkami → ⋮ → Repozitáre** → vložte `https://github.com/jtk-works/ha-bt-audio` → **Pridať**.
+2. Nájdite **BT Audio** v obchode s doplnkami a kliknite na **Inštalovať**. Obraz sa zostavuje na vašom zariadení,
+   takže prvá inštalácia trvá niekoľko minút.
+3. Kliknite na **Spustiť**, zapnite **Zobraziť na bočnom paneli** a otvorte **BT Audio** z bočného panela.
+
+## Music Assistant: Snapcast
+
+BT Audio prehráva to, čo Music Assistant posiela svojmu serveru Snapcast. Nastavte to raz:
+
+1. V Music Assistant otvorte **Settings → Players → Player support → Add player support** a zvoľte **Snapcast**.
+   Tým sa spustí vstavaný Snapserver Music Assistant. Voľbu **Use existing Snapserver** (pod Show Advanced Settings)
+   nechajte vypnutú.
+2. V Music Assistant nič ďalšie netreba: Snapweb, Snapdroid ani port 1780 nepotrebujete. Prehrávače sa objavia
+   samy, hneď ako BT Audio zapne reproduktor.
+
+Keď Music Assistant beží ako doplnok na tom istom Home Assistant, predvolené hodnoty BT Audio už zodpovedajú jeho
+Snapserveru: hostiteľ `127.0.0.1`, zvukový port `1704`, riadiaci port `1705`. Ak Music Assistant beží na inom
+počítači, zadajte jeho adresu ako hostiteľa Snapservera.
+
+## Prvé nastavenie
+
+1. **⚙ Nastavenia**: skontrolujte Snapserver (ten z Music Assistant: hostiteľ `127.0.0.1`, zvukový port `1704`,
+   riadiaci port `1705`) a zadajte **token Music Assistant** (Music Assistant → váš používateľský profil → dlhodobý
+   prístupový token).
+2. **＋ Pridať reproduktor**: zvoľte voľný adaptér, prepnite reproduktor do režimu párovania, **Hľadať**,
+   **Spárovať**.
+3. Na karte reproduktora: **Zapnúť v Snapcast / Music Assistant** a zadajte názov zóny, napríklad „Kuchyňa“.
+   V Music Assistant sa objaví prehrávač „Kuchyňa BT“.
+4. V Music Assistant zvoľte prehrávač **Kuchyňa BT** a pustite hudbu. Prehrať/Pozastaviť na reproduktore a ovládač
+   hlasitosti teraz fungujú oboma smermi.
+
+![Nastavenia BT Audio](docs/images/settings-en.png)
+
+Režimy hlasitosti, sila signálu, obnovenie prehrávania, prístup z miestnej siete a riešenie problémov sú opísané na
+karte **Dokumentácia** doplnku ([bt_audio/DOCS.md](bt_audio/DOCS.md), po anglicky).
+
+## Jazyky
+
+Panel používa jazyk vášho profilu Home Assistant. Zmeniť ho môžete v ⚙ Nastavenia → **Jazyk**.
+K dispozícii: Čeština, Dansk, Deutsch, English, Español, Français, Italiano, Magyar, Nederlands, Polski, Português,
+Română, Slovenčina, Suomi, Svenska. Chýbajúci jazyk nahradí angličtina.
+
+Angličtinu a poľštinu píše autor. Ostatné preklady sú strojové, takže opravy sú veľmi vítané: upravte súbor
+v [static/i18n](bt_audio/rootfs/opt/bluetooth-audio-agent/static/i18n) a otvorte pull request, alebo založte
+[hlásenie k prekladu](https://github.com/jtk-works/ha-bt-audio/issues/new?template=translation.yml).
+Pridanie nového jazyka opisuje [CONTRIBUTING.md](CONTRIBUTING.md#adding-a-language).
+
+Toto README je k dispozícii v rovnakých jazykoch. Vzorom je anglická verzia; ostatné sa z nej prekladajú a test
+stráži, aby sledovali každú zmenu.
+
+Samotný Home Assistant zobrazuje popis doplnku, túto dokumentáciu a zoznam zmien len po anglicky: doplnky ich
+nemôžu preložiť.
+
+## Zdroj inštalácie a vaše nastavenia
+
+Home Assistant rozpoznáva doplnok podľa zdroja a slugu (`bt_audio`):
+
+- inštalácia z tohto repozitára GitHub: `<hash>_bt_audio` (hash vychádza z adresy repozitára);
+- ručná kópia do zdieľaného priečinka `/addons`: `local_bt_audio`.
+
+Aktualizácie z rovnakého zdroja zachovajú vaše reproduktory aj nastavenia. **Zmena zdroja** (miestny ↔ GitHub)
+nainštaluje samostatný doplnok s prázdnymi nastaveniami. Spárovania zostanú, pretože sú uložené v Bluetooth
+hostiteľa. V takom prípade zadajte nastavenia znova a použite **Zapnúť v Snapcast** s **rovnakým názvom zóny**:
+snapclient dostane rovnaké id a Music Assistant rozpozná ten istý prehrávač. Obe kópie môžu byť nainštalované, ale
+spustená smie byť len jedna (zdieľajú port 8765 a adaptéry).
+
+## Prechod z Bluetooth Audio Manager (BAM) 3.x
+
+BT Audio má iný slug, takže ho Home Assistant považuje za nový doplnok s prázdnymi nastaveniami.
+
+1. Poznačte si názvy zón (napr. „Kuchyňa“) a token Music Assistant zo starého doplnku.
+2. Zastavte a odinštalujte starý doplnok: dva snapclienty nemôžu zdieľať jeden adaptér.
+3. Nainštalujte BT Audio podľa návodu vyššie a zadajte nastavenia.
+4. Vaše reproduktory sú stále spárované a sú v zozname. Použite **Zapnúť v Snapcast** s **rovnakým názvom zóny**
+   a Music Assistant rozpozná ten istý prehrávač.
+
+## História
+
+Všetko sa začalo adaptérom Bluetooth na USB, ktorý Home Assistant pre staršie jadro nerozpoznal. Verzia 1 bol
+samostatný počítač s Ubuntu a najnovším jadrom, ktorý prijímal zvuk zo Snapcast a posielal ho do reproduktora.
+Verzia 2 sa Ubuntu zbavila, keď jadro Home Assistant OS začalo adaptér podporovať. Verzia 3 preniesla všetko do
+doplnku Home Assistant a BT Audio je jeho prepracovanie s vlastným panelom, napojením na Music Assistant a prekladmi.
+Celá história je v [zozname zmien](bt_audio/CHANGELOG.md).
+
+## Vývoj
+
+Pozrite [CONTRIBUTING.md](CONTRIBUTING.md): miestny simulovaný server bez hardvéru Bluetooth, testy, vydania
+a preklady. REST API opisuje [docs/API.md](docs/API.md).
+
+## Licencia
+
+[GPL-3.0](LICENSE). BT Audio môžete zadarmo používať, skúmať, meniť a zdieľať. Ak šírite upravenú verziu, musí zostať
+pod licenciou GPL-3.0 a s dostupným zdrojovým kódom.
+
+<!-- source: README.md 022e5737a035 -->

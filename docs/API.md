@@ -1,0 +1,51 @@
+# API
+
+Everything is under `/api/v1`, behind the Ingress prefix.
+
+**Access:** only through Home Assistant Ingress (connections from `172.30.32.2`) and locally (`127.0.0.1`).
+From the local network (`http://<home-assistant>:8765`) the API answers `403`, unless ⚙ Settings → "API access from
+the local network" is on (then without a login). `/api/v1/health` is always open. The full state also arrives over
+the WebSocket `/ws` (`{"type": "status", "data": …}` every ~3 s and after every change).
+
+| Method | Path | Description |
+|---|---|---|
+| GET | `/health` | watchdog |
+| GET | `/status` | full state (settings without the Music Assistant token) |
+| GET/PUT | `/settings` | BT Audio settings; PUT: omitted fields are unchanged, `music_assistant_token: ""` removes the token |
+| GET | `/devices/audio?adapter_id=hci1` | paired and new audio speakers |
+| POST | `/discovery/sessions?adapter_id=hci1[&seconds=30]` | BR/EDR scan (default: `scan_seconds` from the settings) |
+| DELETE | `/discovery/sessions/{session_id}` | stop the scan |
+| POST | `/devices/{mac}/pair?adapter_id=hci1` | pair, trust and try to connect (`connected: false` when the adapter already serves another audio device) |
+| POST | `/devices/{mac}/connect`, `/disconnect` `?adapter_id=` | connect / disconnect (connect: 409 `adapter_in_use` while `single_device_per_adapter` is on) |
+| POST | `/devices/{mac}/forget/arm`, `/forget/confirm?remove_zone=true` | forget (two steps; 409 when the speaker has a zone) |
+| GET | `/snapserver/test?host=&port=` | TCP test |
+| GET | `/music-assistant/test` | Music Assistant connection and player matching |
+| GET/POST | `/zones` | zones; POST needs a paired speaker, `name` is optional |
+| PUT/DELETE | `/zones/{id}` | edit (`name`, `ma_name`, `enabled`, …) / delete the zone (the pairing stays) |
+| POST | `/zones/{id}/repair` | restart the zone |
+| POST | `/zones/{id}/volume/{0-100}` | volume through Music Assistant (through Snapserver without it) |
+| POST | `/zones/{id}/playback/{play,pause,next,previous}` | Music Assistant control |
+| GET | `/diagnostics/audio`, `/diagnostics/bluetooth`, `/diagnostics/bundle` | diagnostics (the token is never included) |
+
+## Errors
+
+Errors raised by BT Audio return:
+
+```json
+{"detail": {"code": "speaker_has_zone", "message": "The speaker is used by a zone; confirm removing the zone", "params": {}}}
+```
+
+`code` is stable (the panel translates it as `errors.<code>`), `message` is English, `params` fills the
+placeholders. Request validation errors keep FastAPI's usual format (`detail` is a list).
+
+## Events
+
+Entries in `status.events` and the event log carry `level`, `type`, an English `message`, an optional `zone_id`,
+`data`, and `code` (translated by the panel as `events.<code>`). Entries written by older versions have no `code`.
+
+## Player name
+
+The Music Assistant player name (`player_name` in a zone): `ma_name`, otherwise "<name> <player_name_suffix>"
+(default "Kitchen BT"), and without a name "BT Audio", "BT Audio 2"… BT Audio sets it in Snapserver with
+`Client.SetName`. The player id is `ma_` + the snapclient id without special characters
+(`bam-kitchen` → `ma_bamkitchen`).

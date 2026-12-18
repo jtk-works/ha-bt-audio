@@ -1,0 +1,195 @@
+# BT Audio
+
+BT Audio connects Bluetooth (A2DP) speakers to Music Assistant. Each speaker with a zone gets its own snapclient,
+which Music Assistant shows as a player.
+
+```
+Music Assistant ── Snapserver ── snapclient (one per zone) ── PulseAudio ── Bluetooth adapter ── speaker
+```
+
+## Requirements
+
+- Home Assistant OS or Supervised.
+- Music Assistant with the **Snapcast** player provider. Its built-in Snapserver is fine.
+- **One Bluetooth adapter per speaker that plays at the same time.** You can pair more speakers on one adapter,
+  but only the one with a zone plays.
+- A speaker with A2DP. For the shared volume knob it also needs AVRCP Absolute Volume (most current speakers have it).
+
+## Music Assistant: Snapcast
+
+BT Audio plays what Music Assistant sends to its Snapcast server, so Music Assistant needs the Snapcast provider:
+
+1. Music Assistant → **Settings → Players → Player support → Add player support** → **Snapcast**. This starts
+   Music Assistant's built-in Snapserver.
+2. Leave **Use existing Snapserver** (visible with Show Advanced Settings) switched off. The defaults are fine
+   (buffer 1000 ms, FLAC).
+3. You do not need Snapweb, Snapdroid or port 1780: BT Audio runs the snapclients, and Music Assistant shows each
+   one as a player.
+
+BT Audio's defaults match the built-in Snapserver when Music Assistant is an add-on on the same Home Assistant:
+host `127.0.0.1`, audio port `1704`, control port `1705`. If Music Assistant runs on another machine, use that
+machine's address. An external Snapserver must be version 0.27 or newer, and not 0.30 (Music Assistant's
+requirement).
+
+Good to know:
+
+- Play, pause and skip take about a second to be heard: that is the Snapserver buffer (1000 ms by default).
+- If a speaker is out of sync or goes silent after being unmuted, enable **Send audio to muted clients** in the
+  Snapcast provider settings.
+- Music Assistant emulates pause with stop/resume, so a Snapcast player never shows "paused".
+
+## First setup
+
+1. Open **BT Audio** from the sidebar (enable **Show in sidebar** on the add-on page if it is missing).
+2. **⚙ Settings**
+   - **Snapserver**: for Music Assistant's built-in Snapserver use host `127.0.0.1`, audio port `1704`,
+     control port `1705`. **Test connection** checks it.
+   - **Music Assistant**: leave the address empty for Music Assistant as an add-on on the same machine
+     (`http://127.0.0.1:8095`). Enter a **token**: in Music Assistant open your user profile and create a
+     long-lived access token. Without it, Play/Pause, speaker buttons, the shared volume and resume do not work.
+   - **Player name suffix**: zone "Kitchen" → player "Kitchen BT". Empty = the zone name only.
+3. **＋ Add speaker**: choose a free adapter, put the speaker in pairing mode (usually hold the Bluetooth button
+   until the light blinks fast) and disconnect it from your phone. Click **Scan**, then **Pair**.
+4. On the speaker card click **Enable in Snapcast / Music Assistant** and enter a zone name, for example "Kitchen".
+   The player "Kitchen BT" appears in Music Assistant within a few seconds.
+5. In Music Assistant choose the player **Kitchen BT** and play something.
+
+The header shows the connection to Music Assistant and Snapcast (green = connected) and **Live** when the panel
+receives updates.
+
+## Speaker settings
+
+Open them from the speaker card: **⋮ → ⚙ Settings**.
+
+| Setting | Meaning |
+|---|---|
+| Zone name | Used for the player name and the snapclient id (`bam-<zone name>`). Keep it when you reinstall, so Music Assistant recognises the same player. |
+| Name in Music Assistant | Empty = automatic ("<zone name> <suffix>", or "BT Audio", "BT Audio 2"… without a zone name). A name changed in Music Assistant itself wins. |
+| Zone enabled | Off = no snapclient and no automatic connection; the speaker stays paired. |
+| Volume | See [Volume modes](#volume-modes). |
+| Snapclient | **Always** (default): the player stays in Music Assistant and plays as soon as the speaker is switched on. **Only while the speaker is connected**: the player is unavailable in Music Assistant while the speaker is off. |
+| Advanced | A different Snapserver for this zone, or a manual Music Assistant player id (for example a group). |
+
+**Delete zone** removes only the player; the speaker stays paired. **Forget speaker** removes the pairing.
+
+## Volume modes
+
+| Mode | How it works |
+|---|---|
+| Automatic (recommended) | Hardware when the speaker reports AVRCP Absolute Volume, otherwise software. Chosen after the speaker connects. |
+| Hardware | One knob: the Music Assistant slider sets the speaker volume, and the speaker buttons move the slider. |
+| Software | The speaker is set to 100% on every connection and Music Assistant scales the audio. The speaker buttons work on their own. |
+
+The speaker card shows the active mode.
+
+## Signal strength
+
+The speaker card shows the signal of the live connection (📶). ⚙ Settings → **Show signal strength as** chooses
+**Percent**, **dB** or a **Description** (excellent, good, fair, weak, very weak); all three use the same scale.
+Below 40 % the badge turns orange: a weak signal can cause dropouts.
+
+BlueZ reports signal strength only while scanning, so BT Audio asks the Bluetooth adapter directly (HCI Read RSSI)
+every 15 seconds. Per the Bluetooth specification the value is the distance from the receiver's ideal range in dB:
+0 dB = ideal (100 %), each dB below lowers the percentage by 4, and -25 dB or less is 0 %. Some adapters report
+absolute dBm instead (-55 dBm or stronger = 100 %, -100 dBm = 0 %); BT Audio detects that from the value. In the
+scan list the signal comes from the scan itself, in dBm. If an adapter cannot be read, a `signal` event says why
+and the card shows no badge.
+
+## One audio device per adapter
+
+A Bluetooth adapter has one radio. A second speaker, headphones or a phone connected to the same adapter share its
+bandwidth, and the sound of both cuts out. So ⚙ Settings → **One audio device per adapter** is on by default:
+
+- **Connect** on a speaker whose adapter already serves another audio device is refused with a message.
+- After **Pair** on such an adapter the speaker stays paired but is not connected.
+- A device that connects by itself (for example a speaker that reconnects when switched on) is disconnected again.
+  The speaker of the adapter's zone always has priority; without a zone the device that connected first stays.
+  The `adapter` event names both devices, at most once every 10 minutes per device.
+
+Switch the option off only if you want to try two devices on one adapter anyway. BT Audio then connects them and
+shows a warning banner and a note on the card instead.
+
+## Resume after a Music Assistant restart
+
+When Music Assistant restarts or updates, it stops its queues. With ⚙ Settings → **Resume playback after a Music
+Assistant restart or update** enabled (the default), BT Audio starts the zones again that were playing. The same happens after a
+Home Assistant restart. Conditions:
+
+- a valid Music Assistant token;
+- the zone was playing for more than 15 seconds before the restart (stopping the music yourself is remembered);
+- the zone's player appears in Music Assistant within 3 minutes.
+
+The **Events** log (☰ in the header) shows each `resume` decision.
+
+## Speaker buttons
+
+Play/Pause, Next and Previous on the speaker control the zone's Music Assistant player. Many speakers send Play
+right after connecting; BT Audio ignores it, so switching the speaker on does not pause the music.
+
+## Security and local network access
+
+The add-on runs on the host network, but the panel and API answer only through Home Assistant (Ingress, behind the
+HA login). Requests from the local network to port 8765 get `403` and are logged as `security` events.
+`/api/v1/health` stays open for the watchdog.
+
+⚙ Settings → **API access from the local network** opens the API on `http://<home-assistant>:8765` **without a
+login**. Use it only for diagnostics or automations, and switch it off afterwards.
+
+## Troubleshooting
+
+Start with the **Events** log (☰ in the header): scanning, pairing, connecting, Music Assistant and Snapserver all
+report there. The add-on log is under Settings → Add-ons → BT Audio → **Log**.
+
+**Dropouts (the sound cuts out).** The most common cause is one adapter serving two audio devices at once: a second
+speaker, headphones, or a phone connected to Home Assistant over Bluetooth. They share the adapter's bandwidth.
+With [One audio device per adapter](#one-audio-device-per-adapter) on (the default) BT Audio prevents that; with
+it off, it shows a warning banner and a note on the card, and writes an `adapter` event. Disconnect the extra
+device or move it to another adapter. Other causes: a weak signal (see
+[Signal strength](#signal-strength)), USB 3 ports or Wi-Fi on 2.4 GHz next to the adapter (a short USB extension
+cable helps).
+
+**The scan finds nothing.** The list shows only devices confirmed as audio speakers. Put the speaker in pairing
+mode, disconnect it from your phone and wait for the whole scan.
+
+**The speaker is paired with the wrong adapter.** The card shows the adapter (e.g. `hci1`). Use **⋮ → Forget
+speaker**, then **＋ Add speaker** on the right adapter.
+
+**"Player not found in Music Assistant".** Check that the Snapcast dot in the header is green, and that Music
+Assistant uses the same Snapserver as ⚙ Settings. The card shows the expected player id; for a group or a renamed
+player set it in the speaker settings → Advanced.
+
+**The player has the wrong name.** BT Audio sets it through the Snapserver control port (`1705`), so the Snapcast
+dot must be green. Change it in the speaker settings → **Name in Music Assistant**. A name changed in Music
+Assistant itself wins.
+
+**The speaker buttons do not move the Music Assistant slider.** The card says "software volume": the speaker does
+not report its volume (no AVRCP Absolute Volume), so the two cannot be synchronised. Hardware mode also needs the
+Snapserver control connection.
+
+**Too quiet at maximum.** In software mode the speaker is set to 100% on each connection. Also check the player's
+"Volume normalization" in Music Assistant, which lowers loud tracks to a target loudness.
+
+**No resume after a Music Assistant update.** See [the conditions above](#resume-after-a-music-assistant-restart);
+the `resume` events say which one failed.
+
+**Diagnostics.** With local network access enabled, `http://<home-assistant>:8765/api/v1/diagnostics/bundle`
+returns the full state (the Music Assistant token is never included). Attach it to a bug report, then switch local
+network access off again.
+
+## Install source and migration
+
+Installing from GitHub and copying the add-on into `/addons` by hand give two different add-ons in Home Assistant
+(`<hash>_bt_audio` and `local_bt_audio`), each with its own settings. Updates from the same source keep everything.
+After switching sources, or when moving from Bluetooth Audio Manager (BAM) 3.x:
+
+1. Stop and uninstall the old add-on. Only one may run at a time (port 8765, the same adapters).
+2. Enter ⚙ Settings again.
+3. The speakers are still paired (pairing lives in the host's Bluetooth stack). Use **Enable in Snapcast / Music
+   Assistant** with **the same zone name**: the snapclient gets the same id and Music Assistant recognises the same
+   player.
+
+## Languages
+
+The panel follows the language of your Home Assistant profile, with English as the fallback. Change it in
+⚙ Settings → **Language**. Corrections to the machine translations are welcome at
+https://github.com/jtk-works/ha-bt-audio.

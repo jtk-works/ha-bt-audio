@@ -1,0 +1,21 @@
+name: BT Audio
+version: "4.3.0"
+slug: bt_audio
+description: Bluetooth (A2DP) speakers as Snapcast / Music Assistant players
+url: https://github.com/jtk-works/ha-bt-audio
+arch: [amd64, aarch64]
+startup: services
+boot: auto
+init: false
+host_network: true
+host_dbus: true
+audio: true
+apparmor: false
+ingress: true
+ingress_port: 8765
+panel_icon: mdi:speaker-multiple
+panel_title: BT Audio
+watchdog: "http://[HOST]:[PORT:8765]/api/v1/health"
+# All settings live in the BT Audio panel (⚙) and in /data/state.json.
+options: {}
+schema: {}

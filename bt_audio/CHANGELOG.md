@@ -1,0 +1,149 @@
+# Changelog
+
+## 4.3.0
+
+- **One audio device per adapter**, on by default (⚙ Settings). A second speaker, headphones or a phone on the same
+  adapter would share its bandwidth and cause dropouts, so BT Audio no longer allows it: **Connect** is refused with
+  a message, pairing leaves the new device disconnected, and a device that connects by itself is disconnected
+  again. The speaker of the adapter's zone always has priority. Switch the option off to connect two devices
+  anyway; the 4.2.0 warning banner then tells you about it.
+- The README is available in all 15 panel languages. English is the master; a test checks that every translation
+  follows it.
+
+## 4.2.0
+
+- **Signal strength of connected speakers.** BlueZ reports the signal only while scanning, so the card had no
+  signal for a playing speaker. BT Audio now reads it from the adapter every 15 seconds (HCI Read RSSI, no extra
+  add-on permissions) and shows it on the card. ⚙ Settings → **Show signal strength as**: percent, dB or a
+  description (excellent … very weak). A weak signal is highlighted, because it can cause dropouts.
+- **Warning when one adapter serves two audio devices.** A second speaker, headphones or a phone connected to the
+  same adapter shares its bandwidth and causes dropouts. BT Audio now shows a banner and a note on the card, and
+  writes an `adapter` event when it starts and when it is resolved.
+- Documentation: setting up Snapcast in Music Assistant step by step, signal strength, and a dropout checklist.
+- `transport_state` of a disconnected speaker is `none` (was a Polish word).
+
+## 4.1.0
+
+Published on GitHub: add the repository with the **Add repository** button in the README, or by hand at
+`https://github.com/jtk-works/ha-bt-audio`. A copy installed by hand into `/addons` keeps working and keeps its
+settings; switching between the two is described under "Install source and migration" in the Documentation tab.
+
+- **The panel speaks your language**: it follows the language of your Home Assistant profile (15 European
+  languages: Czech, Danish, Dutch, English, Finnish, French, German, Hungarian, Italian, Polish, Portuguese, Romanian,
+  Slovak, Spanish, Swedish), with English as the fallback. Override it in ⚙ Settings → **Language**. Translations
+  other than English and Polish are machine-made; corrections are welcome.
+- **New look**: square cards with a status stripe on the left edge (green = playing / connected, orange =
+  connecting, red = error), flat square controls, and technical data (MAC, adapter, ids) in a monospace font.
+- **Documentation tab and changelog in Home Assistant**: setup, volume modes, resume, security, troubleshooting and
+  migration are now in the add-on's Documentation tab, and this changelog appears in the update dialog.
+- Events and error messages are translated too. The API returns errors as `{code, message, params}` and events
+  carry a `code`; `message` stays in English for logs and other clients (see `docs/API.md`).
+- Speaker signal quality is reported in English (`excellent`, `good`, `fair`, `weak`, `very_weak`).
+- Icon and logo in the add-on store.
+- License: GPL-3.0.
+
+## 4.0.2
+
+- **Security: the panel and API are served only through Home Assistant.** The add-on runs on the host network, so
+  until now the API on port 8765 answered anyone on the local network without a login (for example, anyone could
+  forget or pair a speaker). Now only connections from HA Ingress (Supervisor, `172.30.32.2`) and local ones are
+  accepted; everything else gets 403 and the attempt is logged as a `security` event. `/api/v1/health` stays open
+  for the watchdog.
+- New option ⚙ → Security → **API access from the local network** (off by default), for diagnostics or automations.
+- uvicorn runs without `--proxy-headers`, so an `X-Forwarded-For` header cannot impersonate Ingress.
+
+## 4.0.1
+
+- **Fixed: Play/Pause, speaker buttons, volume and resume after a Music Assistant restart.** BT Audio did not find
+  its own player in Music Assistant: MA builds the player id as `ma_` + the snapclient id without special characters
+  (`bam-kuchnia` → `ma_bamkuchnia`), while the old matching looked for `bam-kuchnia` in the id or in the name, which
+  4.0.0 had changed to "Kuchnia …". Matching now follows MA's rule exactly (or uses the manual "Player ID" from the
+  speaker settings).
+- When MA is connected but the player is missing, the speaker card shows a warning with the expected id.
+- The player name suffix now defaults to **"BT"** ("Kitchen BT"); change it in ⚙ Settings → "Player name suffix".
+- Music Assistant address: an empty field means the default `http://127.0.0.1:8095`; an address without `http://`
+  (e.g. `homeassistant.local:8095`) is completed automatically.
+
+## 4.0.0
+
+New name: **BT Audio** (slug `bt_audio`). For Home Assistant this is a new add-on – see "Migration".
+
+- **Player name in Music Assistant** instead of the container hostname ("local-bluetooth-audio-manager"):
+  "<zone name> Bluetooth" by default, "BT Audio", "BT Audio 2"… without a zone name; a custom name in the speaker
+  settings. Set in Snapserver (`Client.SetName`).
+- **New panel** built around speaker cards: an **＋ Add speaker** tile (scan and pair on a chosen adapter), a card with
+  state, battery, signal, volume and controls, a ⋮ menu (Settings, Connect/Disconnect, Repair, Forget),
+  **Enable in Snapcast / Music Assistant** for a paired speaker, an Events view and a dark mode.
+- **Speaker settings**: zone name, name in MA, enable/disable, volume mode, snapclient policy, Snapserver and MA player.
+- **BT Audio settings in the panel (⚙)** instead of the add-on configuration: Snapserver, Music Assistant (URL, token),
+  reconnecting, resume after an MA restart, scan duration, adapter list. Changes apply without a restart.
+  The MA token is never sent to the browser.
+- A zone no longer needs a name; a zone's Snapserver defaults to the global settings.
+- Security: Bluetooth device names are escaped in the panel (before, a device in range could inject HTML via its name).
+- The version lives only in `config.yaml` (Supervisor passes it to the image); the panel and the Info tab show the
+  same version.
+- Removed the unused `autoconnect` option (behaviour is set by "Zone enabled").
+
+### Migration from Bluetooth Audio Manager for Snapcast 3.x
+
+Uninstall the old add-on, install BT Audio, fill in ⚙ Settings, then on the speaker card click
+**Enable in Snapcast** with the same zone name (e.g. "Kitchen"). Details: the Documentation tab.
+
+## 3.3.1
+
+- **The Play/Pause button on the speaker controls Music Assistant.** BAM registers an AVRCP player in BlueZ (MPRIS,
+  `org.bluez.Media1.RegisterPlayer`) on every adapter. Play/Pause/PlayPause toggles the zone's playback in MA
+  (playing → pause, not playing → play), Next/Previous changes the track. Play within 5 s of connecting only starts
+  playback. The speaker is told the current state (Playing/Paused). Button presses show up as `avrcp` events.
+
+## 3.3.0
+
+In-place update from 3.2.2 (same schema_version=5, no clean install needed).
+
+- **Volume – one knob.** Zone mode `auto`/`absolute`/`software`. When the PulseAudio sink has `HW_VOLUME_CTRL`
+  (AVRCP Absolute Volume), snapclient runs with `--mixer none`, the MA slider drives the speaker's hardware volume
+  and the speaker's buttons move the MA slider (via Snapserver JSON-RPC, port 1705). Without Absolute Volume the sink
+  is set to 100% and the MA slider attenuates in software.
+- Removed double attenuation: the panel slider no longer sets the sink and the MA volume separately.
+- **Resume after a Music Assistant restart/update** (option `resume_after_ma_restart`, on by default): zones that were
+  playing before MA (or BAM/HAOS) restarted get `players/cmd/play`.
+- **Music Assistant:** one persistent WebSocket connection, authentication with the `auth` command (MA does not read
+  the Authorization header on /ws), new `players/cmd/...` command names with a fallback to the old ones.
+- **Reconnecting:** fixed device lookup in the supervisor (adapter|MAC key). A switched-off speaker is polled every
+  `reconnect_interval` s (5 by default) without a growing backoff; the BlueZ `Connected` event wakes the zone at once.
+  No re-routing every 3 s in the READY state. A partial connection gets `ConnectProfile(A2DP)`.
+  Discovery while connecting only when BlueZ does not know the device.
+- snapclient policy `always` unchanged: MA streams all the time, so the speaker plays as soon as it is switched on.
+- Watchdog `/api/v1/health`, panel warnings when MA/Snapserver is unreachable, A2DP transport diagnostics
+  (Volume, codec, HW_VOLUME_CTRL), monitor errors as events, fewer `state.json` writes, `events.jsonl` rotation.
+- Image without unused packages (bluez, pipewire, wireplumber): the host BlueZ (D-Bus) and HA's PulseAudio are used.
+- Hardware-free tests: `tests/test_v33.py`.
+
+## 3.2.2
+
+- Restored the strict audio device filter.
+- Removed non-audio devices from the panel and the counters.
+- Added a persistent list of paired audio speakers per adapter.
+- A paired speaker is found even when it is missing from the current scan results.
+- Added a list of new audio speakers.
+- Devices are keyed by `adapter_id + MAC`.
+- Added Connect, Forget, and a confirmation before removing the zone that uses the device.
+- Discovery refreshes the list every second and reacts to InterfacesAdded/Removed.
+- Updated API, documentation and diagnostics.
+
+## 3.x – fully inside Home Assistant
+
+The bridge became a Home Assistant OS add-on: it uses the host's BlueZ (D-Bus) and HA's PulseAudio, has an Ingress
+panel, and runs one snapclient per adapter ("zone"), each a separate player in Music Assistant. Versions before 3.2.2
+were not published.
+
+## 2.x – native adapter support in Home Assistant
+
+A newer Home Assistant OS kernel added support for the USB Bluetooth adapter, so the Ubuntu host was no longer needed
+and the adapter worked directly in Home Assistant.
+
+## 1.x – external Ubuntu bridge
+
+It started with a USB Bluetooth adapter that Home Assistant could not detect because of its older kernel. The fix was
+a separate Ubuntu machine with the newest kernel: it received audio from Snapcast and sent it to the speaker through
+that adapter.

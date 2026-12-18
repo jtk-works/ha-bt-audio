@@ -1,0 +1,628 @@
+'use strict';
+// BT Audio – Ingress panel. Vanilla JS, no libraries and no build step.
+// The full state arrives over the WebSocket (/ws) every ~3 s and after every change; render() draws the speaker grid.
+// Every text from a device (Bluetooth names!) goes through esc(), and actions go through data-action (no inline JS).
+// Every UI text goes through t()/th() with keys from static/i18n/<lang>.json; en.json is the source and the fallback.
+
+const base = (location.pathname.endsWith('/') ? location.pathname : location.pathname + '/').replace(/\/$/, '');
+const VERSION = new URL(document.currentScript.src).searchParams.get('v') || 'dev';
+const $ = (id) => document.getElementById(id);
+let S = {};               // last status from the backend
+let openMenu = null;      // key of the card whose ⋮ menu is open (survives re-rendering)
+let dragging = false;     // do not redraw the grid while the volume slider is being dragged
+let addAdapter = null;    // adapter chosen in "Add speaker"
+let pairing = null;       // MAC being paired
+
+// ------------------------------------------------------------------ languages
+
+// Native names; a language is available when static/i18n/<code>.json exists.
+const LANGUAGES = {
+  cs: 'Čeština', da: 'Dansk', de: 'Deutsch', en: 'English', es: 'Español', fr: 'Français', it: 'Italiano',
+  hu: 'Magyar', nl: 'Nederlands', pl: 'Polski', pt: 'Português', ro: 'Română', sk: 'Slovenčina', fi: 'Suomi',
+  sv: 'Svenska',
+};
+const LANG_KEY = 'bt_audio.lang';  // 'auto' or a code; per browser (the HA origin's localStorage)
+let LANG = 'en';
+let EN = {};
+let STRINGS = {};
+
+// The panel is an Ingress iframe on the HA origin, so the HA frontend's <html lang> (the user's profile language)
+// is readable. Outside Ingress (LAN access) the parent is another origin and the browser throws SecurityError.
+function haLanguage() {
+  if (window.parent === window) return '';
+  try {
+    return window.parent.document.documentElement.lang || '';
+  } catch (e) {
+    if (e.name === 'SecurityError') return '';
+    throw e;
+  }
+}
+
+const toCode = (tag) => String(tag || '').toLowerCase().split(/[-_]/)[0];
+
+function autoLanguage() {
+  for (const tag of [haLanguage(), ...(navigator.languages || [navigator.language])]) {
+    if (LANGUAGES[toCode(tag)]) return toCode(tag);
+  }
+  return 'en';
+}
+
+function chosenLanguage() {
+  const saved = localStorage.getItem(LANG_KEY);
+  return saved && LANGUAGES[saved] ? saved : autoLanguage();
+}
+
+async function fetchStrings(code) {
+  const response = await fetch(`${base}/static/i18n/${code}.json?v=${encodeURIComponent(VERSION)}`);
+  if (!response.ok) throw new Error(`i18n/${code}.json: HTTP ${response.status}`);
+  return response.json();
+}
+
+async function loadLanguage(code) {
+  if (!Object.keys(EN).length) EN = await fetchStrings('en');
+  try {
+    STRINGS = code === 'en' ? EN : await fetchStrings(code);
+    LANG = code;
+  } catch (e) {
+    console.warn('BT Audio: language not loaded, using English', e);
+    STRINGS = EN;
+    LANG = 'en';
+  }
+  applyI18n();
+}
+
+const hasKey = (key) => key in STRINGS || key in EN;
+
+// Plain-text translation with {param} placeholders.
+function t(key, params = {}) {
+  const text = STRINGS[key] ?? EN[key] ?? key;
+  return text.replace(/\{(\w+)\}/g, (m, p) => (p in params ? String(params[p]) : m));
+}
+
+// Translation as HTML: the text is escaped, the params are inserted as given (the caller escapes them).
+function th(key, params = {}) {
+  return esc(STRINGS[key] ?? EN[key] ?? key).replace(/\{(\w+)\}/g, (m, p) => (p in params ? params[p] : m));
+}
+
+function applyI18n() {
+  document.documentElement.lang = LANG;
+  document.querySelectorAll('[data-i18n]').forEach((el) => { el.textContent = t(el.dataset.i18n); });
+  document.querySelectorAll('[data-i18n-title]').forEach((el) => { el.title = t(el.dataset.i18nTitle); });
+  document.querySelectorAll('[data-i18n-placeholder]').forEach((el) => { el.placeholder = t(el.dataset.i18nPlaceholder); });
+  renderLanguageSelect();
+}
+
+function renderLanguageSelect() {
+  const saved = localStorage.getItem(LANG_KEY) || 'auto';
+  const auto = `<option value="auto">${esc(t('settings.language_auto', { name: LANGUAGES[autoLanguage()] }))}</option>`;
+  const options = Object.entries(LANGUAGES).map(([code, name]) => `<option value="${code}">${esc(name)}</option>`);
+  $('sLang').innerHTML = auto + options.join('');
+  $('sLang').value = LANGUAGES[saved] ? saved : 'auto';
+  // Someone stuck in a language they cannot read still finds the selector by its English name.
+  const label = document.querySelector('label[for="sLang"]');
+  label.textContent = LANG === 'en' ? t('settings.language') : `${t('settings.language')} (Language)`;
+}
+
+// ------------------------------------------------------------------ helpers
+
+function esc(value) {
+  return String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+// API error text: errors.<code> translated, else the English message, else the raw text.
+function errorText(detail, fallback) {
+  if (Array.isArray(detail)) return detail.map((d) => d.msg).join('; ');  // pydantic validation errors
+  if (detail && typeof detail === 'object') {
+    return detail.code && hasKey('errors.' + detail.code) ? t('errors.' + detail.code, detail.params || {}) : detail.message;
+  }
+  return detail || fallback;
+}
+
+async function api(path, options = {}) {
+  const response = await fetch(base + path, options);
+  const text = await response.text();
+  if (!response.ok) {
+    let detail = text;
+    try { detail = JSON.parse(text).detail ?? text; } catch (e) { /* plain text, not JSON */ }
+    throw new Error(errorText(detail, response.statusText));
+  }
+  return text ? JSON.parse(text) : {};
+}
+
+const json = (method, body) => ({ method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+
+let toastTimer = null;
+function toast(message, isError = false) {
+  const el = $('toast');
+  el.textContent = message;
+  el.className = 'toast show' + (isError ? ' error' : '');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.className = 'toast'; }, isError ? 7000 : 3000);
+}
+
+function show(id) { $(id).classList.add('show'); }
+function closeModals() { document.querySelectorAll('.overlay').forEach((o) => o.classList.remove('show')); }
+const key = (adapterId, mac) => `${adapterId}|${String(mac).toUpperCase()}`;
+const numOrNull = (v) => (v === '' || v == null ? null : Number(v));
+
+// ------------------------------------------------------------------ view model
+
+/** Speakers = paired audio devices from all adapters + their zones (a zone without a device is a card too). */
+function speakers() {
+  const items = new Map();
+  for (const d of S.paired_audio_devices || []) items.set(key(d.adapter_id, d.mac), { device: d, zone: null });
+  for (const z of S.zones || []) {
+    const k = key(z.adapter_id, z.device_mac);
+    if (items.has(k)) items.get(k).zone = z;
+    else items.set(k, { device: null, zone: z });
+  }
+  return [...items.entries()].map(([k, v]) => ({ key: k, ...v }))
+    .sort((a, b) => (b.zone ? 1 : 0) - (a.zone ? 1 : 0) || title(a).localeCompare(title(b)));
+}
+
+function title(item) {
+  const d = item.device;
+  return (item.zone && item.zone.name) || (d && (d.alias || d.name)) || (item.zone && item.zone.device_mac) || '?';
+}
+
+const adapterZone = (adapterId) => (S.zones || []).find((z) => z.adapter_id === adapterId && z.enabled);
+
+// [label, class]: the class colours the badge and the card's status stripe (ok / warn / bad / '' = neutral).
+function zoneState(z) {
+  if (!z.enabled) return [t('state.disabled'), ''];
+  if (z.state === 'READY') return [t('state.ready'), 'ok'];
+  if (z.state === 'UNAVAILABLE' && z.state_reason === 'speaker_off_or_out_of_range') return [t('state.speaker_off'), ''];
+  if (z.state === 'UNAVAILABLE' && z.state_reason === 'manual_disconnect') return [t('state.disconnected'), ''];
+  if (z.state === 'ERROR' || z.state === 'BACKOFF') return [t('state.error_retrying'), 'bad'];
+  const busy = {
+    CONNECTING: 'state.connecting', CONNECTED_BT: 'state.connected_bt', WAITING_FOR_A2DP_SINK: 'state.waiting_sink',
+    ROUTING_AUDIO: 'state.routing', PAIRING: 'state.pairing',
+  }[z.state];
+  return [busy ? t(busy) : z.state, 'warn'];
+}
+
+const maConnected = () => !!((S.services || {}).music_assistant || {}).connected;
+
+function playback(z) {
+  if (z.streaming) return t('playback.playing');
+  if (z.playback_state === 'paused') return t('playback.paused');
+  return t('playback.idle');
+}
+
+function volumeLabel(z) {
+  const m = z.effective_volume_mode;
+  if (m === 'absolute') return t('volume.absolute');
+  if (m === 'software') return t('volume.software');
+  return t('volume.pending');
+}
+
+// ------------------------------------------------------------------ rendering
+
+function render() {
+  $('version').textContent = /^\d/.test(S.version || '') ? 'v' + S.version : S.version || '';
+  renderServices();
+  if (!dragging) renderSpeakers();
+  if ($('addModal').classList.contains('show')) renderAddModal();
+  if ($('eventsModal').classList.contains('show')) renderEvents();
+}
+
+function renderServices() {
+  const services = S.services || {};
+  const ma = services.music_assistant || {};
+  const snap = services.snapcast_control || {};
+  $('svcMa').className = 'svc ' + (ma.connected ? 'ok' : 'bad');
+  $('svcMa').title = ma.connected ? t('svc.ma_connected', { version: ma.server_version || '' })
+    : t('svc.ma_error', { error: ma.error || t('svc.not_connected') });
+  $('svcSnap').className = 'svc ' + (snap.connected ? 'ok' : 'bad');
+  $('svcSnap').title = snap.connected ? t('svc.snap_connected') : t('svc.snap_error', { error: snap.error || t('svc.not_connected') });
+  const banners = [];
+  if (ma.connected === false && !(S.settings || {}).music_assistant_token_set) {
+    banners.push(t('banner.ma_no_token'));
+  } else if (ma.connected === false && ma.error) {
+    banners.push(t('banner.ma_error', { error: ma.error }));
+  }
+  for (const s of S.shared_adapters || []) {
+    banners.push(t('banner.adapter_shared', { adapter: s.adapter, count: s.devices.length, devices: s.devices.map((d) => d.name).join(', ') }));
+  }
+  $('banners').innerHTML = banners.map((b) => `<div class="banner">⚠ ${esc(b)}</div>`).join('');
+}
+
+// Signal in the unit chosen in ⚙ (percent, dB or a word). A reading of the live connection wins over a scan.
+function signalInfo(d) {
+  if (d.link_rssi != null) {
+    // Read RSSI is the distance from the golden range in dB; some controllers give absolute dBm (link_quality.py).
+    return { rssi: d.link_rssi, pct: d.link_percent, quality: d.link_quality, unit: d.link_rssi <= -30 ? 'dBm' : 'dB' };
+  }
+  if (d.rssi != null) return { rssi: d.rssi, pct: d.signal_percent, quality: d.signal_quality, unit: 'dBm' };
+  return null;
+}
+
+function signalText(s) {
+  const mode = (S.settings || {}).signal_unit || 'percent';
+  if (mode === 'label' && s.quality) return t('signal.' + s.quality);
+  if (mode === 'percent' && s.pct != null) return `${s.pct}%`;
+  return `${s.rssi} ${s.unit}`;
+}
+
+function signalBadge(d) {
+  const s = signalInfo(d);
+  if (!s) return '';
+  const weak = s.pct != null && s.pct < 40;
+  const title = `${t('badge.signal')}: ${s.rssi} ${s.unit}${weak ? ' – ' + t('badge.signal_weak') : ''}`;
+  return `<span class="badge sig${weak ? ' warn' : ''}" title="${esc(title)}">📶 ${esc(signalText(s))}</span>`;
+}
+
+function deviceBadges(d) {
+  if (!d) return '';
+  const out = [];
+  out.push(d.connected ? `<span class="badge ok">${esc(t('badge.connected'))}</span>` : `<span class="badge">${esc(t('badge.paired'))}</span>`);
+  for (const p of d.audio_profiles || []) out.push(`<span class="badge">${esc(p.replace(' Sink', ''))}</span>`);
+  if (d.battery != null) out.push(`<span class="badge">🔋 ${esc(d.battery)}%</span>`);
+  out.push(signalBadge(d));
+  return out.join('');
+}
+
+function adapterShared(adapterId) {
+  return (S.shared_adapters || []).some((s) => s.adapter === adapterId);
+}
+
+function speakerCard(item) {
+  const { device: d, zone: z } = item;
+  const adapterId = z ? z.adapter_id : d.adapter_id;
+  const mac = z ? z.device_mac : d.mac;
+  const alias = d && z && z.name ? `<span>${esc(d.alias || d.name)}</span> · ` : '';
+  const sub = `${alias}<span class="mono">${esc(mac)} · ${esc(adapterId)}</span>`;
+  const menu = [];
+  if (z) menu.push(`<button data-action="zone-settings">${esc(t('menu.settings'))}</button>`);
+  if (d && !d.connected) menu.push(`<button data-action="connect">${esc(t('menu.connect'))}</button>`);
+  if (d && d.connected && !z) menu.push(`<button data-action="disconnect">${esc(t('menu.disconnect'))}</button>`);
+  if (z) menu.push(`<button data-action="repair">${esc(t('menu.repair'))}</button>`);
+  menu.push(`<button class="danger" data-action="forget">${esc(t('menu.forget'))}</button>`);
+
+  let player;
+  let stateClass = d && d.connected ? 'ok' : '';
+  if (z) {
+    const [label, cls] = zoneState(z);
+    stateClass = cls;
+    const vol = z.volume ?? 50;
+    player = `<div class="player">
+      <div class="row"><span class="badge ${cls}" title="${esc(z.state)} ${esc(z.state_reason || '')}">${esc(label)}</span>
+        <span>${esc(playback(z))}</span>${z.ma_was_playing ? `<span class="sub">${esc(t('card.resume_pending'))}</span>` : ''}</div>
+      <div class="sub">${th('card.in_ma', { name: `<b>${esc(z.player_name)}</b>` })}</div>
+      ${maConnected() && !z.music_assistant_available ? `<div class="note">${th('card.ma_missing', { id: `<code>${esc(z.expected_ma_player_id)}</code>` })}</div>` : ''}
+      <div class="vol"><input type="range" min="0" max="100" value="${esc(vol)}" data-action="volume" aria-label="${esc(t('card.volume'))}">
+        <span>${esc(vol)}%</span></div>
+      <div class="sub">${esc(volumeLabel(z))}</div>
+      <div class="row"><button data-action="play" title="${esc(t('card.play'))}">▶</button><button data-action="pause" title="${esc(t('card.pause'))}">⏸</button>
+        <button class="secondary" data-action="previous" title="${esc(t('card.previous'))}">⏮</button><button class="secondary" data-action="next" title="${esc(t('card.next'))}">⏭</button></div>
+    </div>`;
+  } else {
+    const busy = adapterZone(adapterId);
+    player = busy
+      ? `<div class="player"><div class="note">${esc(t('card.adapter_busy', { adapter: adapterId, name: busy.player_name }))}</div></div>`
+      : `<div class="player"><button data-action="enable">${esc(t('card.enable'))}</button></div>`;
+  }
+
+  const classes = ['card', `st-${stateClass || 'none'}`, z && !z.enabled ? 'off' : ''].join(' ');
+  return `<div class="${classes}" data-key="${esc(item.key)}" data-zone="${esc(z ? z.id : '')}"
+      data-mac="${esc(mac)}" data-adapter="${esc(adapterId)}">
+    <div class="card-head">
+      <div><div class="card-title">${esc(title(item))}</div><div class="sub">${sub}</div></div>
+      <div class="menu-wrap"><button class="icon-btn" data-action="menu" title="${esc(t('menu.more'))}">⋮</button>
+        ${openMenu === item.key ? `<div class="menu">${menu.join('')}</div>` : ''}</div>
+    </div>
+    <div class="badges">${deviceBadges(d)}</div>
+    ${d && d.connected && adapterShared(adapterId) ? `<div class="note">${esc(t('card.adapter_shared'))}</div>` : ''}
+    ${player}
+  </div>`;
+}
+
+function renderSpeakers() {
+  const cards = speakers().map(speakerCard);
+  cards.push(`<button class="add-tile" data-action="open-add"><b>＋</b>${esc(t('card.add'))}</button>`);
+  $('speakers').innerHTML = cards.join('');
+}
+
+function renderAddModal() {
+  const select = $('addAdapter');
+  const adapters = S.adapters || [];
+  if (!addAdapter || !adapters.some((a) => a.id === addAdapter)) {
+    addAdapter = (adapters.find((a) => a.powered && !adapterZone(a.id)) || adapters[0] || {}).id || null;
+  }
+  const options = adapters.map((a) => {
+    const zone = adapterZone(a.id);
+    const extra = !a.powered ? ' – ' + t('add.adapter_off') : zone ? ' – ' + t('add.adapter_used_by', { name: zone.player_name }) : '';
+    return `<option value="${esc(a.id)}" ${a.id === addAdapter ? 'selected' : ''}>${esc(a.id)} · ${esc(a.address || '')}${esc(extra)}</option>`;
+  }).join('');
+  if (select.dataset.html !== options) { select.innerHTML = options; select.dataset.html = options; }
+  $('addAdapterNote').textContent = adapterZone(addAdapter) ? t('add.adapter_busy_note') : '';
+
+  const disc = S.discovery || {};
+  const scanning = disc.running && disc.adapter_id === addAdapter;
+  $('scanBtn').textContent = scanning ? t('add.stop') : t('add.scan', { seconds: (S.settings || {}).scan_seconds || 30 });
+  $('scanBtn').dataset.action = scanning ? 'stop-scan' : 'scan';
+  $('scanBtn').disabled = !addAdapter || (disc.running && !scanning);
+  $('scanState').textContent = scanning ? t('add.scanning', { seconds: disc.remaining_seconds })
+    : disc.running ? t('add.scan_running_on', { adapter: disc.adapter_id }) : disc.error ? t('add.scan_error', { error: disc.error }) : '';
+
+  const fresh = (S.new_audio_devices || []).filter((d) => d.adapter_id === addAdapter);
+  $('newDevices').innerHTML = fresh.map((d) => `<div class="device" data-mac="${esc(d.mac)}" data-adapter="${esc(d.adapter_id)}">
+      <div><b>${esc(d.alias || d.name)}</b><div class="sub"><span class="mono">${esc(d.mac)}</span>${signalInfo(d) ? ' · 📶 ' + esc(signalText(signalInfo(d))) : ''}
+        · ${esc((d.audio_profiles || []).join(', '))}</div></div>
+      <button data-action="pair" ${pairing ? 'disabled' : ''}>${esc(pairing === d.mac ? t('add.pairing') : t('add.pair'))}</button>
+    </div>`).join('') || `<div class="empty">${esc(scanning ? t('add.empty_scanning') : t('add.empty_idle'))}</div>`;
+}
+
+// Events from the backend carry an English message and (since 4.1) a code; translate the code when we know it.
+function eventText(e) {
+  const k = 'events.' + e.code;
+  return e.code && hasKey(k) ? t(k, e.data || {}) : e.message;
+}
+
+function renderEvents() {
+  const onlyWarn = $('evFilter').value === 'warn';
+  const events = (S.events || []).filter((e) => !onlyWarn || e.level === 'warning' || e.level === 'error').slice().reverse();
+  $('events').innerHTML = events.map((e) => {
+    const time = new Date(e.ts).toLocaleTimeString(LANG);
+    const data = e.data && Object.keys(e.data).length ? `<div class="data">${esc(JSON.stringify(e.data))}</div>` : '';
+    return `<div class="ev ${esc(e.level)}"><span class="muted mono">${esc(time)}</span><span class="lvl mono">${esc(e.type)}</span>
+      <span>${esc(eventText(e))}</span>${data}</div>`;
+  }).join('') || `<div class="empty">${esc(t('log.none'))}</div>`;
+}
+
+// ------------------------------------------------------------------ forms
+
+function openZoneSettings(zoneId) {
+  const z = (S.zones || []).find((x) => x.id === zoneId);
+  if (!z) return;
+  const s = S.settings || {};
+  $('zId').value = z.id;
+  $('zoneTitle').textContent = t('zone.title_named', { name: z.player_name || z.name });
+  $('zName').value = z.name || '';
+  $('zMaName').value = z.ma_name || '';
+  updateMaNamePlaceholder();
+  $('zEnabled').checked = z.enabled;
+  $('zVolume').value = z.volume_mode || 'auto';
+  $('zPolicy').value = z.snapclient_policy === 'when_speaker_available' ? 'when_speaker_available' : 'always';
+  $('zHost').value = z.snapserver_host || '';
+  $('zHost').placeholder = s.snapserver_host || '';
+  $('zPort').value = z.snapserver_port || '';
+  $('zPort').placeholder = s.snapserver_port || 1704;
+  $('zMaId').value = z.music_assistant_player_id || '';
+  $('zTest').textContent = '';
+  show('zoneModal');
+}
+
+function updateMaNamePlaceholder() {
+  const name = $('zName').value.trim();
+  const suffix = ((S.settings || {}).player_name_suffix || '').trim();
+  const auto = name ? `${name} ${suffix}`.trim() : 'BT Audio';
+  $('zMaName').placeholder = t('zone.ma_name_auto', { name: auto });
+  $('zMaHint').textContent = t('zone.ma_name_hint', { suffix });
+}
+
+async function saveZone() {
+  const z = S.zones.find((x) => x.id === $('zId').value);
+  const body = {
+    name: $('zName').value, ma_name: $('zMaName').value, enabled: $('zEnabled').checked,
+    adapter_id: z.adapter_id, device_mac: z.device_mac,
+    snapserver_host: $('zHost').value.trim() || null, snapserver_port: numOrNull($('zPort').value),
+    music_assistant_player_id: $('zMaId').value.trim() || null,
+    audio_backend: z.audio_backend, audio_device: z.audio_device, snapclient_policy: $('zPolicy').value,
+    loss_mode: z.loss_mode, pause_group: z.pause_group, volume_mode: $('zVolume').value,
+  };
+  await api('/api/v1/zones/' + z.id, json('PUT', body));
+  closeModals();
+  toast(t('zone.saved'));
+}
+
+async function deleteZone() {
+  const z = S.zones.find((x) => x.id === $('zId').value);
+  if (!confirm(t('zone.delete_confirm', { name: z.player_name }))) return;
+  await api('/api/v1/zones/' + z.id, { method: 'DELETE' });
+  closeModals();
+  toast(t('zone.deleted'));
+}
+
+function openSettings() {
+  const s = S.settings || {};
+  renderLanguageSelect();
+  $('sHost').value = s.snapserver_host || '';
+  $('sPort').value = s.snapserver_port || '';
+  $('sCtrl').value = s.snapserver_control_port || '';
+  $('sMaUrl').value = s.music_assistant_url || '';
+  $('sSuffix').value = s.player_name_suffix ?? '';
+  $('sMaToken').value = '';
+  $('sMaToken').placeholder = s.music_assistant_token_set ? t('settings.token_set') : t('settings.token_missing');
+  $('sReconnect').value = s.reconnect_interval || '';
+  $('sScan').value = s.scan_seconds || '';
+  $('sResume').checked = !!s.resume_after_ma_restart;
+  $('sSignal').value = s.signal_unit || 'percent';
+  $('sSingle').checked = s.single_device_per_adapter !== false;
+  $('sAllowLan').checked = !!s.allow_lan_api;
+  const ma = (S.services || {}).music_assistant || {};
+  $('sMaState').innerHTML = ma.connected ? `<span class="good">${esc(t('settings.ma_connected', { version: ma.server_version || '' }))}</span>`
+    : `<span class="bad">✕ ${esc(ma.error || t('svc.not_connected'))}</span>`;
+  $('sTest').textContent = '';
+  $('sAdapters').innerHTML = (S.adapters || []).map((a) => {
+    const zone = adapterZone(a.id);
+    return `<div class="adapter"><div><b class="mono">${esc(a.id)}</b> <span class="sub"><span class="mono">${esc(a.address || '')}</span> · ${esc(a.alias || a.name)}</span>
+      <div class="sub">${esc(zone ? t('settings.adapter_zone', { name: zone.player_name }) : t('settings.adapter_free'))}</div></div>
+      <span class="badge ${a.powered ? 'ok' : ''}">${esc(a.powered ? t('settings.adapter_on') : t('settings.adapter_off'))}</span></div>`;
+  }).join('') || `<div class="empty">${esc(t('settings.no_adapters'))}</div>`;
+  show('settingsModal');
+}
+
+async function saveSettings(extra = {}) {
+  const body = {
+    snapserver_host: $('sHost').value.trim(), snapserver_port: numOrNull($('sPort').value),
+    snapserver_control_port: numOrNull($('sCtrl').value), music_assistant_url: $('sMaUrl').value.trim(),
+    player_name_suffix: $('sSuffix').value.trim(),
+    reconnect_interval: numOrNull($('sReconnect').value), scan_seconds: numOrNull($('sScan').value),
+    resume_after_ma_restart: $('sResume').checked, allow_lan_api: $('sAllowLan').checked,
+    signal_unit: $('sSignal').value, single_device_per_adapter: $('sSingle').checked, ...extra,
+  };
+  if ($('sMaToken').value.trim()) body.music_assistant_token = $('sMaToken').value.trim();
+  await api('/api/v1/settings', json('PUT', body));
+  closeModals();
+  toast(t('settings.saved'));
+}
+
+async function testSnapserver(prefix) {
+  const out = $(prefix + 'Test');
+  const host = $(prefix + 'Host').value.trim() || $(prefix + 'Host').placeholder;
+  const port = $(prefix + 'Port').value || $(prefix + 'Port').placeholder || 1704;
+  out.className = 'test muted';
+  out.textContent = t('common.checking');
+  const r = await api(`/api/v1/snapserver/test?host=${encodeURIComponent(host)}&port=${encodeURIComponent(port)}`);
+  out.className = 'test ' + (r.ok ? 'good' : 'bad');
+  out.textContent = r.ok ? `✓ ${r.latency_ms} ms` : `✕ ${r.error}`;
+}
+
+// ------------------------------------------------------------------ actions
+
+async function forget(mac, adapterId, label) {
+  if (!confirm(t('forget.confirm', { name: label, adapter: adapterId }))) return;
+  const q = `/api/v1/devices/${encodeURIComponent(mac)}`;
+  await api(`${q}/forget/arm?adapter_id=${adapterId}`, { method: 'POST' });
+  try {
+    await api(`${q}/forget/confirm?adapter_id=${adapterId}&remove_zone=false`, { method: 'POST' });
+  } catch (e) {
+    if (!confirm(t('forget.confirm_zone'))) return;
+    await api(`${q}/forget/confirm?adapter_id=${adapterId}&remove_zone=true`, { method: 'POST' });
+  }
+  toast(t('forget.done'));
+}
+
+async function pair(mac, adapterId) {
+  pairing = mac;
+  renderAddModal();
+  try {
+    const r = await api(`/api/v1/devices/${encodeURIComponent(mac)}/pair?adapter_id=${adapterId}`, { method: 'POST' });
+    closeModals();
+    toast(r.connected ? t('pair.connected') : t('pair.later'));
+  } finally {
+    pairing = null;
+    await load();
+  }
+}
+
+async function enableZone(item) {
+  // The zone name also fixes the snapclient id (= the MA player id), so ask for it right away.
+  const suffix = ((S.settings || {}).player_name_suffix || '').trim();
+  const example = t('enable.example_zone');
+  const name = prompt(t('enable.prompt', { example, player: `${example} ${suffix}`.trim() }), '');
+  if (name === null) return;
+  await api('/api/v1/zones', json('POST', { adapter_id: item.dataset.adapter, device_mac: item.dataset.mac, name }));
+  toast(t('enable.done'));
+}
+
+async function changeLanguage(value) {
+  if (value === 'auto') localStorage.removeItem(LANG_KEY);
+  else localStorage.setItem(LANG_KEY, value);
+  await loadLanguage(chosenLanguage());
+  render();
+  openSettings();  // refill the dynamic texts of the open settings window
+}
+
+const actions = {
+  'open-add': () => { addAdapter = null; renderAddModal(); show('addModal'); },
+  'open-settings': openSettings,
+  'open-events': () => { renderEvents(); show('eventsModal'); },
+  close: closeModals,
+  menu: (el, card) => { openMenu = openMenu === card.dataset.key ? null : card.dataset.key; renderSpeakers(); },
+  'zone-settings': (el, card) => openZoneSettings(card.dataset.zone),
+  connect: (el, card) => api(`/api/v1/devices/${encodeURIComponent(card.dataset.mac)}/connect?adapter_id=${card.dataset.adapter}`, { method: 'POST' }),
+  disconnect: (el, card) => api(`/api/v1/devices/${encodeURIComponent(card.dataset.mac)}/disconnect?adapter_id=${card.dataset.adapter}`, { method: 'POST' }),
+  repair: async (el, card) => { await api(`/api/v1/zones/${card.dataset.zone}/repair`, { method: 'POST' }); toast(t('repair.done')); },
+  forget: (el, card) => forget(card.dataset.mac, card.dataset.adapter, card.querySelector('.card-title').textContent),
+  enable: (el, card) => enableZone(card),
+  play: (el, card) => api(`/api/v1/zones/${card.dataset.zone}/playback/play`, { method: 'POST' }),
+  pause: (el, card) => api(`/api/v1/zones/${card.dataset.zone}/playback/pause`, { method: 'POST' }),
+  next: (el, card) => api(`/api/v1/zones/${card.dataset.zone}/playback/next`, { method: 'POST' }),
+  previous: (el, card) => api(`/api/v1/zones/${card.dataset.zone}/playback/previous`, { method: 'POST' }),
+  scan: () => api(`/api/v1/discovery/sessions?adapter_id=${addAdapter}`, { method: 'POST' }),
+  'stop-scan': () => api(`/api/v1/discovery/sessions/${(S.discovery || {}).session_id}`, { method: 'DELETE' }),
+  pair: (el) => { const row = el.closest('.device'); return pair(row.dataset.mac, row.dataset.adapter); },
+  'save-zone': saveZone,
+  'delete-zone': deleteZone,
+  'save-settings': () => saveSettings(),
+  'clear-token': async () => {
+    if (!confirm(t('settings.clear_token_confirm'))) return;
+    await api('/api/v1/settings', json('PUT', { music_assistant_token: '' }));
+    closeModals();
+    toast(t('settings.token_removed'));
+  },
+  'test-snap': (el) => testSnapserver(el.dataset.prefix),
+};
+
+document.addEventListener('click', async (event) => {
+  const el = event.target.closest('[data-action]');
+  if (event.target.classList.contains('overlay')) closeModals();
+  if (!el || el.dataset.action === 'volume') {
+    if (openMenu && !event.target.closest('.menu-wrap')) { openMenu = null; renderSpeakers(); }
+    return;
+  }
+  const card = el.closest('.card');
+  if (el.dataset.action !== 'menu' && openMenu) { openMenu = null; renderSpeakers(); }
+  try {
+    await actions[el.dataset.action](el, card);
+  } catch (e) {
+    toast(e.message, true);
+  }
+});
+
+// Volume slider: live label, send on release; no redraw while dragging.
+document.addEventListener('pointerdown', (e) => { if (e.target.dataset.action === 'volume') dragging = true; });
+document.addEventListener('pointerup', () => { dragging = false; });
+document.addEventListener('input', (e) => {
+  if (e.target.dataset.action === 'volume') e.target.nextElementSibling.textContent = e.target.value + '%';
+});
+document.addEventListener('change', async (e) => {
+  if (e.target.id === 'addAdapter') { addAdapter = e.target.value; renderAddModal(); return; }
+  if (e.target.id === 'evFilter') { renderEvents(); return; }
+  if (e.target.id === 'sLang') { await changeLanguage(e.target.value); return; }
+  if (e.target.dataset.action !== 'volume') return;
+  dragging = false;
+  try {
+    await api(`/api/v1/zones/${e.target.closest('.card').dataset.zone}/volume/${e.target.value}`, { method: 'POST' });
+  } catch (err) {
+    toast(err.message, true);
+  }
+});
+$('zName').addEventListener('input', updateMaNamePlaceholder);
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeModals(); });
+
+// ------------------------------------------------------------------ data
+
+async function load() {
+  S = await api('/api/v1/status');
+  render();
+}
+
+function connect() {
+  const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  const ws = new WebSocket(proto + '//' + location.host + base + '/ws');
+  ws.onopen = () => { $('live').textContent = t('live.connected'); };
+  ws.onmessage = (e) => {
+    const msg = JSON.parse(e.data);
+    if (msg.data) { S = msg.data; render(); }
+  };
+  ws.onclose = () => {
+    $('live').textContent = t('live.reconnecting');
+    setTimeout(connect, 3000);
+  };
+}
+
+// Links to windows: #add, #settings, #events, #zone=<id> (e.g. a browser bookmark or a screenshot).
+function openFromHash() {
+  if (location.hash.startsWith('#zone=')) return openZoneSettings(location.hash.slice(6));
+  const target = { '#add': 'open-add', '#settings': 'open-settings', '#events': 'open-events' }[location.hash];
+  if (target) actions[target]();
+}
+
+loadLanguage(chosenLanguage())
+  .catch((e) => toast(e.message, true))  // without en.json the panel still works, showing the keys
+  .then(() => { connect(); return load(); })
+  .then(openFromHash)
+  .catch((e) => toast(e.message, true));

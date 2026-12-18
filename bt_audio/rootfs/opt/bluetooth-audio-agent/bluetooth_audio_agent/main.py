@@ -1,0 +1,892 @@
+from __future__ import annotations
+import asyncio
+import os
+import re
+import time
+from pathlib import Path
+from uuid import uuid4
+from dbus_next.errors import DBusError
+from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi.responses import HTMLResponse
+from fastapi.staticfiles import StaticFiles
+from . import __version__
+from .audio_zones import ZoneAudioManager
+from .bluez import BluezManager, unwrap
+from .models import Adapter, AudioClassification, DiscoveryStatus, SettingsUpdate, Zone, ZoneCreate, ZoneState, now_iso
+from . import link_quality
+from .state import StateStore
+from .supervisor import ZoneSupervisor
+from .music_assistant import MAError, MusicAssistantClient, ma_player_id, normalize_url, player_state
+from .naming import player_name
+from .playback_resume import PlaybackResume
+from .snapcast_control import SnapcastControl
+from .volume_sync import VolumeSync
+from .access import IngressOnly
+from .avrcp_player import decide
+
+app = FastAPI(title='BT Audio', version=__version__)
+STATIC_DIR = Path(__file__).resolve().parent.parent / 'static'
+app.mount('/static', StaticFiles(directory=STATIC_DIR), name='static')
+store = StateStore(os.getenv('BT_AUDIO_STATE', '/data/state.json'), os.getenv('BT_AUDIO_LOG', '/data/events.jsonl'))
+clients = []
+audio = ZoneAudioManager(store)
+ma = MusicAssistantClient(store)
+discovery_task = None
+discovery_lock = asyncio.Lock()
+monitor_task = None
+
+
+def snapcast_control_address():
+    return audio.normalize_snapserver(None, None)[0], int(store.settings.snapserver_control_port)
+
+
+async def _snapcast_volume(client_id, percent, muted):
+    await volume_sync.on_snapcast_volume(client_id, percent, muted)
+
+
+def api_error(status, code, message, **params):
+    """HTTP error for the panel: `code` is the i18n key errors.<code>; `message` is English for other API clients."""
+    return HTTPException(status, {'code': code, 'message': message, 'params': params})
+
+
+rejected_clients = set()
+
+
+def _log_rejected(ip, path):
+    if ip not in rejected_clients:  # once per address: LAN scanners must not flood the events
+        rejected_clients.add(ip)
+        store.event(
+            'warning',
+            'security',
+            'Rejected a connection from outside HA Ingress',
+            code='security.rejected',
+            ip=ip,
+            path=path,
+        )
+
+
+app.add_middleware(IngressOnly, allow_lan=lambda: store.settings.allow_lan_api, on_reject=_log_rejected)
+snapcast = SnapcastControl(store, snapcast_control_address, _snapcast_volume)
+volume_sync = VolumeSync(store, audio, snapcast)
+resume = PlaybackResume(store, ma)
+
+
+async def broadcast():
+    data = status()
+    for ws in list(clients):
+        try:
+            await ws.send_json({'type': 'status', 'data': data})
+        except Exception:
+            if ws in clients:
+                clients.remove(ws)
+
+
+bluez = BluezManager(store, broadcast)
+supervisors = ZoneSupervisor(store, bluez, audio, broadcast, volume_sync)
+bluez.on_connection.append(supervisors.on_connection)
+bluez.on_transport_volume.append(volume_sync.on_transport_volume)
+connected_at = {}  # (adapter, MAC) -> time.monotonic() of the last connection
+
+
+async def _track_connection(adapter, mac, connected):
+    if connected:
+        connected_at[(adapter, mac.upper())] = time.monotonic()
+        await (
+            enforce_single_device()
+        )  # a device that connected by itself (e.g. a speaker reconnecting) is caught at once
+
+
+async def on_avrcp_command(adapter, command):
+    # Speaker button (AVRCP) -> Music Assistant. Every zone has its own adapter.
+    z = next((x for x in store.zones.values() if x.adapter_id == adapter), None)
+    if not z:
+        store.event(
+            'info',
+            'avrcp',
+            'Speaker button on an adapter without a zone',
+            code='avrcp.no_zone',
+            adapter_id=adapter,
+            command=command,
+        )
+        return
+    p = ma.match(z)
+    if not p:
+        store.event(
+            'warning',
+            'avrcp',
+            'Speaker button: no Music Assistant player',
+            code='avrcp.no_player',
+            zone_id=z.id,
+            command=command,
+        )
+        return
+    playing = player_state(p) == 'playing'
+    t = connected_at.get((adapter, z.device_mac.upper()))
+    action = decide(command, playing, time.monotonic() - t if t else None)
+    store.event(
+        'info',
+        'avrcp',
+        'Speaker button',
+        code='avrcp.button',
+        zone_id=z.id,
+        command=command,
+        action=action,
+        ma_state=player_state(p),
+    )
+    if not action:
+        return
+    try:
+        await ma.action(p['player_id'], action)
+    except (MAError, ConnectionError, asyncio.TimeoutError) as e:
+        store.event(
+            'warning',
+            'avrcp',
+            'Music Assistant rejected the command from the speaker',
+            code='avrcp.ma_rejected',
+            zone_id=z.id,
+            action=action,
+            error=str(e),
+        )
+        return
+    if action in ('play', 'pause'):  # optimistic, so a quick second press toggles back
+        p['playback_state'] = p['state'] = 'playing' if action == 'play' else 'paused'
+        player = bluez.media_players.get(adapter)
+        if player:
+            player.set_playing(action == 'play')
+
+
+bluez.on_connection.append(_track_connection)
+bluez.on_avrcp_command = on_avrcp_command
+
+
+def is_audio(d):
+    return d.audio_classification in (AudioClassification.CONFIRMED, AudioClassification.PROBABLE)
+
+
+def audio_lists(adapter_id=None):
+    paired = []
+    new = []
+    for d in store.devices.values():
+        if (not adapter_id or d.adapter_id == adapter_id) and is_audio(d):
+            paired.append(d)
+    for d in store.discovered.values():
+        if (not adapter_id or d.adapter_id == adapter_id) and is_audio(d) and not (d.paired or d.trusted):
+            new.append(d)
+    paired.sort(key=lambda x: x.name.lower())
+    new.sort(key=lambda x: x.name.lower())
+    return paired, new
+
+
+def is_connected_audio(d):
+    return d.connected and d.adapter_id and (is_audio(d) or bool(d.audio_profiles))
+
+
+def shared_adapters():
+    """Adapters with 2+ connected audio devices (speakers, headphones, phones): they share the Bluetooth bandwidth,
+    which causes dropouts."""
+    by_adapter = {}
+    for d in store.devices.values():
+        if is_connected_audio(d):
+            by_adapter.setdefault(d.adapter_id, []).append(d)
+    return {a: sorted(ds, key=lambda x: x.mac) for a, ds in by_adapter.items() if len(ds) > 1}
+
+
+shared_reported = {}  # adapter_id -> MACs already reported, so the event is written once per change
+
+
+def report_shared_adapters():
+    current = shared_adapters()
+    for adapter_id, devices in current.items():
+        macs = tuple(d.mac for d in devices)
+        if shared_reported.get(adapter_id) != macs:
+            shared_reported[adapter_id] = macs
+            store.event(
+                'warning',
+                'adapter',
+                f'Adapter {adapter_id} is connected to {len(devices)} audio devices; they share the bandwidth',
+                code='adapter.shared',
+                adapter=adapter_id,
+                count=len(devices),
+                devices=', '.join(d.alias or d.name for d in devices),
+            )
+    for adapter_id in [a for a in shared_reported if a not in current]:
+        del shared_reported[adapter_id]
+        store.event(
+            'info',
+            'adapter',
+            f'Adapter {adapter_id} serves a single audio device again',
+            code='adapter.shared_cleared',
+            adapter=adapter_id,
+        )
+
+
+LINK_INTERVAL = 15  # s between signal readings of connected devices
+link_errors = {}  # adapter_id -> last error, so a failing adapter is reported once and not every cycle
+
+
+def set_link(d, rssi):
+    d.link_rssi = rssi
+    d.link_percent = None if rssi is None else link_quality.percent_from_link(rssi)
+    d.link_quality = None if rssi is None else link_quality.label(d.link_percent)
+    if rssi is not None:
+        d.link_updated_at = now_iso()
+
+
+async def refresh_link_quality():
+    """Signal of connected audio devices. A failure is reported once per adapter and hides the value."""
+    for d in list(store.devices.values()):
+        if not (d.connected and d.adapter_id and (is_audio(d) or d.audio_profiles)):
+            set_link(d, None)
+            continue
+        if bluez.mock:
+            set_link(d, -4)
+            continue
+        try:
+            set_link(d, await asyncio.to_thread(link_quality.read_link_rssi, d.adapter_id, d.mac))
+            link_errors.pop(d.adapter_id, None)
+        except (OSError, link_quality.LinkQualityError) as e:
+            set_link(d, None)
+            error = f'{type(e).__name__}: {e}'
+            if link_errors.get(d.adapter_id) != error:
+                link_errors[d.adapter_id] = error
+                store.event(
+                    'warning',
+                    'signal',
+                    'Cannot read the signal of a connected device',
+                    code='signal.unavailable',
+                    adapter=d.adapter_id,
+                    error=error,
+                )
+
+
+EXTRA_REPORT_EVERY = 600  # s: a speaker that keeps reconnecting by itself is logged once per 10 minutes
+extra_reported = {}  # (adapter, MAC) -> time.monotonic() of the last event
+
+
+def zone_mac(adapter_id):
+    z = next((x for x in store.zones.values() if x.adapter_id == adapter_id), None)
+    return z.device_mac.upper() if z else None
+
+
+def adapter_holder(adapter_id, exclude_mac=None):
+    """The connected audio device that keeps the adapter: its zone's speaker, otherwise the one connected first."""
+    devices = [
+        d
+        for d in store.devices.values()
+        if d.adapter_id == adapter_id and is_connected_audio(d) and d.mac.upper() != (exclude_mac or '').upper()
+    ]
+    if not devices:
+        return None
+    zm = zone_mac(adapter_id)
+    zone_speaker = next((d for d in devices if d.mac.upper() == zm), None)
+    return zone_speaker or min(devices, key=lambda d: connected_at.get((adapter_id, d.mac.upper()), 0.0))
+
+
+def adapter_blocked_for(adapter_id, mac):
+    """With single_device_per_adapter: the device already holding the adapter, unless `mac` is the zone's speaker."""
+    if not store.settings.single_device_per_adapter or mac.upper() == zone_mac(adapter_id):
+        return None
+    return adapter_holder(adapter_id, exclude_mac=mac)
+
+
+async def enforce_single_device():
+    if not store.settings.single_device_per_adapter:
+        return
+    for adapter_id, devices in shared_adapters().items():
+        keep = adapter_holder(adapter_id)
+        for d in devices:
+            if d is keep:
+                continue
+            name, kept = d.alias or d.name, keep.alias or keep.name
+            try:
+                await bluez.disconnect(adapter_id, d.mac)
+            except (DBusError, asyncio.TimeoutError, RuntimeError) as e:
+                store.event(
+                    'warning',
+                    'adapter',
+                    f'Could not disconnect {name} from {adapter_id}',
+                    code='adapter.extra_disconnect_failed',
+                    adapter=adapter_id,
+                    device=name,
+                    error=str(e) or type(e).__name__,
+                )
+                continue
+            key, now = (adapter_id, d.mac.upper()), time.monotonic()
+            if now - extra_reported.get(key, -EXTRA_REPORT_EVERY) >= EXTRA_REPORT_EVERY:
+                extra_reported[key] = now
+                store.event(
+                    'warning',
+                    'adapter',
+                    f'Disconnected {name} from {adapter_id}: the adapter already serves {kept}',
+                    code='adapter.extra_disconnected',
+                    adapter=adapter_id,
+                    device=name,
+                    kept=kept,
+                )
+
+
+def update_counts():
+    paired, new = audio_lists(store.discovery.adapter_id)
+    store.discovery.paired_audio_count = len(paired)
+    store.discovery.new_audio_count = len(new)
+    if store.discovery.deadline_epoch:
+        store.discovery.remaining_seconds = max(0, int(store.discovery.deadline_epoch - time.time()))
+
+
+def status():
+    update_counts()
+    paired, new = audio_lists()
+    return {
+        'version': __version__,
+        'settings': store.settings.public(),
+        'adapters': [x.model_dump() for x in store.adapters.values()],
+        'paired_audio_devices': [x.model_dump() for x in paired],
+        'new_audio_devices': [x.model_dump() for x in new],
+        'discovery': store.discovery.model_dump(),
+        'shared_adapters': [
+            {'adapter': a, 'devices': [{'mac': d.mac, 'name': d.alias or d.name} for d in ds]}
+            for a, ds in shared_adapters().items()
+        ],
+        'zones': [
+            {
+                **x.model_dump(),
+                'player_name': player_name(x, store.zones.values(), store.settings.player_name_suffix),
+                'expected_ma_player_id': x.music_assistant_player_id or ma_player_id(x.snapclient_id),
+            }
+            for x in store.zones.values()
+        ],
+        'events': [x.model_dump() for x in store.events[-100:]],
+        'services': {
+            'music_assistant': {
+                'connected': ma.connected,
+                'error': ma.last_error,
+                'server_version': ma.server_info.get('server_version'),
+            },
+            'snapcast_control': {'connected': snapcast.connected, 'error': snapcast.last_error},
+        },
+    }
+
+
+async def refresh_adapters():
+    current = {}
+    if bluez.mock:  # two adapters, like a typical test HAOS: click through the UI locally without hardware
+        for i, addr in (('hci0', '00:11:22:33:44:55'), ('hci1', '00:11:22:33:44:66')):
+            current[i] = Adapter(id=i, path='/mock/' + i, address=addr, name='Mock ' + i, powered=True)
+    for path, ifs in ({} if bluez.mock else await bluez.objects()).items():
+        p = unwrap(ifs.get('org.bluez.Adapter1', {})) if isinstance(ifs, dict) else {}
+        if p:
+            i = path.rsplit('/', 1)[-1]
+            current[i] = Adapter(
+                id=i,
+                path=path,
+                address=p.get('Address'),
+                name=p.get('Name') or i,
+                alias=p.get('Alias'),
+                powered=bool(p.get('Powered')),
+                discovering=bool(p.get('Discovering')),
+                pairable=bool(p.get('Pairable')),
+                discoverable=bool(p.get('Discoverable')),
+            )
+    for z in store.zones.values():
+        if z.adapter_id in current:
+            current[z.adapter_id].zone_id = z.id
+    store.adapters = current
+    store.save()
+    await bluez.register_media_players(list(current))
+
+
+async def discovery_loop(seconds, adapter_id):
+    async with discovery_lock:
+        for key in [k for k, d in store.discovered.items() if d.adapter_id == adapter_id]:
+            store.discovered.pop(key, None)
+        store.discovery = DiscoveryStatus(
+            running=True,
+            session_id=str(uuid4()),
+            adapter_id=adapter_id,
+            started_at=time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
+            deadline_epoch=time.time() + seconds,
+            remaining_seconds=seconds,
+        )
+        try:
+            await bluez.start_scan(adapter_id)
+            store.event(
+                'info',
+                'discovery',
+                'BR/EDR scan started',
+                code='discovery.started',
+                adapter_id=adapter_id,
+                seconds=seconds,
+            )
+            await broadcast()
+            while time.time() < (store.discovery.deadline_epoch or 0):
+                await asyncio.sleep(1)
+                await bluez.refresh_devices()
+                update_counts()
+                await broadcast()
+        except asyncio.CancelledError:
+            raise
+        except Exception as e:
+            store.discovery.error = str(e)
+            store.event(
+                'error', 'discovery', 'Scan failed', code='discovery.failed', adapter_id=adapter_id, error=str(e)
+            )
+        finally:
+            try:
+                await bluez.stop_scan(adapter_id)
+            except Exception as e:
+                store.event(
+                    'warning', 'discovery', 'Could not stop the scan', code='discovery.stop_failed', error=str(e)
+                )
+            store.discovery.running = False
+            store.discovery.remaining_seconds = 0
+            store.discovery.deadline_epoch = None
+            await bluez.refresh_devices()
+            await broadcast()
+
+
+MONITOR_FIELDS = ('streaming', 'playback_state', 'music_assistant_available', 'music_assistant_player_id', 'volume')
+monitor_errors = {}
+
+
+def new_snapclient_id(name):
+    """Stable Snapcast client id (= MA player id), unique across zones. The `bam-` prefix is kept from 3.x."""
+    base = 'bam-' + (re.sub('[^a-z0-9]+', '-', name.lower()).strip('-') or str(uuid4())[:8])
+    used = {z.snapclient_id for z in store.zones.values()}
+    candidate, n = base, 2
+    while candidate in used:
+        candidate, n = f'{base}-{n}', n + 1
+    return candidate
+
+
+async def sync_player_names():
+    """Client name in Snapserver = player name in MA (without it MA shows the container hostname)."""
+    zones = list(store.zones.values())
+    suffix = store.settings.player_name_suffix
+    wanted = {z.snapclient_id: player_name(z, zones, suffix) for z in zones if z.snapclient_id}
+    try:
+        for client_id in await snapcast.sync_names(wanted):
+            store.event(
+                'info',
+                'snapcast_control',
+                'Player name set',
+                code='snapcast.name_set',
+                client_id=client_id,
+                name=wanted[client_id],
+            )
+    except (ConnectionError, RuntimeError, asyncio.TimeoutError) as e:
+        if monitor_errors.get('names') != str(e):
+            store.event(
+                'warning',
+                'snapcast_control',
+                'Could not set the player name',
+                code='snapcast.name_failed',
+                error=str(e),
+            )
+        monitor_errors['names'] = str(e)
+
+
+async def monitor():
+    next_link = 0.0
+    while True:
+        changed = False
+        if time.monotonic() >= next_link:
+            next_link = time.monotonic() + LINK_INTERVAL
+            await refresh_link_quality()
+        for z in list(store.zones.values()):
+            before = tuple(getattr(z, f) for f in MONITOR_FIELDS)
+            try:
+                st = await audio.stream_status(z)
+                z.streaming = bool(st['streaming'])
+                z.playback_state = st['state']
+                p = ma.match(z)
+                if p:
+                    z.music_assistant_available = True
+                    z.music_assistant_player_id = p.get('player_id')
+                    state = player_state(p)
+                    z.playback_state = state
+                    z.streaming = state == 'playing'
+                    z.volume = int(p['volume_level']) if p.get('volume_level') is not None else z.volume
+                else:
+                    z.music_assistant_available = False
+                resume.observe(z, p)
+                monitor_errors.pop(z.id, None)
+                player = bluez.media_players.get(z.adapter_id)
+                if player and p:
+                    player.set_playing(player_state(p) == 'playing')  # state for the speaker (AVRCP)
+            except Exception as e:  # the monitor must not die; the error is logged once, not every 3 s
+                if monitor_errors.get(z.id) != str(e):
+                    store.event(
+                        'warning',
+                        'monitor',
+                        'Zone monitor error',
+                        code='monitor.error',
+                        zone_id=z.id,
+                        error=f'{type(e).__name__}: {e}',
+                    )
+                monitor_errors[z.id] = str(e)
+            changed = changed or before != tuple(getattr(z, f) for f in MONITOR_FIELDS)
+        if changed:
+            store.save()  # write only after a change (SD card)
+        await enforce_single_device()
+        report_shared_adapters()
+        await sync_player_names()  # a snapclient may have just (re)connected to Snapserver
+        await broadcast()
+        await asyncio.sleep(3)
+
+
+@app.on_event('startup')
+async def startup():
+    global monitor_task
+    # Settings live in /data/state.json and are changed in the panel (⚙), not in the add-on configuration.
+    await bluez.init()
+    await refresh_adapters()
+    store.save()
+    ma.start()
+    snapcast.start()
+    for z in store.zones.values():
+        supervisors.start(z.id)
+    monitor_task = asyncio.create_task(monitor())
+
+
+@app.get('/api/v1/health')
+async def health():
+    return {'ok': True, 'version': __version__, 'music_assistant': ma.connected, 'snapcast_control': snapcast.connected}
+
+
+@app.get('/api/v1/status')
+async def get_status():
+    await bluez.refresh_devices()
+    await refresh_adapters()
+    return status()
+
+
+@app.get('/api/v1/devices/audio')
+async def get_audio_devices(adapter_id: str | None = None):
+    await bluez.refresh_devices()
+    p, n = audio_lists(adapter_id)
+    return {'paired': [x.model_dump() for x in p], 'new': [x.model_dump() for x in n]}
+
+
+@app.get('/api/v1/settings')
+async def get_settings():
+    return store.settings.public()
+
+
+@app.put('/api/v1/settings')
+async def put_settings(p: SettingsUpdate):
+    s = store.settings
+    before_ma = (s.music_assistant_url, s.music_assistant_token)
+    before_snap = (s.snapserver_host, s.snapserver_control_port)
+    for field, value in p.model_dump(exclude_none=True).items():
+        setattr(s, field, value.strip() if isinstance(value, str) else value)
+    s.music_assistant_url = normalize_url(s.music_assistant_url)  # empty -> default, no scheme -> http://
+    store.save()
+    store.event('info', 'settings', 'BT Audio settings saved', code='settings.saved')
+    if (s.music_assistant_url, s.music_assistant_token) != before_ma:
+        await ma.restart()
+    if (s.snapserver_host, s.snapserver_control_port) != before_snap:
+        await snapcast.restart()
+    await sync_player_names()  # e.g. a changed suffix: the new name shows in MA at once
+    await broadcast()
+    return s.public()
+
+
+@app.post('/api/v1/discovery/sessions')
+async def start_discovery(seconds: int | None = None, adapter_id: str | None = None):
+    global discovery_task
+    if not adapter_id:
+        adapter_id = next(
+            (a.id for a in store.adapters.values() if a.powered and not a.zone_id), next(iter(store.adapters), None)
+        )
+    if not adapter_id or adapter_id not in store.adapters:
+        raise api_error(400, 'no_adapter', 'No adapter available')
+    if discovery_task and not discovery_task.done():
+        return {'ok': True, 'session_id': store.discovery.session_id, 'message': 'A scan is already running'}
+    seconds = max(5, min(seconds or store.settings.scan_seconds, 120))
+    discovery_task = asyncio.create_task(discovery_loop(seconds, adapter_id))
+    await asyncio.sleep(0)
+    return {'ok': True, 'session_id': store.discovery.session_id, 'adapter_id': adapter_id, 'seconds': seconds}
+
+
+@app.delete('/api/v1/discovery/sessions/{sid}')
+async def stop_discovery(sid: str):
+    global discovery_task
+    if sid != store.discovery.session_id:
+        raise api_error(404, 'session_not_found', 'Scan session not found')
+    if discovery_task and not discovery_task.done():
+        discovery_task.cancel()
+    return {'ok': True}
+
+
+async def stop_discovery_on(adapter_id):
+    """BlueZ pairs and connects more reliably without a running discovery on that adapter."""
+    if discovery_task and not discovery_task.done() and store.discovery.adapter_id == adapter_id:
+        discovery_task.cancel()
+        try:
+            await discovery_task
+        except asyncio.CancelledError:
+            pass
+
+
+@app.post('/api/v1/devices/{mac}/pair')
+async def pair_device(mac: str, adapter_id: str):
+    d = store.get(adapter_id, mac)
+    if not d or not is_audio(d):
+        raise api_error(404, 'speaker_not_found', 'No audio speaker found on this adapter; start a scan')
+    await stop_discovery_on(adapter_id)
+    store.event('info', 'pairing', 'Pairing', code='pairing.started', adapter_id=adapter_id, mac=mac)
+    try:
+        await bluez.pair(adapter_id, mac)
+    except (DBusError, asyncio.TimeoutError, RuntimeError) as e:
+        store.event(
+            'warning', 'pairing', 'Pairing failed', code='pairing.failed', adapter_id=adapter_id, mac=mac, error=str(e)
+        )
+        error = str(e) or type(e).__name__
+        raise api_error(
+            502,
+            'pairing_failed',
+            f'Pairing failed ({error}). Put the speaker in pairing mode and try again.',
+            error=error,
+        ) from e
+    connected = True
+    holder = adapter_blocked_for(adapter_id, mac)
+    if holder:
+        connected = False  # paired; the speaker connects once the adapter is free (or with a zone on it)
+        store.event(
+            'info',
+            'pairing',
+            'Paired; not connected because the adapter already serves another audio device',
+            code='pairing.connect_skipped',
+            adapter=adapter_id,
+            name=holder.alias or holder.name,
+        )
+        await broadcast()
+        return {'ok': True, 'connected': False}
+    try:
+        await bluez.connect(adapter_id, mac)
+    except (DBusError, asyncio.TimeoutError, RuntimeError) as e:
+        connected = False  # paired; connects later (zone supervisor or the Connect button)
+        store.event(
+            'warning',
+            'pairing',
+            'Paired, but the connection failed',
+            code='pairing.connect_failed',
+            adapter_id=adapter_id,
+            mac=mac,
+            error=str(e),
+        )
+    await broadcast()
+    return {'ok': True, 'connected': connected}
+
+
+@app.post('/api/v1/devices/{mac}/connect')
+async def connect_device(mac: str, adapter_id: str):
+    holder = adapter_blocked_for(adapter_id, mac)
+    if holder:
+        name = holder.alias or holder.name
+        raise api_error(
+            409,
+            'adapter_in_use',
+            f'{adapter_id} already serves {name}; one audio device per adapter (Settings)',
+            adapter=adapter_id,
+            name=name,
+        )
+    await bluez.connect(adapter_id, mac)
+    await broadcast()
+    return {'ok': True}
+
+
+@app.post('/api/v1/devices/{mac}/disconnect')
+async def disconnect_device(mac: str, adapter_id: str):
+    await bluez.disconnect(adapter_id, mac)
+    await broadcast()
+    return {'ok': True}
+
+
+@app.post('/api/v1/devices/{mac}/forget/arm')
+async def arm_forget(mac: str, adapter_id: str):
+    store.remove_armed[store.key(adapter_id, mac)] = time.time() + 30
+    return {'ok': True, 'expires_in': 30}
+
+
+@app.post('/api/v1/devices/{mac}/forget/confirm')
+async def confirm_forget(mac: str, adapter_id: str, remove_zone: bool = False):
+    key = store.key(adapter_id, mac)
+    if store.remove_armed.get(key, 0) < time.time():
+        raise api_error(400, 'confirmation_expired', 'Confirmation expired')
+    related = [z.id for z in store.zones.values() if z.adapter_id == adapter_id and z.device_mac.upper() == mac.upper()]
+    if related and not remove_zone:
+        raise api_error(409, 'speaker_has_zone', 'The speaker is used by a zone; confirm removing the zone')
+    for zid in related:
+        await delete_zone(zid)
+    await bluez.remove(adapter_id, mac)
+    store.remove_armed.pop(key, None)
+    await broadcast()
+    return {'ok': True, 'removed_zones': related}
+
+
+@app.get('/api/v1/snapserver/test')
+async def test_snapserver(host: str, port: int = 1704):
+    return await audio.test_snapserver(host, port)
+
+
+@app.get('/api/v1/music-assistant/test')
+async def test_ma():
+    r = await ma.test()
+    r['zones'] = {z.name: (ma.match(z) or {}).get('player_id') for z in store.zones.values()}
+    r['snapcast_control'] = {'connected': snapcast.connected, 'error': snapcast.last_error}
+    return r
+
+
+@app.get('/api/v1/zones')
+async def zones():
+    return [x.model_dump() for x in store.zones.values()]
+
+
+@app.post('/api/v1/zones')
+async def create_zone(p: ZoneCreate):
+    if p.adapter_id not in store.adapters:
+        raise api_error(400, 'adapter_not_found', 'Adapter not found')
+    if any(z.enabled and z.adapter_id == p.adapter_id for z in store.zones.values()):
+        raise api_error(409, 'adapter_busy', 'The adapter is used by another zone')
+    d = store.get(p.adapter_id, p.device_mac)
+    if not d or not is_audio(d):
+        raise api_error(400, 'not_audio', 'No confirmed audio speaker found')
+    if not d.paired:
+        raise api_error(400, 'pair_first', 'Pair the speaker first (＋ Add speaker)')
+    # No connect() here: the zone supervisor connects, so a switched-off speaker does not block creating the zone.
+    z = Zone(**p.model_dump(), snapclient_id=new_snapclient_id(p.name))
+    store.zones[z.id] = z
+    store.save()
+    await sync_player_names()
+    await refresh_adapters()
+    supervisors.start(z.id)
+    await broadcast()
+    return z
+
+
+@app.put('/api/v1/zones/{zid}')
+async def update_zone(zid: str, p: ZoneCreate):
+    old = store.zones.get(zid)
+    if not old:
+        raise api_error(404, 'zone_not_found', 'Zone not found')
+    await supervisors.stop(zid)
+    z = Zone(
+        **p.model_dump(),
+        id=zid,
+        snapclient_id=old.snapclient_id,
+        ma_was_playing=old.ma_was_playing,
+        ma_snapshot_at=old.ma_snapshot_at,
+        created_at=old.created_at,
+        effective_volume_mode=old.effective_volume_mode if old.volume_mode == p.volume_mode else None,
+    )
+    if not z.enabled:
+        z.state, z.state_reason = ZoneState.DISABLED, 'disabled_by_user'
+    store.zones[zid] = z
+    store.save()
+    await sync_player_names()
+    supervisors.start(zid)
+    await refresh_adapters()
+    await broadcast()
+    return z
+
+
+@app.delete('/api/v1/zones/{zid}')
+async def delete_zone(zid: str):
+    if zid not in store.zones:
+        raise api_error(404, 'zone_not_found', 'Zone not found')
+    await supervisors.stop(zid)
+    del store.zones[zid]
+    store.save()
+    await refresh_adapters()
+    await broadcast()
+    return {'ok': True}
+
+
+@app.post('/api/v1/zones/{zid}/repair')
+async def repair(zid: str):
+    z = store.zones.get(zid)
+    if not z:
+        raise api_error(404, 'zone_not_found', 'Zone not found')
+    z.manual_disconnect = False
+    await supervisors.stop(zid)
+    supervisors.start(zid)
+    return {'ok': True}
+
+
+@app.post('/api/v1/zones/{zid}/volume/{value}')
+async def volume(zid: str, value: int):
+    z = store.zones.get(zid)
+    if not z:
+        raise api_error(404, 'zone_not_found', 'Zone not found')
+    # One path: MA -> Snapcast -> (absolute mode) speaker. No second set_sink_volume (double attenuation).
+    value = max(0, min(100, value))
+    p = ma.match(z)
+    if p:
+        await ma.action(p['player_id'], 'volume', value)
+        via = 'music_assistant'
+    elif snapcast.connected:
+        await snapcast.set_volume(z.snapclient_id, value)
+        await volume_sync.on_snapcast_volume(z.snapclient_id, value, False)
+        via = 'snapcast'
+    else:
+        raise api_error(503, 'no_volume_path', 'No connection to Music Assistant or Snapserver control')
+    z.volume = value
+    store.save()
+    return {'ok': True, 'via': via}
+
+
+@app.post('/api/v1/zones/{zid}/playback/{command}')
+async def playback(zid: str, command: str):
+    z = store.zones.get(zid)
+    p = ma.match(z) if z else None
+    if not z:
+        raise api_error(404, 'zone_not_found', 'Zone not found')
+    if not p:
+        raise api_error(503, 'ma_player_not_found', 'Music Assistant player not found')
+    if command not in ('play', 'pause', 'next', 'previous'):
+        raise api_error(400, 'unsupported_command', 'Unsupported command')
+    try:
+        await ma.action(p['player_id'], command)
+    except MAError as e:
+        raise api_error(502, 'ma_command_failed', f'Music Assistant rejected the command: {e}', error=str(e)) from e
+    return {'ok': True}
+
+
+@app.get('/api/v1/diagnostics/audio')
+async def diag_audio():
+    return await audio.diagnostics()
+
+
+@app.get('/api/v1/diagnostics/bluetooth')
+async def diag_bt():
+    return {
+        'adapters': [x.model_dump() for x in store.adapters.values()],
+        'paired': [x.model_dump() for x in store.devices.values()],
+        'discovered': [x.model_dump() for x in store.discovered.values()],
+    }
+
+
+@app.get('/api/v1/diagnostics/bundle')
+async def bundle():
+    return {'status': status(), 'audio': await audio.diagnostics(), 'secrets_redacted': True}
+
+
+@app.websocket('/ws')
+async def ws(w: WebSocket):
+    await w.accept()
+    clients.append(w)
+    await w.send_json({'type': 'status', 'data': status()})
+    try:
+        while True:
+            await w.receive_text()
+    except WebSocketDisconnect:
+        if w in clients:
+            clients.remove(w)
+
+
+@app.get('/', response_class=HTMLResponse)
+async def ui():
+    # ?v=<version> in the app.js/app.css links: after an update the browser does not keep the old UI cached.
+    html = (STATIC_DIR / 'index.html').read_text('utf-8')
+    return HTMLResponse(html.replace('{{VERSION}}', __version__), headers={'Cache-Control': 'no-cache'})

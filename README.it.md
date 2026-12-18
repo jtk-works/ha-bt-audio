@@ -1,0 +1,148 @@
+# BT Audio per Home Assistant
+
+[![Aggiungi il repository a Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fjtk-works%2Fha-bt-audio)
+[![Licenza: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
+
+🌐 [English](README.md) · [Čeština](README.cs.md) · [Dansk](README.da.md) · [Deutsch](README.de.md) · [Español](README.es.md) ·
+[Français](README.fr.md) · **Italiano** · [Magyar](README.hu.md) · [Nederlands](README.nl.md) ·
+[Polski](README.pl.md) · [Português](README.pt.md) · [Română](README.ro.md) · [Slovenčina](README.sk.md) ·
+[Suomi](README.fi.md) · [Svenska](README.sv.md)
+
+*Traduzione automatica del README inglese: le correzioni sono benvenute.*
+
+Un componente aggiuntivo di Home Assistant che trasforma gli altoparlanti Bluetooth (A2DP) in **lettori Snapcast /
+Music Assistant**. Associa un altoparlante dal pannello, dagli un nome di zona e apparirà in Music Assistant come
+lettore, ad esempio «Cucina BT». Non serve installare alcuna integrazione: tutto funziona nel componente aggiuntivo e
+nel suo pannello nella barra laterale.
+
+![Pannello di BT Audio](docs/images/panel-en.png)
+
+## Funzioni
+
+- **Aggiunta e associazione degli altoparlanti dal pannello**: cerca, associa e collega senza SSH né `bluetoothctl`.
+- **Un altoparlante = un lettore** in Music Assistant (uno snapclient separato per ogni adattatore Bluetooth).
+- **Un'unica manopola del volume**: il cursore di Music Assistant e i tasti dell'altoparlante restano sincronizzati
+  (AVRCP Absolute Volume).
+- **I tasti dell'altoparlante controllano Music Assistant**: Riproduci/Pausa, Successivo, Precedente.
+- **Ricollegamento automatico** all'accensione dell'altoparlante e **ripresa** dopo un riavvio o un aggiornamento di
+  Music Assistant.
+- **Potenza del segnale** di ogni altoparlante collegato, in percentuale, in dB o come descrizione.
+- **Un dispositivo audio per adattatore**: un secondo altoparlante o un telefono sullo stesso adattatore ne
+  condividerebbe la banda e causerebbe interruzioni, quindi BT Audio lo impedisce e ti avvisa (disattivabile).
+- **Pannello nella tua lingua**: segue la lingua del tuo profilo Home Assistant (15 lingue europee, altrimenti
+  inglese).
+- **Sicuro per impostazione predefinita**: pannello e API sono serviti solo tramite Home Assistant (Ingress, dietro
+  l'accesso di HA).
+
+## Requisiti
+
+| | |
+|---|---|
+| Home Assistant | Home Assistant OS o Supervised (i componenti aggiuntivi richiedono il Supervisor); `amd64` o `aarch64` |
+| Music Assistant | con il provider di lettori **Snapcast** (basta il suo Snapserver integrato) |
+| Adattatore Bluetooth | un adattatore per ogni altoparlante che suona contemporaneamente (integrato o USB, supportato dal kernel di HAOS) |
+| Altoparlante | qualsiasi altoparlante Bluetooth con A2DP; AVRCP Absolute Volume per la manopola del volume condivisa |
+
+## Installazione
+
+1. Fai clic sul pulsante **Aggiungi repository** qui sopra, oppure aggiungilo a mano: Home Assistant → **Impostazioni →
+   Componenti aggiuntivi → Raccolta di componenti aggiuntivi → ⋮ → Repository** → incolla
+   `https://github.com/jtk-works/ha-bt-audio` → **Aggiungi**.
+2. Trova **BT Audio** nella raccolta e fai clic su **Installa**. L'immagine viene costruita sul tuo dispositivo, quindi
+   la prima installazione richiede alcuni minuti.
+3. Fai clic su **Avvia**, attiva **Mostra nella barra laterale** e apri **BT Audio** dalla barra laterale.
+
+## Music Assistant: Snapcast
+
+BT Audio riproduce ciò che Music Assistant invia al suo server Snapcast. Configuralo una volta:
+
+1. In Music Assistant apri **Settings → Players → Player support → Add player support** e scegli **Snapcast**.
+   Così si avvia lo Snapserver integrato di Music Assistant. Lascia disattivato **Use existing Snapserver** (sotto Show
+   Advanced Settings).
+2. In Music Assistant non serve altro: non ti servono Snapweb, Snapdroid né la porta 1780. I lettori compaiono da soli
+   appena BT Audio attiva un altoparlante.
+
+Quando Music Assistant gira come componente aggiuntivo sullo stesso Home Assistant, i valori predefiniti di BT Audio
+corrispondono già al suo Snapserver: host `127.0.0.1`, porta audio `1704`, porta di controllo `1705`. Se Music
+Assistant gira su un'altra macchina, inserisci l'indirizzo di quella macchina come host dello Snapserver.
+
+## Prima configurazione
+
+1. **⚙ Impostazioni**: controlla lo Snapserver (quello di Music Assistant: host `127.0.0.1`, porta audio `1704`, porta
+   di controllo `1705`) e inserisci un **token di Music Assistant** (Music Assistant → il tuo profilo utente → token di
+   accesso a lunga durata).
+2. **＋ Aggiungi altoparlante**: scegli un adattatore libero, metti l'altoparlante in modalità di associazione,
+   **Cerca**, **Associa**.
+3. Sulla scheda dell'altoparlante: **Attiva in Snapcast / Music Assistant** e indica un nome di zona, ad esempio
+   «Cucina». Il lettore «Cucina BT» compare in Music Assistant.
+4. In Music Assistant scegli il lettore **Cucina BT** e avvia la riproduzione. Riproduci/Pausa sull'altoparlante e la
+   manopola del volume ora funzionano in entrambe le direzioni.
+
+![Impostazioni di BT Audio](docs/images/settings-en.png)
+
+Le modalità del volume, la potenza del segnale, la ripresa, l'accesso dalla rete locale e la risoluzione dei problemi
+sono descritti nella scheda **Documentazione** del componente aggiuntivo ([bt_audio/DOCS.md](bt_audio/DOCS.md), in
+inglese).
+
+## Lingue
+
+Il pannello usa la lingua del tuo profilo Home Assistant. Puoi cambiarla in ⚙ Impostazioni → **Lingua**.
+Disponibili: Čeština, Dansk, Deutsch, English, Español, Français, Italiano, Magyar, Nederlands, Polski, Português,
+Română, Slovenčina, Suomi, Svenska. Se una lingua manca, si usa l'inglese.
+
+Inglese e polacco sono scritti dall'autore. Le altre traduzioni sono automatiche, quindi le correzioni sono molto
+gradite: modifica il file in [static/i18n](bt_audio/rootfs/opt/bluetooth-audio-agent/static/i18n) e apri una pull
+request, oppure apri una
+[segnalazione di traduzione](https://github.com/jtk-works/ha-bt-audio/issues/new?template=translation.yml).
+Come aggiungere una nuova lingua è descritto in [CONTRIBUTING.md](CONTRIBUTING.md#adding-a-language).
+
+Questo README è disponibile nelle stesse lingue. La versione inglese è quella di riferimento; le altre vengono tradotte
+da essa e un test verifica che seguano ogni modifica.
+
+Home Assistant stesso mostra la descrizione del componente aggiuntivo, questa documentazione e il registro delle
+modifiche solo in inglese: i componenti aggiuntivi non possono tradurli.
+
+## Origine dell'installazione e le tue impostazioni
+
+Home Assistant identifica un componente aggiuntivo dalla sua origine e dal suo slug (`bt_audio`):
+
+- installato da questo repository GitHub: `<hash>_bt_audio` (l'hash deriva dall'URL del repository);
+- copiato a mano nella condivisione `/addons`: `local_bt_audio`.
+
+Gli aggiornamenti dalla stessa origine mantengono altoparlanti e impostazioni. **Cambiare origine** (locale ↔ GitHub)
+installa un componente aggiuntivo separato con impostazioni vuote. Le associazioni restano, perché si trovano nello
+stack Bluetooth dell'host. In tal caso inserisci di nuovo le impostazioni e usa **Attiva in Snapcast** con **lo
+stesso nome di zona**: lo snapclient riceve lo stesso id e Music Assistant riconosce lo stesso lettore. Si possono
+installare entrambe le copie, ma solo una può essere in esecuzione (condividono la porta 8765 e gli adattatori).
+
+## Migrazione da Bluetooth Audio Manager (BAM) 3.x
+
+BT Audio ha uno slug diverso, quindi Home Assistant lo tratta come un nuovo componente aggiuntivo con impostazioni
+vuote.
+
+1. Annota i nomi delle zone (ad es. «Cucina») e il token di Music Assistant del vecchio componente aggiuntivo.
+2. Arresta e disinstalla il vecchio componente aggiuntivo: due snapclient non possono condividere un adattatore.
+3. Installa BT Audio come sopra e inserisci le impostazioni.
+4. I tuoi altoparlanti sono ancora associati e compaiono nell'elenco. Usa **Attiva in Snapcast** con **lo stesso nome
+   di zona** e Music Assistant riconoscerà lo stesso lettore.
+
+## Storia
+
+Tutto è iniziato con un adattatore Bluetooth USB che Home Assistant non rilevava a causa del suo kernel datato. La
+versione 1 era una macchina Ubuntu separata, con il kernel più recente, che riceveva l'audio da Snapcast e lo inviava
+all'altoparlante. La versione 2 ha abbandonato Ubuntu quando il kernel di Home Assistant OS ha supportato
+l'adattatore. La versione 3 ha portato tutto in un componente aggiuntivo di Home Assistant, e BT Audio ne è la
+rielaborazione con un proprio pannello, l'integrazione con Music Assistant e le traduzioni. La storia completa è nel
+[registro delle modifiche](bt_audio/CHANGELOG.md).
+
+## Sviluppo
+
+Vedi [CONTRIBUTING.md](CONTRIBUTING.md): server locale simulato senza hardware Bluetooth, test, rilasci e traduzioni.
+L'API REST è descritta in [docs/API.md](docs/API.md).
+
+## Licenza
+
+[GPL-3.0](LICENSE). Puoi usare, studiare, modificare e condividere BT Audio gratuitamente. Se distribuisci una
+versione modificata, deve restare sotto GPL-3.0 con il codice sorgente disponibile.
+
+<!-- source: README.md 022e5737a035 -->

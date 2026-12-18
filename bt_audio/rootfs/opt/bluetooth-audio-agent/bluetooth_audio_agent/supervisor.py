@@ -1,0 +1,188 @@
+from __future__ import annotations
+
+import asyncio
+import random
+
+from .models import AudioBackend, ZoneState, now_iso
+
+
+class SpeakerUnavailable(RuntimeError):
+    """Speaker switched off / out of range: retry at a short, fixed interval (no growing backoff)."""
+
+
+class ZoneSupervisor:
+    BACKOFF = [2, 5, 10, 20, 30, 60]  # other errors (sink, routing, snapclient)
+    HEALTH_INTERVAL = 10  # s: light check of a zone in the READY state
+    SINK_WAIT_STEPS = 20  # x 0.5 s
+
+    def __init__(self, store, bluez, audio, notify, volume=None):
+        self.store = store
+        self.bluez = bluez
+        self.audio = audio
+        self.notify = notify
+        self.volume = volume
+        self.tasks: dict[str, asyncio.Task] = {}
+        self.wakeups: dict[str, asyncio.Event] = {}
+        self.last_error: dict[str, str] = {}
+
+    def start(self, zone_id: str) -> None:
+        if zone_id not in self.tasks or self.tasks[zone_id].done():
+            self.tasks[zone_id] = asyncio.create_task(self.run(zone_id))
+
+    async def stop(self, zone_id: str) -> None:
+        task = self.tasks.pop(zone_id, None)
+        if task:
+            task.cancel()
+            try:
+                await task
+            except asyncio.CancelledError:
+                pass
+        await self.audio.stop(zone_id)
+
+    async def on_connection(self, adapter_id: str, mac: str, connected: bool) -> None:
+        """BlueZ Device1.Connected signal: wake the zone loop at once (e.g. the speaker connected or disconnected itself)."""
+        for zone in self.store.zones.values():
+            if zone.adapter_id == adapter_id and zone.device_mac.upper() == mac.upper():
+                self.wakeups.setdefault(zone.id, asyncio.Event()).set()
+
+    async def _sleep(self, zone, seconds: float) -> None:
+        event = self.wakeups.setdefault(zone.id, asyncio.Event())
+        try:
+            await asyncio.wait_for(event.wait(), seconds)
+        except asyncio.TimeoutError:
+            pass
+        event.clear()
+
+    async def transition(self, zone, state: ZoneState, reason: str | None = None) -> None:
+        if zone.state == state and zone.state_reason == reason:
+            return  # no state write or broadcast when nothing changed
+        zone.state = state
+        zone.state_reason = reason
+        zone.updated_at = now_iso()
+        self.store.save()
+        await self.notify()
+
+    def _log_error(self, zone, level: str, message: str, code: str, **data) -> None:
+        # An event when the error text changes or every 50 attempts: a switched-off speaker does not flood the log.
+        if self.last_error.get(zone.id) != message or zone.retry_count % 50 == 0:
+            self.store.event(level, "supervisor", message, zone_id=zone.id, code=code, retry=zone.retry_count, **data)
+        self.last_error[zone.id] = message
+
+    def _should_start_snapclient(self, zone, device) -> bool:
+        policy = zone.snapclient_policy.value
+        return policy in ("always", "when_enabled") or (
+            policy == "when_speaker_available" and bool(device and device.connected)
+        )
+
+    async def _wait_for_sink(self, zone) -> str | None:
+        for _ in range(self.SINK_WAIT_STEPS):
+            sink = await self.audio.sink_for(zone.device_mac)
+            if sink:
+                return sink
+            await asyncio.sleep(0.5)
+        return None
+
+    async def run(self, zone_id: str) -> None:
+        zone = self.store.zones[zone_id]
+        while zone.enabled:
+            try:
+                device = self.store.get(zone.adapter_id, zone.device_mac)
+                if self._should_start_snapclient(zone, device):
+                    # Default policy `always`: snapclient runs even while the speaker is off,
+                    # so MA streams all the time and the speaker plays as soon as it is switched on.
+                    await self.audio.ensure_snapclient(zone)
+                if zone.manual_disconnect:
+                    await self.transition(zone, ZoneState.UNAVAILABLE, "manual_disconnect")
+                    await self._sleep(zone, 2)
+                    continue
+
+                if not device or not device.connected:
+                    if zone.state_reason != "speaker_off_or_out_of_range":
+                        # On repeated attempts to a switched-off speaker the state stays UNAVAILABLE (no write every 5 s).
+                        await self.transition(zone, ZoneState.CONNECTING, "connecting_bluetooth")
+                    try:
+                        await self.bluez.connect(zone.adapter_id, zone.device_mac)
+                    except asyncio.CancelledError:
+                        raise
+                    except Exception as exc:  # D-Bus error / timeout: speaker unavailable
+                        raise SpeakerUnavailable(str(exc) or type(exc).__name__) from exc
+                    device = self.store.get(zone.adapter_id, zone.device_mac)
+                    if not device or not device.connected:
+                        raise SpeakerUnavailable("Connect() returned without error, but the device is not connected")
+                    await self.transition(zone, ZoneState.CONNECTED_BT, "bluetooth_connected")
+
+                pulse = self.audio.backend_for(zone) == AudioBackend.PULSE
+                sink = None
+                if pulse:
+                    sink = await self._wait_for_sink(zone)
+                    if not sink:
+                        # Partial connection (e.g. AVRCP only): add the A2DP profile.
+                        await self.transition(zone, ZoneState.WAITING_FOR_A2DP_SINK, "connecting_a2dp_profile")
+                        await self.bluez.connect_a2dp(zone.adapter_id, zone.device_mac)
+                        sink = await self._wait_for_sink(zone)
+                    if not sink:
+                        raise RuntimeError("A2DP sink unavailable")
+
+                # Zone already ready and nothing changed: only a light check, no re-routing.
+                if (
+                    zone.state == ZoneState.READY
+                    and sink == zone.sink_name
+                    and (zone.snapclient_policy.value == "disabled" or await self.audio.process_alive(zone))
+                ):
+                    await self._sleep(zone, self.HEALTH_INTERVAL)
+                    await self.bluez.refresh_devices()
+                    continue
+
+                zone.sink_name = sink
+                if pulse and self.volume:
+                    await self.volume.apply_on_connect(zone, device)
+                if zone.snapclient_policy.value != "disabled":
+                    wanted_mixer = await self.audio.mixer_arg(zone) or "software"
+                    if await self.audio.process_alive(zone) and zone.snapclient_mixer != wanted_mixer:
+                        self.store.event(
+                            "info",
+                            "snapclient",
+                            "Restarting snapclient: mixer changed",
+                            code="snapclient.mixer_restart",
+                            zone_id=zone.id,
+                            old=zone.snapclient_mixer,
+                            new=wanted_mixer,
+                        )
+                        await self.audio.stop(zone.id)
+                    if not await self.audio.process_alive(zone):
+                        await self.audio.ensure_snapclient(zone)
+
+                await self.transition(zone, ZoneState.ROUTING_AUDIO, "routing")
+                ok, _ = await self.audio.route(zone)
+                if not ok:
+                    await asyncio.sleep(1)
+                    ok, _ = await self.audio.route(zone)
+                if not ok:
+                    raise RuntimeError("snapclient stream not found")
+                zone.retry_count = 0
+                self.last_error.pop(zone.id, None)
+                await self.transition(zone, ZoneState.READY, "ready")
+                await self._sleep(zone, self.HEALTH_INTERVAL)
+                await self.bluez.refresh_devices()
+            except asyncio.CancelledError:
+                raise
+            except SpeakerUnavailable as exc:
+                zone.retry_count += 1
+                delay = max(2, int(self.store.settings.reconnect_interval)) + random.random()
+                self._log_error(
+                    zone,
+                    "info",
+                    f"Speaker unavailable, retrying every {int(delay)} s",
+                    "supervisor.speaker_unavailable",
+                    seconds=int(delay),
+                    error=str(exc),
+                )
+                await self.transition(zone, ZoneState.UNAVAILABLE, "speaker_off_or_out_of_range")
+                await self._sleep(zone, delay)  # a Connected=True signal wakes it earlier
+            except Exception as exc:  # the zone supervisor must not die; the error is logged and retried
+                zone.retry_count += 1
+                delay = self.BACKOFF[min(zone.retry_count - 1, len(self.BACKOFF) - 1)] + random.random()
+                error = str(exc) or type(exc).__name__
+                self._log_error(zone, "warning", error, "supervisor.error", error=error, retry_in=round(delay, 1))
+                await self.transition(zone, ZoneState.BACKOFF, str(exc))
+                await self._sleep(zone, delay)

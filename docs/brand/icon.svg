@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <!-- BT Audio icon: a speaker cabinet with the Bluetooth rune, the panel's status stripe on the left. -->
+  <rect width="128" height="128" fill="#1d2228"/>
+  <rect width="10" height="128" fill="#3fbf83"/>
+  <rect x="38" y="18" width="56" height="92" fill="none" stroke="#fff" stroke-width="6"/>
+  <polyline points="59,36 73,50 66,57 66,23 73,30 59,44" fill="none" stroke="#4c9bff" stroke-width="4.5" stroke-linejoin="miter" stroke-linecap="square"/>
+  <circle cx="66" cy="82" r="16" fill="none" stroke="#fff" stroke-width="6"/>
+  <circle cx="66" cy="82" r="4" fill="#fff"/>
+</svg>

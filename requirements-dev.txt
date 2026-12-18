@@ -1,0 +1,4 @@
+-r bt_audio/rootfs/opt/bluetooth-audio-agent/requirements.txt
+pytest
+pytest-asyncio
+ruff

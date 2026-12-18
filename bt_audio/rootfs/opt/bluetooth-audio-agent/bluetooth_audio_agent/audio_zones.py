@@ -1,0 +1,361 @@
+from __future__ import annotations
+
+import asyncio
+import os
+import re
+import shutil
+from pathlib import Path
+from urllib.parse import urlparse
+
+from .models import AudioBackend, VolumeMode
+
+
+class ZoneAudioManager:
+    PULSE_CANDIDATES = ("/run/audio/pulse.sock", "/run/audio/pulse/native")
+
+    def __init__(self, store):
+        self.store = store
+        self.procs: dict[str, asyncio.subprocess.Process] = {}
+        self.stderr_tasks: dict[str, asyncio.Task] = {}
+        self.stderr_tail: dict[str, list[str]] = {}
+        self._mixer_supported: bool | None = None
+
+    async def mixer_supported(self) -> bool:
+        """Whether the installed snapclient knows the --mixer option (Snapcast >= 0.20)."""
+        if self._mixer_supported is None:
+            if not shutil.which("snapclient"):
+                return False
+            _, out, err = await self.cmd("snapclient", "--help", timeout=5)
+            self._mixer_supported = "--mixer" in out + err
+            self.store.event(
+                "info",
+                "snapclient",
+                "snapclient --mixer support",
+                code="snapclient.mixer",
+                supported=self._mixer_supported,
+            )
+        return self._mixer_supported
+
+    async def mixer_arg(self, zone) -> str | None:
+        """In absolute mode snapclient does not attenuate in software: the only knob is the speaker's hardware volume."""
+        if zone.effective_volume_mode == VolumeMode.ABSOLUTE and await self.mixer_supported():
+            return "none"
+        return None
+
+    async def cmd(self, *args: str, timeout: int = 15) -> tuple[int, str, str]:
+        process = await asyncio.create_subprocess_exec(
+            *args, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE
+        )
+        try:
+            out, err = await asyncio.wait_for(process.communicate(), timeout)
+        except asyncio.TimeoutError:
+            process.kill()
+            await process.wait()
+            return 124, "", "timeout"
+        return process.returncode or 0, out.decode(errors="ignore"), err.decode(errors="ignore")
+
+    def pulse_server(self) -> str:
+        configured = (self.store.settings.pulse_server or "auto").strip()
+        if configured.lower() != "auto":
+            return configured
+        for path in self.PULSE_CANDIDATES:
+            if Path(path).exists():
+                return "unix:" + path
+        return "unix:/run/audio/pulse.sock"
+
+    def normalize_snapserver(self, host_value: str | None, port_value: int | None) -> tuple[str, int]:
+        raw = (host_value or self.store.settings.snapserver_host or "127.0.0.1").strip()
+        default_port = int(port_value or self.store.settings.snapserver_port or 1704)
+        parsed = urlparse(raw if "://" in raw else "tcp://" + raw)
+        host = parsed.hostname or "127.0.0.1"
+        port = parsed.port or default_port
+        if not 1 <= port <= 65535:
+            raise ValueError("Snapserver port must be between 1 and 65535")
+        return host, port
+
+    def backend_for(self, zone) -> AudioBackend:
+        backend = zone.audio_backend
+        if backend == AudioBackend.AUTO:
+            backend = self.store.settings.audio_backend
+        if backend == AudioBackend.AUTO:
+            return AudioBackend.PULSE if shutil.which("pactl") else AudioBackend.ALSA
+        return backend
+
+    def player_arg(self, zone) -> str:
+        backend = self.backend_for(zone)
+        if backend == AudioBackend.NULL:
+            return "null"
+        if backend == AudioBackend.ALSA:
+            return "alsa:" + (zone.audio_device or "device=default")
+        return "pulse"
+
+    async def _capture_stderr(self, zone_id: str, stream: asyncio.StreamReader | None) -> None:
+        if stream is None:
+            return
+        while True:
+            line = await stream.readline()
+            if not line:
+                return
+            text = line.decode(errors="ignore").strip()
+            self.stderr_tail[zone_id] = (self.stderr_tail.get(zone_id, []) + [text])[-40:]
+
+    async def ensure_snapclient(self, zone) -> bool:
+        if zone.snapclient_policy.value == "disabled":
+            return True
+        process = self.procs.get(zone.id)
+        if process and process.returncode is None:
+            zone.snapclient_pid = process.pid
+            return True
+        if not shutil.which("snapclient"):
+            raise RuntimeError("snapclient not installed")
+        backend = self.backend_for(zone)
+        if backend == AudioBackend.NULL:
+            zone.snapclient_pid = None
+            return True
+        if backend == AudioBackend.ALSA and (zone.audio_device or "device=default") == "device=default":
+            active_alsa = [
+                z
+                for z in self.store.zones.values()
+                if z.id != zone.id
+                and z.enabled
+                and self.backend_for(z) == AudioBackend.ALSA
+                and (z.audio_device or "device=default") == "device=default"
+            ]
+            if active_alsa:
+                raise RuntimeError("ALSA device=default cannot be shared by multiple active zones")
+        host, port = self.normalize_snapserver(zone.snapserver_host, zone.snapserver_port)
+        client_id = zone.snapclient_id or ("bam-" + zone.id[:8])
+        zone.snapclient_id = client_id
+        command = [
+            "snapclient",
+            "--host",
+            host,
+            "--port",
+            str(port),
+            "--hostID",
+            client_id,
+            "--player",
+            self.player_arg(zone),
+        ]
+        mixer = await self.mixer_arg(zone)
+        if mixer:
+            command += ["--mixer", mixer]
+        zone.snapclient_mixer = mixer or "software"
+        env = os.environ.copy()
+        env["PULSE_SERVER"] = self.pulse_server()
+        process = await asyncio.create_subprocess_exec(
+            *command, stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.PIPE, env=env
+        )
+        self.procs[zone.id] = process
+        zone.snapclient_pid = process.pid
+        zone.snapclient_exit_code = None
+        zone.snapclient_last_error = None
+        self.stderr_tasks[zone.id] = asyncio.create_task(self._capture_stderr(zone.id, process.stderr))
+        await asyncio.sleep(0.8)
+        if process.returncode is not None:
+            zone.snapclient_exit_code = process.returncode
+            zone.snapclient_last_error = (
+                "\n".join(self.stderr_tail.get(zone.id, [])[-10:]) or "snapclient exited immediately"
+            )
+            raise RuntimeError(
+                f"snapclient exited immediately with code {process.returncode}: {zone.snapclient_last_error}"
+            )
+        self.store.event(
+            "info",
+            "snapclient",
+            "Snapclient started",
+            code="snapclient.started",
+            zone_id=zone.id,
+            command=command,
+            player=self.player_arg(zone),
+            pulse_server=self.pulse_server(),
+        )
+        return True
+
+    async def process_alive(self, zone) -> bool:
+        process = self.procs.get(zone.id)
+        if not process:
+            return False
+        if process.returncode is None:
+            return True
+        zone.snapclient_exit_code = process.returncode
+        zone.snapclient_last_error = "\n".join(self.stderr_tail.get(zone.id, [])[-10:]) or None
+        zone.snapclient_pid = None
+        return False
+
+    async def stop(self, zone_id: str) -> None:
+        task = self.stderr_tasks.pop(zone_id, None)
+        process = self.procs.pop(zone_id, None)
+        if process and process.returncode is None:
+            process.terminate()
+            try:
+                await asyncio.wait_for(process.wait(), 5)
+            except asyncio.TimeoutError:
+                process.kill()
+                await process.wait()
+        if task:
+            task.cancel()
+
+    async def sink_for(self, mac: str) -> str | None:
+        if not shutil.which("pactl"):
+            return None
+        code, output, _ = await self.cmd("pactl", "list", "short", "sinks")
+        if code != 0:
+            return None
+        key = mac.replace(":", "_").lower()
+        for line in output.splitlines():
+            if key in line.lower():
+                return line.split()[1]
+        return None
+
+    async def route(self, zone) -> tuple[bool, str | None]:
+        if self.backend_for(zone) != AudioBackend.PULSE:
+            return True, zone.audio_device or self.player_arg(zone)
+        sink = await self.sink_for(zone.device_mac)
+        if not sink:
+            return False, None
+        code, output, _ = await self.cmd("pactl", "list", "sink-inputs")
+        if code != 0:
+            return False, sink
+        ids: list[str] = []
+        current = None
+        matched = False
+        for line in output.splitlines():
+            found = re.match(r"Sink Input #(\d+)", line)
+            if found:
+                if current and matched:
+                    ids.append(current)
+                current = found.group(1)
+                matched = False
+            lowered = line.lower()
+            if zone.snapclient_id and zone.snapclient_id.lower() in lowered:
+                matched = True
+            if zone.snapclient_pid and f'application.process.id = "{zone.snapclient_pid}"' in line:
+                matched = True
+        if current and matched:
+            ids.append(current)
+        for stream_id in ids:
+            await self.cmd("pactl", "move-sink-input", stream_id, sink)
+        zone.sink_name = sink
+        zone.routing_ok = bool(ids)
+        return bool(ids), sink
+
+    async def test_snapserver(self, host_value: str | None, port_value: int | None) -> dict:
+        host, port = self.normalize_snapserver(host_value, port_value)
+        started = asyncio.get_running_loop().time()
+        try:
+            reader, writer = await asyncio.wait_for(asyncio.open_connection(host, port), 5)
+            writer.close()
+            await writer.wait_closed()
+            return {
+                "ok": True,
+                "host": host,
+                "port": port,
+                "latency_ms": round((asyncio.get_running_loop().time() - started) * 1000),
+            }
+        except Exception as exc:
+            return {"ok": False, "host": host, "port": port, "error": str(exc)}
+
+    async def stream_status(self, zone) -> dict:
+        if self.backend_for(zone) != AudioBackend.PULSE or not zone.snapclient_pid:
+            return {"streaming": False, "state": "idle"}
+        code, out, _ = await self.cmd("pactl", "list", "sink-inputs")
+        if code:
+            return {"streaming": False, "state": "unavailable"}
+        for block in out.split("Sink Input #"):
+            if f'application.process.id = "{zone.snapclient_pid}"' in block or (
+                zone.snapclient_id and zone.snapclient_id.lower() in block.lower()
+            ):
+                corked = "Corked: yes" in block
+                return {"streaming": not corked, "state": "corked" if corked else "playing"}
+        return {"streaming": False, "state": "idle"}
+
+    async def sink_info(self, sink: str) -> dict | None:
+        """Sink flags and volume from `pactl list sinks`. HW_VOLUME_CTRL = PulseAudio controls the speaker's
+        hardware volume through AVRCP Absolute Volume (module-bluez5-device, avrcp_absolute_volume)."""
+        code, out, _ = await self.cmd("pactl", "list", "sinks")
+        if code != 0:
+            return None
+        for block in out.split("Sink #")[1:]:
+            name = re.search(r"^\s*Name:\s*(\S+)\s*$", block, re.M)
+            if not name or name.group(1) != sink:
+                continue
+            flags = re.search(r"^\s*Flags:\s*(.*)$", block, re.M)
+            volume = re.search(r"^\s*Volume:.*?(\d+)%", block, re.M)
+            flag_list = flags.group(1).split() if flags else []
+            return {
+                "flags": flag_list,
+                "hw_volume": "HW_VOLUME_CTRL" in flag_list,
+                "volume_percent": int(volume.group(1)) if volume else None,
+            }
+        return None
+
+    async def set_sink_volume(self, zone, percent: int) -> bool:
+        sink = zone.sink_name or await self.sink_for(zone.device_mac)
+        if not sink:
+            return False
+        code, _, _ = await self.cmd("pactl", "set-sink-volume", sink, f"{max(0, min(100, int(percent)))}%")
+        return code == 0
+
+    async def diagnostics(self, zone_id: str | None = None) -> dict:
+        result = {
+            "pulse_server": self.pulse_server(),
+            "pulse_candidates": {},
+            "paths": {},
+            "commands": {},
+            "zones": {},
+        }
+        for path in self.PULSE_CANDIDATES:
+            item = Path(path)
+            result["pulse_candidates"][path] = {"exists": item.exists(), "is_socket": item.is_socket()}
+        for path in ("/run/audio", "/dev/snd"):
+            item = Path(path)
+            entry = {"exists": item.exists(), "is_dir": item.is_dir()}
+            if item.is_dir():
+                try:
+                    entry["items"] = sorted(x.name for x in item.iterdir())[:100]
+                except Exception as exc:
+                    entry["error"] = str(exc)
+            result["paths"][path] = entry
+        commands = {
+            "pactl_info": ["pactl", "info"],
+            "pactl_sinks": ["pactl", "list", "short", "sinks"],
+            "pactl_sink_inputs": ["pactl", "list", "short", "sink-inputs"],
+            "aplay_l": ["aplay", "-l"],
+            "aplay_L": ["aplay", "-L"],
+            "snapclient_version": ["snapclient", "--version"],
+        }
+        for name, command in commands.items():
+            if not shutil.which(command[0]):
+                result["commands"][name] = {"missing": True}
+                continue
+            code, output, error = await self.cmd(*command, timeout=8)
+            result["commands"][name] = {
+                "code": code,
+                "stdout": output.splitlines()[:100],
+                "stderr": error.splitlines()[:100],
+            }
+        zones = (
+            [self.store.zones[zone_id]] if zone_id and zone_id in self.store.zones else list(self.store.zones.values())
+        )
+        for zone in zones:
+            host, port = self.normalize_snapserver(zone.snapserver_host, zone.snapserver_port)
+            result["zones"][zone.id] = {
+                "name": zone.name,
+                "backend": self.backend_for(zone).value,
+                "player": self.player_arg(zone),
+                "snapserver_host": host,
+                "snapserver_port": port,
+                "snapclient_pid": zone.snapclient_pid,
+                "snapclient_alive": await self.process_alive(zone),
+                "snapclient_exit_code": zone.snapclient_exit_code,
+                "snapclient_last_error": zone.snapclient_last_error,
+                "sink": zone.sink_name,
+                "routing_ok": zone.routing_ok,
+                "volume_mode": zone.volume_mode,
+                "effective_volume_mode": zone.effective_volume_mode,
+                "snapclient_mixer": zone.snapclient_mixer,
+                "sink_info": await self.sink_info(zone.sink_name) if zone.sink_name and shutil.which("pactl") else None,
+            }
+        result["snapclient_mixer_supported"] = await self.mixer_supported()
+        return result

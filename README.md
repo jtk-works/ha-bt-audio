@@ -1,0 +1,132 @@
+# BT Audio for Home Assistant
+
+[![Add repository to Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fjtk-works%2Fha-bt-audio)
+[![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
+
+🌐 **English** · [Čeština](README.cs.md) · [Dansk](README.da.md) · [Deutsch](README.de.md) · [Español](README.es.md) ·
+[Français](README.fr.md) · [Italiano](README.it.md) · [Magyar](README.hu.md) · [Nederlands](README.nl.md) ·
+[Polski](README.pl.md) · [Português](README.pt.md) · [Română](README.ro.md) · [Slovenčina](README.sk.md) ·
+[Suomi](README.fi.md) · [Svenska](README.sv.md)
+
+A Home Assistant add-on that turns Bluetooth (A2DP) speakers into **Snapcast / Music Assistant players**.
+Pair a speaker from the panel, give it a zone name, and it shows up in Music Assistant as a player such as
+"Kitchen BT". There is no custom integration to install: everything runs in the add-on and its sidebar panel.
+
+![BT Audio panel](docs/images/panel-en.png)
+
+## Features
+
+- **Add and pair speakers from the panel**: scan, pair and connect without SSH or `bluetoothctl`.
+- **One speaker = one player** in Music Assistant (a separate snapclient per Bluetooth adapter).
+- **One volume knob**: the Music Assistant slider and the buttons on the speaker stay in sync (AVRCP Absolute Volume).
+- **Speaker buttons control Music Assistant**: Play/Pause, Next, Previous.
+- **Automatic reconnect** when the speaker is switched on, and **resume** after a Music Assistant restart or update.
+- **Signal strength** of every connected speaker, as a percentage, in dB or as a description.
+- **One audio device per adapter**: a second speaker or a phone on the same adapter would share its bandwidth and
+  cause dropouts, so BT Audio refuses it and warns you (you can switch this off).
+- **Panel in your language**: follows the Home Assistant profile language (15 European languages, English fallback).
+- **Secure by default**: the panel and API are served only through Home Assistant (Ingress, behind the HA login).
+
+## Requirements
+
+| | |
+|---|---|
+| Home Assistant | Home Assistant OS or Supervised (add-ons need the Supervisor); `amd64` or `aarch64` |
+| Music Assistant | with the **Snapcast** player provider (its built-in Snapserver is fine) |
+| Bluetooth adapter | one adapter per speaker that plays at the same time (built-in or USB, supported by the HAOS kernel) |
+| Speaker | any Bluetooth speaker with A2DP; AVRCP Absolute Volume for the shared volume knob |
+
+## Installation
+
+1. Click the **Add repository** button above, or add it by hand: Home Assistant → **Settings → Add-ons →
+   Add-on store → ⋮ → Repositories** → paste `https://github.com/jtk-works/ha-bt-audio` → **Add**.
+2. Find **BT Audio** in the add-on store and click **Install**. The image is built on your device, so the first
+   install takes a few minutes.
+3. Click **Start**, enable **Show in sidebar**, and open **BT Audio** from the sidebar.
+
+## Music Assistant: Snapcast
+
+BT Audio plays what Music Assistant sends to its Snapcast server. Set that up once:
+
+1. In Music Assistant open **Settings → Players → Player support → Add player support** and choose **Snapcast**.
+   This starts Music Assistant's built-in Snapserver. Leave **Use existing Snapserver** (under Show Advanced
+   Settings) switched off.
+2. Nothing else is needed in Music Assistant: you do not need Snapweb, Snapdroid or port 1780. The players appear
+   by themselves once BT Audio enables a speaker.
+
+When Music Assistant runs as an add-on on the same Home Assistant, BT Audio's defaults already match its Snapserver:
+host `127.0.0.1`, audio port `1704`, control port `1705`. If Music Assistant runs on another machine, enter that
+machine's address as the Snapserver host.
+
+## First setup
+
+1. **⚙ Settings**: check the Snapserver (Music Assistant's Snapserver: host `127.0.0.1`, audio port `1704`, control
+   port `1705`) and enter a **Music Assistant token** (Music Assistant → your user profile → long-lived access token).
+2. **＋ Add speaker**: pick a free adapter, put the speaker in pairing mode, **Scan**, **Pair**.
+3. On the speaker card: **Enable in Snapcast / Music Assistant** and give a zone name, for example "Kitchen".
+   The player "Kitchen BT" appears in Music Assistant.
+4. In Music Assistant pick the player **Kitchen BT** and play something. Play/Pause on the speaker and the volume
+   knob now work both ways.
+
+![BT Audio settings](docs/images/settings-en.png)
+
+Volume modes, signal strength, resume, local network access and troubleshooting are described in the add-on's
+**Documentation** tab ([bt_audio/DOCS.md](bt_audio/DOCS.md)).
+
+## Languages
+
+The panel uses the language of your Home Assistant profile. You can override it in ⚙ Settings → **Language**.
+Available: Čeština, Dansk, Deutsch, English, Español, Français, Italiano, Magyar, Nederlands, Polski, Português,
+Română, Slovenčina, Suomi, Svenska. A missing language falls back to English.
+
+English and Polish are written by the author. The other translations are machine-made, so corrections are very
+welcome: edit the file in [static/i18n](bt_audio/rootfs/opt/bluetooth-audio-agent/static/i18n) and open a pull
+request, or open a [translation issue](https://github.com/jtk-works/ha-bt-audio/issues/new?template=translation.yml).
+Adding a new language is described in [CONTRIBUTING.md](CONTRIBUTING.md#adding-a-language).
+
+This README is available in the same languages. The English version is the reference; the others are translated
+from it, and a test checks that they follow every change.
+
+Home Assistant itself shows the add-on description, this documentation and the changelog in English only:
+add-ons cannot provide translations for them.
+
+## Install source and your settings
+
+Home Assistant identifies an add-on by its source plus its slug (`bt_audio`):
+
+- installed from this GitHub repository: `<hash>_bt_audio` (the hash comes from the repository URL);
+- copied by hand into the `/addons` share: `local_bt_audio`.
+
+Updates from the same source keep your speakers and settings. **Switching the source** (local ↔ GitHub) installs a
+separate add-on with empty settings. Pairings stay, because they live in the host's Bluetooth stack. In that case,
+enter the settings again and use **Enable in Snapcast** with **the same zone name**: the snapclient gets the same id
+and Music Assistant recognises the same player. Both copies can be installed, but only one may run at a time
+(they share port 8765 and the adapters).
+
+## Migrating from Bluetooth Audio Manager (BAM) 3.x
+
+BT Audio has a different slug, so Home Assistant treats it as a new add-on with empty settings.
+
+1. Write down your zone names (e.g. "Kitchen") and the Music Assistant token from the old add-on.
+2. Stop and uninstall the old add-on: two snapclients cannot share one adapter.
+3. Install BT Audio as above and enter the settings.
+4. Your speakers are still paired and appear on the list. Use **Enable in Snapcast** with **the same zone name**,
+   and Music Assistant recognises the same player.
+
+## Background
+
+It started with a USB Bluetooth adapter that Home Assistant could not detect because of its older kernel. Version 1
+was a separate Ubuntu machine with the newest kernel that received audio from Snapcast and sent it to the speaker.
+Version 2 dropped Ubuntu once the Home Assistant OS kernel supported the adapter. Version 3 moved everything into a
+Home Assistant add-on, and BT Audio is its rework with its own panel, Music Assistant integration and translations.
+The full history is in the [changelog](bt_audio/CHANGELOG.md).
+
+## Development
+
+See [CONTRIBUTING.md](CONTRIBUTING.md): local mock server without Bluetooth hardware, tests, releases and
+translations. The REST API is described in [docs/API.md](docs/API.md).
+
+## License
+
+[GPL-3.0](LICENSE). You may use, study, change and share BT Audio for free. If you distribute a modified version,
+it must stay under the GPL-3.0 with its source code available.

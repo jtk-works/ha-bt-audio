@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BT Audio</title>
+  <!-- Relative paths: the panel runs under the Ingress prefix. main.ui() fills in ?v= (version). -->
+  <!-- Texts: data-i18n* keys from static/i18n/<lang>.json; the English text here is only the fallback. -->
+  <link rel="stylesheet" href="static/app.css?v={{VERSION}}">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo" aria-hidden="true">🔊</span>
+      <b>BT Audio</b>
+      <span class="pill" id="version">…</span>
+    </div>
+    <div class="topbar-right">
+      <span class="svc" id="svcMa" title="Music Assistant">MA</span>
+      <span class="svc" id="svcSnap" data-i18n-title="top.snap_title">Snapcast</span>
+      <span class="live" id="live" data-i18n="live.connecting">Connecting…</span>
+      <button class="icon-btn" data-action="open-events" data-i18n-title="top.events">☰</button>
+      <button class="icon-btn" data-action="open-settings" data-i18n-title="top.settings">⚙</button>
+    </div>
+  </header>
+
+  <main>
+    <div id="banners"></div>
+    <h2 class="section-title" data-i18n="main.speakers">Speakers</h2>
+    <div id="speakers" class="grid"></div>
+  </main>
+
+  <!-- Add speaker: scan and pair -->
+  <div class="overlay" id="addModal">
+    <div class="modal">
+      <div class="modal-head"><h3 data-i18n="add.title">Add speaker</h3><button class="icon-btn" data-action="close" data-i18n-title="common.close">✕</button></div>
+      <p class="muted" data-i18n="add.instructions"></p>
+      <label for="addAdapter" data-i18n="add.adapter">Bluetooth adapter</label>
+      <select id="addAdapter"></select>
+      <div id="addAdapterNote" class="note"></div>
+      <div class="row">
+        <button id="scanBtn" data-action="scan">Scan</button>
+        <span id="scanState" class="muted"></span>
+      </div>
+      <div id="newDevices"></div>
+    </div>
+  </div>
+
+  <!-- Speaker (zone) settings -->
+  <div class="overlay" id="zoneModal">
+    <div class="modal">
+      <div class="modal-head"><h3 id="zoneTitle" data-i18n="zone.title">Speaker settings</h3><button class="icon-btn" data-action="close" data-i18n-title="common.close">✕</button></div>
+      <input type="hidden" id="zId">
+      <label for="zName" data-i18n="zone.name">Zone name</label>
+      <input id="zName" data-i18n-placeholder="zone.name_placeholder">
+      <label for="zMaName" data-i18n="zone.ma_name">Name in Music Assistant</label>
+      <input id="zMaName">
+      <div class="hint" id="zMaHint"></div>
+      <label class="check"><input type="checkbox" id="zEnabled"> <span data-i18n="zone.enabled">Zone enabled</span></label>
+      <label for="zVolume" data-i18n="zone.volume">Volume</label>
+      <select id="zVolume">
+        <option value="auto" data-i18n="zone.volume_auto">Automatic (recommended)</option>
+        <option value="absolute" data-i18n="zone.volume_absolute">Hardware</option>
+        <option value="software" data-i18n="zone.volume_software">Software</option>
+      </select>
+      <label for="zPolicy" data-i18n="zone.snapclient">Snapclient</label>
+      <select id="zPolicy">
+        <option value="always" data-i18n="zone.policy_always">Always</option>
+        <option value="when_speaker_available" data-i18n="zone.policy_available">Only while the speaker is connected</option>
+      </select>
+      <details>
+        <summary data-i18n="zone.advanced">Advanced</summary>
+        <div class="two">
+          <div><label for="zHost" data-i18n="common.snapserver">Snapserver</label><input id="zHost"></div>
+          <div><label for="zPort" data-i18n="common.port">Port</label><input id="zPort" type="number" min="1" max="65535"></div>
+        </div>
+        <div class="hint" data-i18n="zone.snapserver_hint"></div>
+        <button class="secondary" data-action="test-snap" data-prefix="z" data-i18n="common.test_connection">Test connection</button>
+        <span id="zTest" class="test"></span>
+        <label for="zMaId" data-i18n="zone.ma_player_id">Player ID in Music Assistant</label>
+        <input id="zMaId" class="mono" data-i18n-placeholder="zone.ma_player_id_placeholder">
+      </details>
+      <div class="actions">
+        <button data-action="save-zone" data-i18n="common.save">Save</button>
+        <button class="danger" data-action="delete-zone" data-i18n="zone.delete">Delete zone</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- BT Audio settings -->
+  <div class="overlay" id="settingsModal">
+    <div class="modal">
+      <div class="modal-head"><h3 data-i18n="settings.title">BT Audio settings</h3><button class="icon-btn" data-action="close" data-i18n-title="common.close">✕</button></div>
+      <label for="sLang" data-i18n="settings.language">Language</label>
+      <select id="sLang"></select>
+
+      <h4 data-i18n="common.snapserver">Snapserver</h4>
+      <div class="two">
+        <div><label for="sHost" data-i18n="settings.host">Host</label><input id="sHost"></div>
+        <div><label for="sPort" data-i18n="settings.audio_port">Audio port</label><input id="sPort" type="number" min="1" max="65535"></div>
+      </div>
+      <label for="sCtrl" data-i18n="settings.control_port">Control port (JSON-RPC)</label>
+      <input id="sCtrl" type="number" min="1" max="65535">
+      <button class="secondary" data-action="test-snap" data-prefix="s" data-i18n="common.test_connection">Test connection</button>
+      <span id="sTest" class="test"></span>
+
+      <h4>Music Assistant</h4>
+      <label for="sMaUrl" data-i18n="settings.ma_url">Address</label>
+      <input id="sMaUrl" placeholder="http://127.0.0.1:8095">
+      <div class="hint" data-i18n="settings.ma_url_hint"></div>
+      <label for="sMaToken" data-i18n="settings.ma_token">Token</label>
+      <input id="sMaToken" type="password" autocomplete="off">
+      <div class="row"><span id="sMaState" class="muted"></span>
+        <button class="link" data-action="clear-token" data-i18n="settings.clear_token">Remove token</button></div>
+      <label for="sSuffix" data-i18n="settings.suffix">Player name suffix</label>
+      <input id="sSuffix" maxlength="30" placeholder="BT">
+      <div class="hint" data-i18n="settings.suffix_hint"></div>
+
+      <h4 data-i18n="settings.behaviour">Behaviour</h4>
+      <div class="two">
+        <div><label for="sReconnect" data-i18n="settings.reconnect">Reconnect every (s)</label><input id="sReconnect" type="number" min="2" max="120"></div>
+        <div><label for="sScan" data-i18n="settings.scan">Scan duration (s)</label><input id="sScan" type="number" min="5" max="120"></div>
+      </div>
+      <label for="sSignal" data-i18n="settings.signal_unit">Show signal strength as</label>
+      <select id="sSignal">
+        <option value="percent" data-i18n="settings.signal_percent">Percent</option>
+        <option value="db" data-i18n="settings.signal_db">dB</option>
+        <option value="label" data-i18n="settings.signal_label">Description (good, weak…)</option>
+      </select>
+      <label class="check"><input type="checkbox" id="sResume"> <span data-i18n="settings.resume">Resume playback</span></label>
+      <label class="check"><input type="checkbox" id="sSingle"> <span data-i18n="settings.single_device">One audio device per adapter (recommended)</span></label>
+      <div class="hint" data-i18n="settings.single_device_hint"></div>
+
+      <h4 data-i18n="settings.security">Security</h4>
+      <label class="check"><input type="checkbox" id="sAllowLan"> <span data-i18n="settings.allow_lan">API access from the local network</span></label>
+      <div class="hint" data-i18n="settings.allow_lan_hint"></div>
+
+      <h4 data-i18n="settings.adapters">Adapters</h4>
+      <div id="sAdapters"></div>
+
+      <div class="actions"><button data-action="save-settings" data-i18n="common.save">Save</button></div>
+    </div>
+  </div>
+
+  <!-- Events -->
+  <div class="overlay" id="eventsModal">
+    <div class="modal wide">
+      <div class="modal-head"><h3 data-i18n="log.title">Events</h3><button class="icon-btn" data-action="close" data-i18n-title="common.close">✕</button></div>
+      <select id="evFilter">
+        <option value="all" data-i18n="log.filter_all">All</option>
+        <option value="warn" data-i18n="log.filter_warn">Warnings and errors</option>
+      </select>
+      <div id="events" class="events"></div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+  <script src="static/app.js?v={{VERSION}}"></script>
+</body>
+</html>

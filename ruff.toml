@@ -1,0 +1,15 @@
+line-length = 120
+target-version = "py311"
+
+[lint]
+select = ["E", "F", "W", "B"]
+ignore = ["E501"]
+
+[format]
+quote-style = "preserve"
+line-ending = "lf"
+
+[lint.per-file-ignores]
+# dbus-next annotations are D-Bus signatures ("s", "o", "a{sv}"), not Python names.
+"**/bluez.py" = ["F821", "F722"]
+"**/avrcp_player.py" = ["F821", "F722"]
