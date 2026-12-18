@@ -13,4 +13,7 @@ RUN test -f /opt/bluetooth-audio-agent/bluetooth_audio_agent/main.py \
  && /opt/bluetooth-audio-agent/venv/bin/python -c "import bluetooth_audio_agent.main"
 WORKDIR /opt/bluetooth-audio-agent
 EXPOSE 8765/tcp
+# The Supervisor restarts the add-on when it turns unhealthy (watchdog on in the add-on Info tab).
+HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 \
+ CMD ["/opt/bluetooth-audio-agent/venv/bin/python","-c","import urllib.request; urllib.request.urlopen('http://127.0.0.1:8765/api/v1/health', timeout=5)"]
 CMD ["/opt/bluetooth-audio-agent/venv/bin/uvicorn","bluetooth_audio_agent.main:app","--host","0.0.0.0","--port","8765"]

@@ -130,7 +130,7 @@ right after connecting; BT Audio ignores it, so switching the speaker on does no
 
 The add-on runs on the host network, but the panel and API answer only through Home Assistant (Ingress, behind the
 HA login). Requests from the local network to port 8765 get `403` and are logged as `security` events.
-`/api/v1/health` stays open for the watchdog.
+`/api/v1/health` stays open for health checks.
 
 ⚙ Settings → **API access from the local network** opens the API on `http://<home-assistant>:8765` **without a
 login**. Use it only for diagnostics or automations, and switch it off afterwards.

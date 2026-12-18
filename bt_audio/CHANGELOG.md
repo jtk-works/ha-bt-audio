@@ -1,5 +1,11 @@
 # Changelog
 
+## 4.3.1
+
+- The watchdog is now a Docker health check (`/api/v1/health` every 30 s), as the Home Assistant add-on
+  linter requires; the Supervisor restarts the add-on when it stops responding and the watchdog is on.
+- `config.yaml` no longer lists options with default values.
+
 ## 4.3.0
 
 - **One audio device per adapter**, on by default (⚙ Settings). A second speaker, headphones or a phone on the same

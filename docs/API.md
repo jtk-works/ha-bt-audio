@@ -9,7 +9,7 @@ the WebSocket `/ws` (`{"type": "status", "data": …}` every ~3 s and after ever
 
 | Method | Path | Description |
 |---|---|---|
-| GET | `/health` | watchdog |
+| GET | `/health` | health check (the Docker `HEALTHCHECK` uses it) |
 | GET | `/status` | full state (settings without the Music Assistant token) |
 | GET/PUT | `/settings` | BT Audio settings; PUT: omitted fields are unchanged, `music_assistant_token: ""` removes the token |
 | GET | `/devices/audio?adapter_id=hci1` | paired and new audio speakers |
