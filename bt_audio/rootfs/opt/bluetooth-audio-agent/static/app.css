@@ -175,3 +175,6 @@ main { max-width: 1200px; margin: 0 auto; padding: 16px; }
   .ev .data { grid-column: 1; }
 }
 .row + label { display: block; margin-top: 12px; }
+/* .hint pulls itself up under an input (margin -6px); under a row of buttons it would overlap them. */
+.row + .hint { margin-top: 6px; }
+.hint + .row { margin-top: 4px; }
