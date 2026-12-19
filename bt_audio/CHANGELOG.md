@@ -1,5 +1,11 @@
 # Changelog
 
+## 4.5.6
+
+- **Connecting a second speaker no longer takes the first one's music.** Home Assistant's audio system moves every
+  stream to a Bluetooth speaker that has just connected. BT Audio now moves each speaker's player and its
+  keep-awake tone back to its own speaker within 3 seconds (event `audio.stream_moved_back`).
+
 ## 4.5.5
 
 - **Scanning no longer gets stuck on "Operation already in progress".** After several quick scans the adapter kept
