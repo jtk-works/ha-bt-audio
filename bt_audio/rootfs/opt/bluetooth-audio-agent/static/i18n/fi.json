@@ -207,6 +207,8 @@
 
   "events.adapter.shared": "Sovittimeen {adapter} on yhdistetty useita äänilaitteita ({count}: {devices}); ne jakavat kaistan (katkoja)",
   "events.adapter.shared_cleared": "Sovitin {adapter} palvelee taas vain yhtä äänilaitetta",
+  "events.audio.card_profile_failed": "Kaiutinta ei voitu vaihtaa A2DP-tilaan Home Assistantin äänijärjestelmässä",
+  "events.audio.card_profile_set": "Kaiutin vaihdettu A2DP-tilaan Home Assistantin äänijärjestelmässä ({old} → {new})",
   "events.adapter.extra_disconnected": "{device} irrotettu sovittimesta {adapter}: sovitin palvelee jo laitetta {kept}",
   "events.adapter.extra_disconnect_failed": "Laitteen {device} yhteyttä sovittimeen {adapter} ei voitu katkaista: {error}",
   "events.avrcp.button": "Kaiuttimen painike",

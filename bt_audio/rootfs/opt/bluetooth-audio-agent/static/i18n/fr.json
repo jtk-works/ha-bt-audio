@@ -207,6 +207,8 @@
 
   "events.adapter.shared": "L’adaptateur {adapter} est connecté à {count} appareils audio ({devices}) ; ils partagent la bande passante (coupures)",
   "events.adapter.shared_cleared": "L’adaptateur {adapter} ne sert de nouveau qu’un seul appareil audio",
+  "events.audio.card_profile_failed": "Impossible de passer l’enceinte en A2DP dans le système audio de Home Assistant",
+  "events.audio.card_profile_set": "Enceinte passée en A2DP dans le système audio de Home Assistant ({old} → {new})",
   "events.adapter.extra_disconnected": "{device} déconnecté de {adapter} : l’adaptateur sert déjà {kept}",
   "events.adapter.extra_disconnect_failed": "Impossible de déconnecter {device} de {adapter} : {error}",
   "events.avrcp.button": "Bouton de l’enceinte",

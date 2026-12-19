@@ -207,6 +207,8 @@
 
   "events.adapter.shared": "Adapter {adapter} ist mit {count} Audiogeräten verbunden ({devices}); sie teilen sich die Bandbreite (Aussetzer)",
   "events.adapter.shared_cleared": "Adapter {adapter} bedient wieder nur ein Audiogerät",
+  "events.audio.card_profile_failed": "Lautsprecher konnte im Audiosystem von Home Assistant nicht auf A2DP umgestellt werden",
+  "events.audio.card_profile_set": "Lautsprecher im Audiosystem von Home Assistant auf A2DP umgestellt ({old} → {new})",
   "events.adapter.extra_disconnected": "{device} von {adapter} getrennt: der Adapter bedient bereits {kept}",
   "events.adapter.extra_disconnect_failed": "{device} konnte nicht von {adapter} getrennt werden: {error}",
   "events.avrcp.button": "Lautsprechertaste",

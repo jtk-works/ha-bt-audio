@@ -24,6 +24,7 @@ class ZoneSupervisor:
         self.tasks: dict[str, asyncio.Task] = {}
         self.wakeups: dict[str, asyncio.Event] = {}
         self.last_error: dict[str, str] = {}
+        self.profile_errors: dict[str, str] = {}  # zone_id -> last pactl error, so a failing switch is logged once
 
     def start(self, zone_id: str) -> None:
         if zone_id not in self.tasks or self.tasks[zone_id].done():
@@ -90,6 +91,38 @@ class ZoneSupervisor:
             policy == "when_speaker_available" and bool(device and device.connected)
         )
 
+    async def _switch_card_to_a2dp(self, zone) -> bool:
+        """True when the speaker's PulseAudio card was switched to an A2DP profile (then its sink appears)."""
+        try:
+            switched = await self.audio.ensure_a2dp_profile(zone.device_mac)
+        except RuntimeError as exc:
+            if self.profile_errors.get(zone.id) != str(exc):
+                self.profile_errors[zone.id] = str(exc)
+                self.store.event(
+                    "warning",
+                    "audio",
+                    "Could not switch the speaker to A2DP in PulseAudio",
+                    code="audio.card_profile_failed",
+                    zone_id=zone.id,
+                    error=str(exc),
+                )
+            return False
+        if not switched:
+            return False
+        self.profile_errors.pop(zone.id, None)
+        card, old, new = switched
+        self.store.event(
+            "info",
+            "audio",
+            "Speaker switched to A2DP in PulseAudio",
+            code="audio.card_profile_set",
+            zone_id=zone.id,
+            card=card,
+            old=old,
+            new=new,
+        )
+        return True
+
     async def _wait_for_sink(self, zone) -> str | None:
         for _ in range(self.SINK_WAIT_STEPS):
             sink = await self.audio.sink_for(zone.device_mac)
@@ -131,12 +164,16 @@ class ZoneSupervisor:
                 sink = None
                 if pulse:
                     sink = await self._wait_for_sink(zone)
+                    if not sink and await self._switch_card_to_a2dp(zone):
+                        sink = await self._wait_for_sink(zone)
                     if not sink:
                         # Partial connection (e.g. AVRCP only): add the A2DP profile.
                         await self.transition(zone, ZoneState.WAITING_FOR_A2DP_SINK, "connecting_a2dp_profile")
                         await self.bluez.connect_a2dp(zone.adapter_id, zone.device_mac)
                         sink = await self._wait_for_sink(zone)
                     if not sink:
+                        if not await self.audio.card_for(zone.device_mac):
+                            raise RuntimeError("A2DP sink unavailable (no PulseAudio card)")
                         raise RuntimeError("A2DP sink unavailable")
 
                 # Zone already ready and nothing changed: only a light check, no re-routing.

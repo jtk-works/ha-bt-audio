@@ -14,6 +14,43 @@ from .models import AudioBackend, VolumeMode
 SNAPCLIENT_BIN = Path(__file__).resolve().parent.parent / "snapclient-bin"
 
 
+PROFILE_LINE = re.compile(r"^(\S+): .*\(sinks: \d+, sources: \d+, priority: (\d+), available: (yes|no)\)\s*$")
+
+
+def parse_cards(text: str) -> list[dict]:
+    """`pactl list cards` -> [{name, active_profile, profiles: [{name, priority, available}]}].
+    Only the card name, its profiles and the active profile are read; headers have one tab, items two."""
+    cards: list[dict] = []
+    section = None
+    for line in text.splitlines():
+        if line.startswith("Card #"):
+            cards.append({"name": None, "active_profile": None, "profiles": []})
+            section = None
+            continue
+        if not cards or not line.strip():
+            continue
+        card, depth, item = cards[-1], len(line) - len(line.lstrip("\t")), line.strip()
+        if depth == 1:
+            section = "profiles" if item == "Profiles:" else None
+            if item.startswith("Name: "):
+                card["name"] = item[len("Name: ") :]
+            elif item.startswith("Active Profile: "):
+                card["active_profile"] = item[len("Active Profile: ") :]
+        elif depth == 2 and section == "profiles":
+            found = PROFILE_LINE.match(item)
+            if found:
+                card["profiles"].append({"name": found[1], "priority": int(found[2]), "available": found[3] == "yes"})
+    return [c for c in cards if c["name"]]
+
+
+def a2dp_profile(card: dict) -> str | None:
+    """The A2DP playback profile to switch the card to: None when one is active already or none is available."""
+    if (card.get("active_profile") or "").startswith("a2dp_sink"):
+        return None
+    options = [p for p in card["profiles"] if p["name"].startswith("a2dp_sink") and p["available"]]
+    return max(options, key=lambda p: p["priority"])["name"] if options else None
+
+
 def snapclient_env(base: dict, pulse_server: str, sink_name: str | None) -> dict:
     env = dict(base)
     env["PATH"] = os.pathsep.join(p for p in (str(SNAPCLIENT_BIN), base.get("PATH", "")) if p)
@@ -247,6 +284,29 @@ class ZoneAudioManager:
                 return line.split()[1]
         return None
 
+    async def cards(self) -> list[dict]:
+        if not shutil.which("pactl"):
+            return []
+        code, output, _ = await self.cmd("pactl", "list", "cards")
+        return parse_cards(output) if code == 0 else []
+
+    async def card_for(self, mac: str) -> dict | None:
+        key = mac.replace(":", "_").lower()
+        return next((c for c in await self.cards() if key in c["name"].lower()), None)
+
+    async def ensure_a2dp_profile(self, mac: str) -> tuple[str, str | None, str] | None:
+        """A connected speaker without a sink: its PulseAudio card may be on `off` or a headset profile (card-restore
+        re-applies whatever was set last, e.g. by another Bluetooth add-on). Switches it to A2DP playback; PulseAudio
+        stores that too. Returns (card, old, new) on a switch; raises RuntimeError when pactl refuses."""
+        card = await self.card_for(mac)
+        profile = a2dp_profile(card) if card else None
+        if not profile:
+            return None
+        code, _, error = await self.cmd("pactl", "set-card-profile", card["name"], profile)
+        if code != 0:
+            raise RuntimeError(error.strip() or f"pactl set-card-profile exited with {code}")
+        return card["name"], card["active_profile"], profile
+
     async def route(self, zone) -> tuple[bool, str | None]:
         if self.backend_for(zone) != AudioBackend.PULSE:
             return True, zone.audio_device or self.player_arg(zone)
@@ -374,6 +434,17 @@ class ZoneAudioManager:
                 "stdout": output.splitlines()[:100],
                 "stderr": error.splitlines()[:100],
             }
+        result["pactl_cards"] = [
+            {
+                "name": c["name"],
+                "active_profile": c["active_profile"],
+                "profiles": [
+                    f"{p['name']} ({'available' if p['available'] else 'unavailable'})" for p in c["profiles"]
+                ],
+            }
+            for c in await self.cards()
+            if c["name"].startswith("bluez_card.")
+        ]
         zones = (
             [self.store.zones[zone_id]] if zone_id and zone_id in self.store.zones else list(self.store.zones.values())
         )

@@ -207,6 +207,8 @@
 
   "events.adapter.shared": "Adaptorul {adapter} este conectat la {count} dispozitive audio ({devices}); împart lățimea de bandă (întreruperi)",
   "events.adapter.shared_cleared": "Adaptorul {adapter} deservește din nou un singur dispozitiv audio",
+  "events.audio.card_profile_failed": "Boxa nu a putut fi comutată pe A2DP în sistemul audio Home Assistant",
+  "events.audio.card_profile_set": "Boxa a fost comutată pe A2DP în sistemul audio Home Assistant ({old} → {new})",
   "events.adapter.extra_disconnected": "{device} deconectat de la {adapter}: adaptorul deservește deja {kept}",
   "events.adapter.extra_disconnect_failed": "{device} nu a putut fi deconectat de la {adapter}: {error}",
   "events.avrcp.button": "Butonul boxei",

@@ -207,6 +207,8 @@
 
   "events.adapter.shared": "O adaptador {adapter} está ligado a {count} dispositivos de áudio ({devices}); partilham a largura de banda (cortes)",
   "events.adapter.shared_cleared": "O adaptador {adapter} volta a servir um único dispositivo de áudio",
+  "events.audio.card_profile_failed": "Não foi possível mudar a coluna para A2DP no sistema de áudio do Home Assistant",
+  "events.audio.card_profile_set": "Coluna mudada para A2DP no sistema de áudio do Home Assistant ({old} → {new})",
   "events.adapter.extra_disconnected": "{device} desligado de {adapter}: o adaptador já serve {kept}",
   "events.adapter.extra_disconnect_failed": "Não foi possível desligar {device} de {adapter}: {error}",
   "events.avrcp.button": "Botão da coluna",

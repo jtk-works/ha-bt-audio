@@ -207,6 +207,8 @@
 
   "events.adapter.shared": "Adapter {adapter} er forbundet til {count} lydenheder ({devices}); de deler båndbredden (udfald)",
   "events.adapter.shared_cleared": "Adapter {adapter} betjener igen kun én lydenhed",
+  "events.audio.card_profile_failed": "Kunne ikke skifte højttaleren til A2DP i Home Assistants lydsystem",
+  "events.audio.card_profile_set": "Højttaleren skiftet til A2DP i Home Assistants lydsystem ({old} → {new})",
   "events.adapter.extra_disconnected": "{device} afbrudt fra {adapter}: adapteren betjener allerede {kept}",
   "events.adapter.extra_disconnect_failed": "{device} kunne ikke afbrydes fra {adapter}: {error}",
   "events.avrcp.button": "Højttalerknap",

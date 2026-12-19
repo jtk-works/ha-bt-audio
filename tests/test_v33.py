@@ -408,6 +408,12 @@ class FakeZoneAudio:
     async def sink_for(self, mac):
         return SINK if self.store_device.connected else None
 
+    async def ensure_a2dp_profile(self, mac):
+        return None
+
+    async def card_for(self, mac):
+        return {"name": "bluez_card." + mac.replace(":", "_"), "active_profile": "a2dp_sink", "profiles": []}
+
     async def route(self, zone):
         self.route_calls += 1
         return True, SINK

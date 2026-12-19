@@ -207,6 +207,8 @@
 
   "events.adapter.shared": "Adapter {adapter} is verbonden met {count} audioapparaten ({devices}); ze delen de bandbreedte (haperingen)",
   "events.adapter.shared_cleared": "Adapter {adapter} bedient weer één audioapparaat",
+  "events.audio.card_profile_failed": "Kon de speaker niet naar A2DP schakelen in het audiosysteem van Home Assistant",
+  "events.audio.card_profile_set": "Speaker naar A2DP geschakeld in het audiosysteem van Home Assistant ({old} → {new})",
   "events.adapter.extra_disconnected": "{device} ontkoppeld van {adapter}: de adapter bedient al {kept}",
   "events.adapter.extra_disconnect_failed": "{device} kon niet worden ontkoppeld van {adapter}: {error}",
   "events.avrcp.button": "Speakerknop",

@@ -207,6 +207,8 @@
 
   "events.adapter.shared": "El adaptador {adapter} está conectado a {count} dispositivos de audio ({devices}); comparten el ancho de banda (cortes)",
   "events.adapter.shared_cleared": "El adaptador {adapter} vuelve a atender un solo dispositivo de audio",
+  "events.audio.card_profile_failed": "No se pudo cambiar el altavoz a A2DP en el sistema de audio de Home Assistant",
+  "events.audio.card_profile_set": "Altavoz cambiado a A2DP en el sistema de audio de Home Assistant ({old} → {new})",
   "events.adapter.extra_disconnected": "{device} desconectado de {adapter}: el adaptador ya atiende a {kept}",
   "events.adapter.extra_disconnect_failed": "No se pudo desconectar {device} de {adapter}: {error}",
   "events.avrcp.button": "Botón del altavoz",

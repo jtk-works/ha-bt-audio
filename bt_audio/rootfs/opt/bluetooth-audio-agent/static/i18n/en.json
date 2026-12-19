@@ -207,6 +207,8 @@
 
   "events.adapter.shared": "Adapter {adapter} is connected to {count} audio devices ({devices}); they share the bandwidth (dropouts)",
   "events.adapter.shared_cleared": "Adapter {adapter} serves a single audio device again",
+  "events.audio.card_profile_failed": "Could not switch the speaker to A2DP in Home Assistant's audio system",
+  "events.audio.card_profile_set": "Speaker switched to A2DP in Home Assistant's audio system ({old} → {new})",
   "events.adapter.extra_disconnected": "Disconnected {device} from {adapter}: the adapter already serves {kept}",
   "events.adapter.extra_disconnect_failed": "Could not disconnect {device} from {adapter}: {error}",
   "events.avrcp.button": "Speaker button",

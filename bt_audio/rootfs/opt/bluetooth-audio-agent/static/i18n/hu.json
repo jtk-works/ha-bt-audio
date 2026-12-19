@@ -207,6 +207,8 @@
 
   "events.adapter.shared": "A(z) {adapter} adapterhez {count} audioeszköz csatlakozik ({devices}); megosztják a sávszélességet (kimaradások)",
   "events.adapter.shared_cleared": "A(z) {adapter} adapter ismét egyetlen audioeszközt szolgál ki",
+  "events.audio.card_profile_failed": "Nem sikerült A2DP-re váltani a hangszórót a Home Assistant hangrendszerében",
+  "events.audio.card_profile_set": "A hangszóró A2DP-re váltva a Home Assistant hangrendszerében ({old} → {new})",
   "events.adapter.extra_disconnected": "{device} leválasztva erről: {adapter}: az adapter már kiszolgálja ezt: {kept}",
   "events.adapter.extra_disconnect_failed": "{device} nem választható le erről: {adapter}: {error}",
   "events.avrcp.button": "Hangszóró gombja",

@@ -207,6 +207,8 @@
 
   "events.adapter.shared": "Adapter {adapter}: połączonych urządzeń audio: {count} ({devices}); dzielą pasmo (przycięcia)",
   "events.adapter.shared_cleared": "Adapter {adapter} znów obsługuje jedno urządzenie audio",
+  "events.audio.card_profile_failed": "Nie udało się przełączyć głośnika na A2DP w systemie audio Home Assistant",
+  "events.audio.card_profile_set": "Głośnik przełączony na A2DP w systemie audio Home Assistant ({old} → {new})",
   "events.adapter.extra_disconnected": "Rozłączono {device} od {adapter}: adapter obsługuje już {kept}",
   "events.adapter.extra_disconnect_failed": "Nie udało się rozłączyć {device} od {adapter}: {error}",
   "events.avrcp.button": "Przycisk głośnika",

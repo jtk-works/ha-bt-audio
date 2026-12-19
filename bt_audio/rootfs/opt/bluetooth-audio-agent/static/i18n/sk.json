@@ -207,6 +207,8 @@
 
   "events.adapter.shared": "Adaptér {adapter} je pripojený k viacerým zvukovým zariadeniam ({count}: {devices}); zdieľajú pásmo (výpadky)",
   "events.adapter.shared_cleared": "Adaptér {adapter} opäť obsluhuje jediné zvukové zariadenie",
+  "events.audio.card_profile_failed": "Reproduktor sa nepodarilo prepnúť na A2DP vo zvukovom systéme Home Assistant",
+  "events.audio.card_profile_set": "Reproduktor prepnutý na A2DP vo zvukovom systéme Home Assistant ({old} → {new})",
   "events.adapter.extra_disconnected": "{device} odpojené od {adapter}: adaptér už obsluhuje {kept}",
   "events.adapter.extra_disconnect_failed": "{device} sa nepodarilo odpojiť od {adapter}: {error}",
   "events.avrcp.button": "Tlačidlo reproduktora",
