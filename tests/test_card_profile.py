@@ -1,4 +1,4 @@
-"""A connected speaker without a sink: its PulseAudio card is switched back to A2DP."""
+"""Supervisor audio checks: a card switched back to A2DP, and a snapclient that has no stream yet."""
 
 import asyncio
 
@@ -106,4 +106,44 @@ async def test_supervisor_logs_a_failing_switch_once(store, monkeypatch):
     await asyncio.sleep(0.1)
     assert len([e for e in store.events if e.code == 'audio.card_profile_failed']) == 1
     assert zone.state != ZoneState.READY
+    await sup.stop(zone.id)
+
+
+class NoStreamYetAudio(FakeZoneAudio):
+    """snapclient runs, but has no PulseAudio stream until playback starts."""
+
+    def __init__(self):
+        super().__init__()
+        self.playing = False
+
+    async def sink_for(self, mac):
+        return SINK
+
+    async def route(self, zone):
+        self.route_calls += 1
+        zone.routing_ok = self.playing
+        return self.playing, SINK
+
+
+async def test_running_snapclient_without_a_stream_is_ready_and_routed_on_playback(store, monkeypatch):
+    audio = NoStreamYetAudio()
+    sup, zone = await run_zone(store, audio, monkeypatch)
+    assert await wait_until(lambda: zone.state == ZoneState.READY, timeout=4)
+    assert zone.state_reason == 'waiting_for_playback'
+    assert not [e for e in store.events if e.code == 'supervisor.error']
+    audio.playing = True  # MA starts playing: snapclient opens its stream, the health check routes it
+    assert await wait_until(lambda: zone.state_reason == 'ready', timeout=3)
+    assert zone.routing_ok
+    await sup.stop(zone.id)
+
+
+async def test_no_stream_and_no_snapclient_is_still_an_error(store, monkeypatch):
+    audio = NoStreamYetAudio()
+
+    async def dead(zone):
+        return False
+
+    audio.process_alive = dead
+    sup, zone = await run_zone(store, audio, monkeypatch)
+    assert await wait_until(lambda: zone.state_reason == 'snapclient stream not found', timeout=4)
     await sup.stop(zone.id)

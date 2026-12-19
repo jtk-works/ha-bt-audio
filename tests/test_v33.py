@@ -416,6 +416,7 @@ class FakeZoneAudio:
 
     async def route(self, zone):
         self.route_calls += 1
+        zone.routing_ok = True  # like ZoneAudioManager.route
         return True, SINK
 
 

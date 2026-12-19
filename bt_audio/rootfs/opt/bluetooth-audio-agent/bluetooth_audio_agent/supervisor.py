@@ -182,6 +182,11 @@ class ZoneSupervisor:
                     and sink == zone.sink_name
                     and (zone.snapclient_policy.value == "disabled" or await self.audio.process_alive(zone))
                 ):
+                    if pulse and not zone.routing_ok and zone.snapclient_policy.value != "disabled":
+                        # snapclient opens its stream when playback starts; it may land on the default sink.
+                        ok, _ = await self.audio.route(zone)
+                        if ok:
+                            await self.transition(zone, ZoneState.READY, "ready")
                     await self._sleep(zone, self.HEALTH_INTERVAL)
                     await self.bluez.refresh_devices()
                     continue
@@ -210,11 +215,12 @@ class ZoneSupervisor:
                 if not ok:
                     await asyncio.sleep(1)
                     ok, _ = await self.audio.route(zone)
-                if not ok:
+                if not ok and not (pulse and await self.audio.process_alive(zone)):
                     raise RuntimeError("snapclient stream not found")
                 zone.retry_count = 0
                 self.last_error.pop(zone.id, None)
-                await self.transition(zone, ZoneState.READY, "ready")
+                # No stream while snapclient runs = nothing plays yet: ready, and the stream is routed once it opens.
+                await self.transition(zone, ZoneState.READY, "ready" if ok else "waiting_for_playback")
                 await self._sleep(zone, self.HEALTH_INTERVAL)
                 await self.bluez.refresh_devices()
             except asyncio.CancelledError:
