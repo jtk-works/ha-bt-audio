@@ -9,6 +9,20 @@ from urllib.parse import urlparse
 
 from .models import AudioBackend, VolumeMode
 
+# `arch` and `lsb_release` that snapclient runs to describe its host to Snapserver; Music Assistant shows the result
+# as the player's manufacturer + model: "Bluetooth Audio" instead of "x86_64 Debian GNU/Linux 12 (bookworm)".
+SNAPCLIENT_BIN = Path(__file__).resolve().parent.parent / "snapclient-bin"
+
+
+def snapclient_env(base: dict, pulse_server: str, sink_name: str | None) -> dict:
+    env = dict(base)
+    env["PATH"] = os.pathsep.join(p for p in (str(SNAPCLIENT_BIN), base.get("PATH", "")) if p)
+    env["PULSE_SERVER"] = pulse_server
+    if sink_name:
+        # The new stream opens on the speaker's sink right away; route() still moves it if the sink changes.
+        env["PULSE_SINK"] = sink_name
+    return env
+
 
 class ZoneAudioManager:
     PULSE_CANDIDATES = ("/run/audio/pulse.sock", "/run/audio/pulse/native")
@@ -162,11 +176,7 @@ class ZoneAudioManager:
         if mixer:
             command += ["--mixer", mixer]
         zone.snapclient_mixer = mixer or "software"
-        env = os.environ.copy()
-        env["PULSE_SERVER"] = self.pulse_server()
-        if zone.sink_name:
-            # The new stream opens on the speaker's sink right away; route() still moves it if the sink changes.
-            env["PULSE_SINK"] = zone.sink_name
+        env = snapclient_env(os.environ, self.pulse_server(), zone.sink_name)
         # snapclient logs to stdout: keep it together with stderr, so a crash comes with its last log lines.
         process = await asyncio.create_subprocess_exec(
             *command, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT, env=env

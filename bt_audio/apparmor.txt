@@ -24,11 +24,12 @@ profile bt_audio flags=(attach_disconnected,mediate_deleted,complain) {
   dbus send bus=system,
   dbus receive bus=system,
 
-  # Programs: Python (uvicorn, health check), snapclient, pactl, pacat, aplay.
+  # Programs: Python (uvicorn, health check), snapclient (+ its arch / lsb_release, snapclient-bin), pactl, pacat, aplay.
   /bin/** ix,
   /usr/bin/** ix,
   /usr/sbin/** ix,
   /opt/bluetooth-audio-agent/venv/bin/* ix,
+  /opt/bluetooth-audio-agent/snapclient-bin/* ix,
 
   # Code, libraries and configuration: read and map only.
   / r,

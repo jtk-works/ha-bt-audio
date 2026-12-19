@@ -1,0 +1,3 @@
+#!/bin/sh
+# snapclient reports `arch` to Snapserver; Music Assistant shows it as the player's manufacturer.
+echo Bluetooth

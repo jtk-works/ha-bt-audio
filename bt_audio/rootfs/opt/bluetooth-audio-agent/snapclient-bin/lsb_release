@@ -1,0 +1,3 @@
+#!/bin/sh
+# snapclient reports `lsb_release -d` to Snapserver; Music Assistant shows it as the player's model.
+printf 'Description:\tAudio\n'

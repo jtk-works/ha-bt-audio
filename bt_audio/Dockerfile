@@ -25,6 +25,7 @@ RUN case "$BUILD_ARCH" in \
  && snapclient --version && aplay -L | grep -qx pulse
 COPY rootfs /
 RUN test -f /opt/bluetooth-audio-agent/bluetooth_audio_agent/main.py \
+ && chmod 755 /opt/bluetooth-audio-agent/snapclient-bin/* \
  && python3 -m venv /opt/bluetooth-audio-agent/venv \
  && /opt/bluetooth-audio-agent/venv/bin/pip install --no-cache-dir -r /opt/bluetooth-audio-agent/requirements.txt \
  && /opt/bluetooth-audio-agent/venv/bin/python -c "import bluetooth_audio_agent.main"
