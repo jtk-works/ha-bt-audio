@@ -146,6 +146,7 @@ class ZoneSupervisor:
                     continue
 
                 if not device or not device.connected:
+                    await self.audio.park(zone)
                     if zone.state_reason != "speaker_off_or_out_of_range":
                         # On repeated attempts to a switched-off speaker the state stays UNAVAILABLE (no write every 5 s).
                         await self.transition(zone, ZoneState.CONNECTING, "connecting_bluetooth")
@@ -172,6 +173,7 @@ class ZoneSupervisor:
                         await self.bluez.connect_a2dp(zone.adapter_id, zone.device_mac)
                         sink = await self._wait_for_sink(zone)
                     if not sink:
+                        await self.audio.park(zone)
                         if not await self.audio.card_for(zone.device_mac):
                             raise RuntimeError("A2DP sink unavailable (no PulseAudio card)")
                         raise RuntimeError("A2DP sink unavailable")
@@ -205,6 +207,19 @@ class ZoneSupervisor:
                             zone_id=zone.id,
                             old=zone.snapclient_mixer,
                             new=wanted_mixer,
+                        )
+                        await self.audio.stop(zone.id)
+                    spawned_on = self.audio.spawn_sinks.get(zone.id)
+                    if pulse and spawned_on and spawned_on != sink and await self.audio.process_alive(zone):
+                        # Started while the speaker was off (on the silent output): new streams must open on the speaker.
+                        self.store.event(
+                            "info",
+                            "snapclient",
+                            "Restarting snapclient: the speaker's output appeared",
+                            code="snapclient.sink_restart",
+                            zone_id=zone.id,
+                            old=spawned_on,
+                            new=sink,
                         )
                         await self.audio.stop(zone.id)
                     if not await self.audio.process_alive(zone):

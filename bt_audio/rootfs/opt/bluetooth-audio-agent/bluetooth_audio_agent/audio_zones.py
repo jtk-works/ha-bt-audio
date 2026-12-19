@@ -14,6 +14,10 @@ from .models import AudioBackend, VolumeMode
 SNAPCLIENT_BIN = Path(__file__).resolve().parent.parent / "snapclient-bin"
 
 
+# Silent output for the snapclient of a speaker that is off. Without it the stream goes to PulseAudio's default sink,
+# which is often another Bluetooth speaker: that speaker then plays both players at once.
+PARKING_SINK = "bt_audio_parking"
+
 PROFILE_LINE = re.compile(r"^(\S+): .*\(sinks: \d+, sources: \d+, priority: (\d+), available: (yes|no)\)\s*$")
 
 
@@ -73,6 +77,8 @@ class ZoneAudioManager:
         # Called as on_exit(zone_id, returncode) when snapclient dies on its own (not via stop()).
         self.on_exit = None
         self._mixer_supported: bool | None = None
+        self.spawn_sinks: dict[str, str | None] = {}  # zone_id -> sink its snapclient was started on (PULSE_SINK)
+        self._parking_error: str | None = None  # last failure to create the parking sink, so it is logged once
 
     async def mixer_supported(self) -> bool:
         """Whether the installed snapclient knows the --mixer option (Snapcast >= 0.20)."""
@@ -213,12 +219,16 @@ class ZoneAudioManager:
         if mixer:
             command += ["--mixer", mixer]
         zone.snapclient_mixer = mixer or "software"
-        env = snapclient_env(os.environ, self.pulse_server(), zone.sink_name)
+        sink = None
+        if backend == AudioBackend.PULSE:
+            sink = await self.sink_for(zone.device_mac) or await self.ensure_parking_sink()
+        env = snapclient_env(os.environ, self.pulse_server(), sink)
         # snapclient logs to stdout: keep it together with stderr, so a crash comes with its last log lines.
         process = await asyncio.create_subprocess_exec(
             *command, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT, env=env
         )
         self.procs[zone.id] = process
+        self.spawn_sinks[zone.id] = sink
         zone.snapclient_pid = process.pid
         zone.snapclient_exit_code = None
         zone.snapclient_last_error = None
@@ -260,6 +270,7 @@ class ZoneAudioManager:
         task = self.stderr_tasks.pop(zone_id, None)
         watcher = self.exit_tasks.pop(zone_id, None)
         process = self.procs.pop(zone_id, None)
+        self.spawn_sinks.pop(zone_id, None)
         if watcher:
             watcher.cancel()
         if process and process.returncode is None:
@@ -313,9 +324,20 @@ class ZoneAudioManager:
         sink = await self.sink_for(zone.device_mac)
         if not sink:
             return False, None
+        ids = await self.zone_streams(zone)
+        if ids is None:
+            return False, sink
+        for stream_id in ids:
+            await self.cmd("pactl", "move-sink-input", stream_id, sink)
+        zone.sink_name = sink
+        zone.routing_ok = bool(ids)
+        return bool(ids), sink
+
+    async def zone_streams(self, zone) -> list[str] | None:
+        """PulseAudio stream ids of the zone's snapclient; None when pactl fails."""
         code, output, _ = await self.cmd("pactl", "list", "sink-inputs")
         if code != 0:
-            return False, sink
+            return None
         ids: list[str] = []
         current = None
         matched = False
@@ -333,11 +355,50 @@ class ZoneAudioManager:
                 matched = True
         if current and matched:
             ids.append(current)
+        return ids
+
+    async def ensure_parking_sink(self) -> str | None:
+        if not shutil.which("pactl"):
+            return None
+        code, output, _ = await self.cmd("pactl", "list", "short", "sinks")
+        if code == 0 and any(line.split()[1:2] == [PARKING_SINK] for line in output.splitlines()):
+            return PARKING_SINK
+        code, _, error = await self.cmd(
+            "pactl",
+            "load-module",
+            "module-null-sink",
+            f"sink_name={PARKING_SINK}",
+            "sink_properties=device.description=BT_Audio_speaker_off",
+        )
+        if code != 0:
+            error = error.strip() or f"pactl load-module exited with {code}"
+            if self._parking_error != error:
+                self._parking_error = error
+                self.store.event(
+                    "warning",
+                    "audio",
+                    "Could not create the silent output for switched-off speakers",
+                    code="audio.parking_failed",
+                    error=error,
+                )
+            return None
+        self._parking_error = None
+        return PARKING_SINK
+
+    async def park(self, zone) -> None:
+        """The zone's speaker is gone: move its snapclient stream to the silent output, so PulseAudio does not play it
+        on another speaker (it moves orphaned streams to the default sink)."""
+        if self.backend_for(zone) != AudioBackend.PULSE:
+            return
+        ids = await self.zone_streams(zone)
+        if not ids:
+            return
+        parking = await self.ensure_parking_sink()
+        if not parking:
+            return
         for stream_id in ids:
-            await self.cmd("pactl", "move-sink-input", stream_id, sink)
-        zone.sink_name = sink
-        zone.routing_ok = bool(ids)
-        return bool(ids), sink
+            await self.cmd("pactl", "move-sink-input", stream_id, parking)
+        zone.routing_ok = False
 
     async def test_snapserver(self, host_value: str | None, port_value: int | None) -> dict:
         host, port = self.normalize_snapserver(host_value, port_value)

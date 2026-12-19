@@ -388,6 +388,11 @@ class FakeZoneAudio:
     def __init__(self):
         self.route_calls = 0
         self.alive = False
+        self.spawn_sinks = {}
+        self.parked = 0
+
+    async def park(self, zone):
+        self.parked += 1
 
     def backend_for(self, zone):
         return AudioBackend.PULSE
@@ -499,7 +504,30 @@ class FakeSnapclientProcess:
         return self.returncode
 
 
-async def _start_fake_snapclient(store, monkeypatch, calls=None, **zone_kw):
+class FakePactl:
+    """ZoneAudioManager.cmd stand-in for pactl: a list of sinks, sink inputs, and the commands that change them."""
+
+    def __init__(self, sinks=(SINK,), inputs=""):
+        self.sinks = list(sinks)
+        self.inputs = inputs
+        self.calls = []
+
+    async def __call__(self, *args, timeout=15):
+        self.calls.append(args)
+        if args[1:] == ("list", "short", "sinks"):
+            return (
+                0,
+                "".join(f"{i}\t{name}\tmodule-x.c\ts16le 2ch 44100Hz\tIDLE\n" for i, name in enumerate(self.sinks)),
+                "",
+            )
+        if args[1:] == ("list", "sink-inputs"):
+            return 0, self.inputs, ""
+        if args[1] == "load-module":
+            self.sinks.append(args[3].split("=", 1)[1])
+        return 0, "", ""
+
+
+async def _start_fake_snapclient(store, monkeypatch, calls=None, pactl=None, **zone_kw):
     procs = []
 
     async def fake_exec(*args, **kwargs):
@@ -512,6 +540,7 @@ async def _start_fake_snapclient(store, monkeypatch, calls=None, **zone_kw):
     monkeypatch.setattr(asyncio, "create_subprocess_exec", fake_exec)
     audio = ZoneAudioManager(store)
     audio._mixer_supported = True
+    audio.cmd = pactl or FakePactl()
     exits = []
 
     async def on_exit(zone_id, code):
