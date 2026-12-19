@@ -9,7 +9,6 @@ init: false
 host_network: true
 host_dbus: true
 audio: true
-apparmor: false
 ingress: true
 ingress_port: 8765
 panel_icon: mdi:speaker-multiple

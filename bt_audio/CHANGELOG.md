@@ -11,6 +11,10 @@
 - **Tune two speakers by ear.** The card of a speaker in a Music Assistant group shows its latency offset with
   **−10** / **+10** buttons, applied at once.
 - **Now playing**: the card shows the title and artist from Music Assistant.
+- **AppArmor profile.** BT Audio no longer runs with AppArmor disabled, so its security rating goes up and the
+  AppArmor badge is no longer red. The profile allows only what the add-on uses (BlueZ over D-Bus, PulseAudio,
+  the network, `/data`). This release runs it in complain mode: nothing is blocked, and anything the profile misses
+  shows in the host log as `apparmor="ALLOWED"`. A later release enforces it.
 
 ## 4.4.0
 

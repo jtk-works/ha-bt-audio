@@ -179,6 +179,10 @@ HA login). Requests from the local network to port 8765 get `403` and are logged
 ⚙ Settings → **API access from the local network** opens the API on `http://<home-assistant>:8765` **without a
 login**. Use it only for diagnostics or automations, and switch it off afterwards.
 
+**AppArmor.** BT Audio has its own AppArmor profile: it may use BlueZ over D-Bus, PulseAudio, the network and its
+`/data` folder, and never changes kernel settings. For now it runs in complain mode, so nothing is blocked. If you
+see lines with `apparmor="ALLOWED"` and `bt_audio` in Settings → System → Logs → **Host**, please report them.
+
 ## Troubleshooting
 
 Start with the **Events** log (☰ in the header): scanning, pairing, connecting, Music Assistant and Snapserver all

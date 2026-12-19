@@ -3,7 +3,8 @@ FROM debian:bookworm-slim
 ARG BUILD_VERSION=dev
 ARG BUILD_ARCH=amd64
 ENV BT_AUDIO_VERSION=$BUILD_VERSION
-ENV LANG=C.UTF-8 PYTHONUNBUFFERED=1 PYTHONPATH=/opt/bluetooth-audio-agent
+# No .pyc writes into /opt at runtime: the AppArmor profile (apparmor.txt) gives the code read-only access.
+ENV LANG=C.UTF-8 PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/opt/bluetooth-audio-agent
 # snapclient from the Snapcast release, not Debian: bookworm's 0.26.0 crashes (SIGSEGV) with the pulse player
 # when Music Assistant pauses or switches streams. libasound2-plugins: snapclient plays through ALSA's pulse plugin
 # (audio_zones.player_arg), because its own pulse player crashes the same way in 0.35 too.

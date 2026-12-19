@@ -1,0 +1,61 @@
+#include <tunables/global>
+
+# BT Audio: only what the add-on needs. The Supervisor loads this file and renames the profile to the add-on id.
+# 4.5.0 ships it in complain mode: nothing is blocked, the host log shows apparmor="ALLOWED" for anything missing.
+# Switch to enforce (drop "complain") once that log stays clean.
+profile bt_audio flags=(attach_disconnected,mediate_deleted,complain) {
+  #include <abstractions/base>
+
+  # Raw HCI socket for the signal of a connected speaker (link_quality.py); the kernel filters its commands.
+  capability net_raw,
+
+  # Ingress panel, Music Assistant WebSocket, Snapserver, name lookups; Bluetooth for link_quality.py.
+  network inet stream,
+  network inet dgram,
+  network inet6 stream,
+  network inet6 dgram,
+  network unix stream,
+  network unix dgram,
+  network netlink raw,
+  network bluetooth,
+
+  # BlueZ over the system bus: calls both ways (pairing agent, AVRCP player) and signals.
+  /run/dbus/system_bus_socket rw,
+  dbus send bus=system,
+  dbus receive bus=system,
+
+  # Programs: Python (uvicorn, health check), snapclient, pactl, pacat, aplay.
+  /bin/** ix,
+  /usr/bin/** ix,
+  /usr/sbin/** ix,
+  /opt/bluetooth-audio-agent/venv/bin/* ix,
+
+  # Code, libraries and configuration: read and map only.
+  / r,
+  /opt/bluetooth-audio-agent/** rm,
+  /usr/** rm,
+  /lib/** rm,
+  /etc/** r,
+  /proc/** r,
+  /sys/** r,
+
+  # PulseAudio of the HA audio plugin, and its shared memory.
+  /run/audio/** rw,
+  /dev/shm/** rwk,
+
+  # State and temporary files.
+  /data/ r,
+  /data/** rwk,
+  /tmp/ r,
+  /tmp/** rwk,
+  /root/ r,
+  /root/** rwk,
+
+  # Stopping and restarting child processes (snapclient, pacat); the Supervisor stopping the add-on.
+  signal (send) set=(kill,term,int,hup,cont),
+  signal (receive),
+
+  # Kernel settings stay untouched (enforced even in complain mode).
+  deny /proc/sys/** w,
+  deny /sys/** w,
+}
