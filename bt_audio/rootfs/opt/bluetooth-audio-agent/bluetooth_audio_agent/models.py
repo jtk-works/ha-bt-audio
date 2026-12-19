@@ -55,6 +55,11 @@ class VolumeMode(str, Enum):
     SOFTWARE = 'software'  # sink at 100%, software volume in snapclient; speaker buttons independent
 
 
+class IdleMode(str, Enum):
+    KEEP_AWAKE = 'keep_awake'  # inaudible stream keeps the sink and the speaker on (keep_awake.py)
+    SLEEP = 'sleep'  # the sink suspends when idle and the speaker's own timer switches it off
+
+
 class Adapter(BaseModel):
     id: str
     path: str
@@ -136,6 +141,7 @@ class Zone(BaseModel):
     manual_disconnect: bool = False
     updated_at: str = Field(default_factory=now_iso)
     volume_mode: VolumeMode = VolumeMode.AUTO
+    idle_mode: IdleMode = IdleMode.KEEP_AWAKE
     effective_volume_mode: Optional[VolumeMode] = None
     snapclient_mixer: Optional[str] = None
     # Snapshot for resuming after a Music Assistant restart (persisted in state.json).
@@ -223,6 +229,7 @@ class ZoneCreate(BaseModel):
     loss_mode: LossMode = LossMode.CONTINUE
     pause_group: bool = False
     volume_mode: VolumeMode = VolumeMode.AUTO
+    idle_mode: IdleMode = IdleMode.KEEP_AWAKE
 
     @field_validator('name')
     @classmethod

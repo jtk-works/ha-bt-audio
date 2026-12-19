@@ -384,6 +384,7 @@ function openZoneSettings(zoneId) {
   $('zEnabled').checked = z.enabled;
   $('zVolume').value = z.volume_mode || 'auto';
   $('zPolicy').value = z.snapclient_policy === 'when_speaker_available' ? 'when_speaker_available' : 'always';
+  $('zIdle').value = z.idle_mode === 'sleep' ? 'sleep' : 'keep_awake';
   $('zHost').value = z.snapserver_host || '';
   $('zHost').placeholder = s.snapserver_host || '';
   $('zPort').value = z.snapserver_port || '';
@@ -410,6 +411,7 @@ async function saveZone() {
     music_assistant_player_id: $('zMaId').value.trim() || null,
     audio_backend: z.audio_backend, audio_device: z.audio_device, snapclient_policy: $('zPolicy').value,
     loss_mode: z.loss_mode, pause_group: z.pause_group, volume_mode: $('zVolume').value,
+    idle_mode: $('zIdle').value,
   };
   await api('/api/v1/zones/' + z.id, json('PUT', body));
   closeModals();

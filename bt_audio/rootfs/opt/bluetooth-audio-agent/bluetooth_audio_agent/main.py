@@ -23,6 +23,7 @@ from .snapcast_control import SnapcastControl
 from .volume_sync import VolumeSync
 from .access import IngressOnly
 from .avrcp_player import decide
+from .keep_awake import KeepAwake
 
 app = FastAPI(title='BT Audio', version=__version__)
 STATIC_DIR = Path(__file__).resolve().parent.parent / 'static'
@@ -69,6 +70,7 @@ app.add_middleware(IngressOnly, allow_lan=lambda: store.settings.allow_lan_api, 
 snapcast = SnapcastControl(store, snapcast_control_address, _snapcast_volume)
 volume_sync = VolumeSync(store, audio, snapcast)
 resume = PlaybackResume(store, ma)
+keep_awake = KeepAwake(store, audio)
 
 
 async def broadcast():
@@ -526,6 +528,15 @@ async def monitor():
                     )
                 monitor_errors[z.id] = str(e)
             changed = changed or before != tuple(getattr(z, f) for f in MONITOR_FIELDS)
+        try:
+            await keep_awake.reconcile(list(store.zones.values()))
+            monitor_errors.pop('keep_awake', None)
+        except Exception as e:  # the monitor must not die; logged once, not every 3 s
+            if monitor_errors.get('keep_awake') != str(e):
+                store.event(
+                    'warning', 'monitor', 'Zone monitor error', code='monitor.error', error=f'{type(e).__name__}: {e}'
+                )
+            monitor_errors['keep_awake'] = str(e)
         if changed:
             store.save()  # write only after a change (SD card)
         await enforce_single_device()
@@ -797,6 +808,7 @@ async def delete_zone(zid: str):
     if zid not in store.zones:
         raise api_error(404, 'zone_not_found', 'Zone not found')
     await supervisors.stop(zid)
+    await keep_awake.stop(zid)
     del store.zones[zid]
     store.save()
     await refresh_adapters()

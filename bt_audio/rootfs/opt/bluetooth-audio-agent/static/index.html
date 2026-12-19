@@ -68,6 +68,12 @@
         <option value="always" data-i18n="zone.policy_always">Always</option>
         <option value="when_speaker_available" data-i18n="zone.policy_available">Only while the speaker is connected</option>
       </select>
+      <label for="zIdle" data-i18n="zone.idle">When playback stops</label>
+      <select id="zIdle">
+        <option value="keep_awake" data-i18n="zone.idle_keep">Keep the speaker on (recommended)</option>
+        <option value="sleep" data-i18n="zone.idle_sleep">Let the speaker sleep</option>
+      </select>
+      <div class="hint" data-i18n="zone.idle_hint"></div>
       <details>
         <summary data-i18n="zone.advanced">Advanced</summary>
         <div class="two">
