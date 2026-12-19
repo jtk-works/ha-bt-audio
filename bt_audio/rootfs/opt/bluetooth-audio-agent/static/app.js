@@ -177,7 +177,10 @@ function title(item) {
   return (item.zone && item.zone.name) || (d && (d.alias || d.name)) || (item.zone && item.zone.device_mac) || '?';
 }
 
-const adapterZone = (adapterId) => (S.zones || []).find((z) => z.adapter_id === adapterId && z.enabled);
+const adapterZones = (adapterId) => (S.zones || []).filter((z) => z.adapter_id === adapterId && z.enabled);
+const adapterZone = (adapterId) => adapterZones(adapterId)[0];
+// With "One audio device per adapter" off, an adapter takes several zones (they share its bandwidth).
+const adapterBlocked = (adapterId) => (S.settings || {}).single_device_per_adapter !== false && adapterZone(adapterId);
 
 // [label, class]: the class colours the badge and the card's status stripe (ok / warn / bad / '' = neutral).
 function zoneState(z) {
@@ -343,7 +346,7 @@ function speakerCard(item) {
         <button class="secondary" data-action="previous" title="${esc(t('card.previous'))}">⏮</button><button class="secondary" data-action="next" title="${esc(t('card.next'))}">⏭</button></div>
     </div>`;
   } else {
-    const busy = adapterZone(adapterId);
+    const busy = adapterBlocked(adapterId);
     player = busy
       ? `<div class="player"><div class="note">${esc(t('card.adapter_busy', { adapter: adapterId, name: busy.player_name }))}</div></div>`
       : `<div class="player"><button data-action="enable">${esc(t('card.enable'))}</button></div>`;
@@ -381,7 +384,7 @@ function renderAddModal() {
     return `<option value="${esc(a.id)}" ${a.id === addAdapter ? 'selected' : ''}>${esc(a.id)} · ${esc(a.address || '')}${esc(extra)}</option>`;
   }).join('');
   if (select.dataset.html !== options) { select.innerHTML = options; select.dataset.html = options; }
-  $('addAdapterNote').textContent = adapterZone(addAdapter) ? t('add.adapter_busy_note') : '';
+  $('addAdapterNote').textContent = adapterBlocked(addAdapter) ? t('add.adapter_busy_note') : '';
 
   const disc = S.discovery || {};
   const scanning = disc.running && disc.adapter_id === addAdapter;
@@ -496,9 +499,9 @@ function openSettings() {
     : `<span class="bad">✕ ${esc(ma.error || t('svc.not_connected'))}</span>`;
   $('sTest').textContent = '';
   $('sAdapters').innerHTML = (S.adapters || []).map((a) => {
-    const zone = adapterZone(a.id);
+    const names = adapterZones(a.id).map((z) => z.player_name).join(', ');
     return `<div class="adapter"><div><b class="mono">${esc(a.id)}</b> <span class="sub"><span class="mono">${esc(a.address || '')}</span> · ${esc(a.alias || a.name)}</span>
-      <div class="sub">${esc(zone ? t('settings.adapter_zone', { name: zone.player_name }) : t('settings.adapter_free'))}</div></div>
+      <div class="sub">${esc(names ? t('settings.adapter_zone', { name: names }) : t('settings.adapter_free'))}</div></div>
       <span class="badge ${a.powered ? 'ok' : ''}">${esc(a.powered ? t('settings.adapter_on') : t('settings.adapter_off'))}</span></div>`;
   }).join('') || `<div class="empty">${esc(t('settings.no_adapters'))}</div>`;
   show('settingsModal');

@@ -110,10 +110,47 @@ async def _track_connection(adapter, mac, connected):
         )  # a device that connected by itself (e.g. a speaker reconnecting) is caught at once
 
 
+def group_leader(p, players):
+    """MA player id that leads `p`'s sync group (its own id when not grouped)."""
+    if p.get('synced_to'):
+        return p['synced_to']
+    for q in players:
+        if q is not p and p.get('player_id') in (q.get('group_childs') or q.get('group_members') or []):
+            return q.get('player_id')
+    return p.get('player_id')
+
+
+def avrcp_targets(zones, players, connected_at, adapter):
+    """Zones a speaker button on `adapter` goes to. BlueZ does not say which speaker sent it, so with several zones
+    on the adapter: the zones whose MA player plays (one per MA sync group: the leader passes it on), otherwise the
+    zone whose speaker connected last (the speaker just switched on). `players`: zone id -> MA player or None."""
+    zones = [z for z in zones if z.adapter_id == adapter]
+    if len(zones) <= 1:
+        return zones
+    zones = [z for z in zones if z.enabled] or zones
+    playing = [z for z in zones if players.get(z.id) and player_state(players[z.id]) == 'playing']
+    if playing:
+        out, leaders = [], set()
+        for z in playing:
+            leader = group_leader(players[z.id], [players[x.id] for x in playing])
+            if leader not in leaders:
+                leaders.add(leader)
+                out.append(z)
+        return out
+    return [max(zones, key=lambda z: connected_at.get((adapter, z.device_mac.upper()), 0.0))]
+
+
+def adapter_playing(adapter):
+    """Whether any zone on the adapter plays in MA: the state the adapter's AVRCP player reports to speakers."""
+    return any(
+        (p := ma.match(z)) and player_state(p) == 'playing' for z in store.zones.values() if z.adapter_id == adapter
+    )
+
+
 async def on_avrcp_command(adapter, command):
-    # Speaker button (AVRCP) -> Music Assistant. Every zone has its own adapter.
-    z = next((x for x in store.zones.values() if x.adapter_id == adapter), None)
-    if not z:
+    # Speaker button (AVRCP) -> Music Assistant.
+    zones = [x for x in store.zones.values() if x.adapter_id == adapter]
+    if not zones:
         store.event(
             'info',
             'avrcp',
@@ -123,7 +160,12 @@ async def on_avrcp_command(adapter, command):
             command=command,
         )
         return
-    p = ma.match(z)
+    players = {z.id: ma.match(z) for z in zones}
+    for z in avrcp_targets(zones, players, connected_at, adapter):
+        await avrcp_to_zone(adapter, z, players[z.id], command)
+
+
+async def avrcp_to_zone(adapter, z, p, command):
     if not p:
         store.event(
             'warning',
@@ -166,7 +208,7 @@ async def on_avrcp_command(adapter, command):
         p['playback_state'] = p['state'] = 'playing' if action == 'play' else 'paused'
         player = bluez.media_players.get(adapter)
         if player:
-            player.set_playing(action == 'play')
+            player.set_playing(adapter_playing(adapter))
 
 
 bluez.on_connection.append(_track_connection)
@@ -275,6 +317,25 @@ async def refresh_link_quality():
 
 EXTRA_REPORT_EVERY = 600  # s: a speaker that keeps reconnecting by itself is logged once per 10 minutes
 extra_reported = {}  # (adapter, MAC) -> time.monotonic() of the last event
+
+
+def adapter_taken(adapter_id, exclude_zone=None):
+    """With single_device_per_adapter: the enabled zone already on the adapter. Without it, adapters take any number
+    of zones (their speakers share the bandwidth)."""
+    if not store.settings.single_device_per_adapter:
+        return None
+    return next(
+        (z for z in store.zones.values() if z.enabled and z.adapter_id == adapter_id and z.id != exclude_zone), None
+    )
+
+
+def zones_sharing_adapters(zones):
+    """adapter_id -> enabled zones, for adapters with two or more."""
+    by_adapter = {}
+    for z in zones:
+        if z.enabled:
+            by_adapter.setdefault(z.adapter_id, []).append(z)
+    return {a: zs for a, zs in by_adapter.items() if len(zs) > 1}
 
 
 def zone_mac(adapter_id):
@@ -423,7 +484,7 @@ async def refresh_adapters():
                 discoverable=bool(p.get('Discoverable')),
             )
     for z in store.zones.values():
-        if z.adapter_id in current:
+        if z.enabled and z.adapter_id in current and not current[z.adapter_id].zone_id:
             current[z.adapter_id].zone_id = z.id
     store.adapters = current
     store.save()
@@ -570,7 +631,7 @@ async def monitor():
                 monitor_errors.pop(z.id, None)
                 player = bluez.media_players.get(z.adapter_id)
                 if player and p:
-                    player.set_playing(player_state(p) == 'playing')  # state for the speaker (AVRCP)
+                    player.set_playing(adapter_playing(z.adapter_id))  # state for the speaker (AVRCP)
             except Exception as e:  # the monitor must not die; the error is logged once, not every 3 s
                 if monitor_errors.get(z.id) != str(e):
                     store.event(
@@ -656,6 +717,17 @@ async def apply_settings(p: SettingsUpdate):
 
 @app.put('/api/v1/settings')
 async def put_settings(p: SettingsUpdate):
+    shared = zones_sharing_adapters(store.zones.values())
+    if p.single_device_per_adapter and shared:
+        adapter, zones = next(iter(shared.items()))
+        names = ', '.join(player_name(z, store.zones.values(), store.settings.player_name_suffix) for z in zones)
+        raise api_error(
+            409,
+            'adapter_has_zones',
+            f'{adapter} serves several zones ({names}); disable or move them first',
+            adapter=adapter,
+            names=names,
+        )
     await apply_settings(p)
     store.event('info', 'settings', 'BT Audio settings saved', code='settings.saved')
     await sync_snapcast_clients()  # e.g. a changed suffix: the new name shows in MA at once
@@ -684,10 +756,13 @@ async def export_config():
 @app.post('/api/v1/config/import')
 async def import_config(cfg: ConfigFile):
     """Replaces the zones and settings with the file's (the panel confirms first)."""
-    enabled = [z.adapter_id for z in cfg.zones if z.enabled]
+    single = cfg.settings.single_device_per_adapter
+    if single is None:
+        single = store.settings.single_device_per_adapter
+    shared = single and zones_sharing_adapters(cfg.zones)
     ids = [z.id for z in cfg.zones]
     client_ids = [z.snapclient_id for z in cfg.zones]
-    if len(set(enabled)) < len(enabled) or len(set(ids)) < len(ids) or len(set(client_ids)) < len(client_ids):
+    if shared or len(set(ids)) < len(ids) or len(set(client_ids)) < len(client_ids):
         raise api_error(400, 'import_invalid', 'Invalid file: two enabled zones on one adapter, or duplicate zones')
     for zid in list(store.zones):
         await supervisors.stop(zid)
@@ -865,7 +940,7 @@ async def zones():
 async def create_zone(p: ZoneCreate):
     if p.adapter_id not in store.adapters:
         raise api_error(400, 'adapter_not_found', 'Adapter not found')
-    if any(z.enabled and z.adapter_id == p.adapter_id for z in store.zones.values()):
+    if p.enabled and adapter_taken(p.adapter_id):
         raise api_error(409, 'adapter_busy', 'The adapter is used by another zone')
     d = store.get(p.adapter_id, p.device_mac)
     if not d or not is_audio(d):
@@ -888,6 +963,9 @@ async def update_zone(zid: str, p: ZoneCreate):
     old = store.zones.get(zid)
     if not old:
         raise api_error(404, 'zone_not_found', 'Zone not found')
+    moved_in = p.enabled and (not old.enabled or old.adapter_id != p.adapter_id)
+    if moved_in and adapter_taken(p.adapter_id, exclude_zone=zid):
+        raise api_error(409, 'adapter_busy', 'The adapter is used by another zone')
     await supervisors.stop(zid)
     z = Zone(
         **p.model_dump(),
