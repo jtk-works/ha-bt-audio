@@ -59,7 +59,7 @@
   "card.latency": "Correzione della latenza: {ms} ms",
   "card.latency_down": "Suona 10 ms più tardi (questo altoparlante è in anticipo)",
   "card.latency_up": "Suona 10 ms prima (questo altoparlante è in ritardo)",
-  "card.ma_missing": "Lettore non trovato in Music Assistant (id previsto {id}). Play/Pausa, volume e ripresa non funzioneranno.",
+  "card.ma_missing": "Lettore non trovato in Music Assistant (cercati id {id} e nome {name}). Inserisci il suo id nelle impostazioni della zona → Avanzate → «ID del lettore in Music Assistant». Fino ad allora Play/Pausa, volume e ripresa non funzioneranno.",
   "card.volume": "Volume",
   "card.play": "Riproduci",
   "card.pause": "Pausa",

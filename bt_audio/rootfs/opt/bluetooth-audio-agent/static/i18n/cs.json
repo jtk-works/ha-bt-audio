@@ -59,7 +59,7 @@
   "card.latency": "Korekce zpoždění: {ms} ms",
   "card.latency_down": "Hrát o 10 ms později (tento reproduktor předbíhá)",
   "card.latency_up": "Hrát o 10 ms dříve (tento reproduktor se zpožďuje)",
-  "card.ma_missing": "Přehrávač nebyl v Music Assistant nalezen (očekávané id {id}). Přehrát/Pauza, hlasitost a obnovení nebudou fungovat.",
+  "card.ma_missing": "Přehrávač nebyl v Music Assistant nalezen (hledáno id {id} a název {name}). Zadejte jeho id v nastavení zóny → Pokročilé → „ID přehrávače v Music Assistant“. Do té doby nebudou fungovat Přehrát/Pauza, hlasitost a obnovení.",
   "card.volume": "Hlasitost",
   "card.play": "Přehrát",
   "card.pause": "Pauza",

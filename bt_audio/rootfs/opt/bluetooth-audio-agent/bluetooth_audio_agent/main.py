@@ -383,6 +383,7 @@ def status():
                 **x.model_dump(),
                 'player_name': player_name(x, store.zones.values(), store.settings.player_name_suffix),
                 'expected_ma_player_id': x.music_assistant_player_id or ma_player_id(x.snapclient_id),
+                'music_assistant_match': ma.match_kind(x),
                 'now_playing': now_playing(ma.match(x)),
                 'grouped': is_grouped(ma.match(x)),
                 'snapcast_latency': snapcast.latencies.get(x.snapclient_id),
@@ -1000,7 +1001,12 @@ async def diag_bt():
 
 @app.get('/api/v1/diagnostics/bundle')
 async def bundle():
-    return {'status': status(), 'audio': await audio.diagnostics(), 'secrets_redacted': True}
+    return {
+        'status': status(),
+        'audio': await audio.diagnostics(),
+        'music_assistant_players': ma.summary(),
+        'secrets_redacted': True,
+    }
 
 
 @app.websocket('/ws')

@@ -59,7 +59,7 @@
   "card.latency": "Viiveen korjaus: {ms} ms",
   "card.latency_down": "Soita 10 ms myöhemmin (tämä kaiutin on edellä)",
   "card.latency_up": "Soita 10 ms aiemmin (tämä kaiutin on jäljessä)",
-  "card.ma_missing": "Soitinta ei löytynyt Music Assistantista (odotettu tunnus {id}). Toisto/tauko, äänenvoimakkuus ja jatkaminen eivät toimi.",
+  "card.ma_missing": "Soitinta ei löytynyt Music Assistantista (haettiin tunnusta {id} ja nimeä {name}). Anna sen tunnus vyöhykkeen asetuksissa → Lisäasetukset → ”Soittimen tunnus Music Assistantissa”. Siihen asti toisto/tauko, äänenvoimakkuus ja jatkaminen eivät toimi.",
   "card.volume": "Äänenvoimakkuus",
   "card.play": "Toista",
   "card.pause": "Tauko",

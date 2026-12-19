@@ -59,7 +59,7 @@
   "card.latency": "Vertragingscorrectie: {ms} ms",
   "card.latency_down": "10 ms later spelen (deze speaker loopt voor)",
   "card.latency_up": "10 ms eerder spelen (deze speaker loopt achter)",
-  "card.ma_missing": "Speler niet gevonden in Music Assistant (verwachte id {id}). Afspelen/pauzeren, volume en hervatten werken niet.",
+  "card.ma_missing": "Speler niet gevonden in Music Assistant (gezocht naar id {id} en naam {name}). Vul de id in bij de zone-instellingen → Geavanceerd → ‘Speler-ID in Music Assistant’. Tot die tijd werken afspelen/pauzeren, volume en hervatten niet.",
   "card.volume": "Volume",
   "card.play": "Afspelen",
   "card.pause": "Pauze",

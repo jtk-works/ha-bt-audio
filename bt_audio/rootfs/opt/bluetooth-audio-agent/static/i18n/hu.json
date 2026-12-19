@@ -59,7 +59,7 @@
   "card.latency": "Késleltetés-korrekció: {ms} ms",
   "card.latency_down": "Lejátszás 10 ms-mal később (ez a hangszóró siet)",
   "card.latency_up": "Lejátszás 10 ms-mal korábban (ez a hangszóró késik)",
-  "card.ma_missing": "A lejátszó nem található a Music Assistantban (várt azonosító: {id}). A lejátszás/szünet, a hangerő és a folytatás nem fog működni.",
+  "card.ma_missing": "A lejátszó nem található a Music Assistantban (keresett azonosító: {id}, név: {name}). Add meg az azonosítóját a zóna beállításaiban → Speciális → „Lejátszóazonosító a Music Assistantban”. Addig a lejátszás/szünet, a hangerő és a folytatás nem fog működni.",
   "card.volume": "Hangerő",
   "card.play": "Lejátszás",
   "card.pause": "Szünet",

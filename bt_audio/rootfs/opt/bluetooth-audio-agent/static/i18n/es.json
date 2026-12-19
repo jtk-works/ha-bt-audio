@@ -59,7 +59,7 @@
   "card.latency": "Corrección de latencia: {ms} ms",
   "card.latency_down": "Reproducir 10 ms más tarde (este altavoz va adelantado)",
   "card.latency_up": "Reproducir 10 ms antes (este altavoz va retrasado)",
-  "card.ma_missing": "No se encontró el reproductor en Music Assistant (id esperado {id}). Reproducir/Pausa, volumen y reanudación no funcionarán.",
+  "card.ma_missing": "No se encontró el reproductor en Music Assistant (se buscó el id {id} y el nombre {name}). Introduce su id en los ajustes de la zona → Avanzado → «ID del reproductor en Music Assistant». Hasta entonces, Reproducir/Pausa, volumen y reanudación no funcionarán.",
   "card.volume": "Volumen",
   "card.play": "Reproducir",
   "card.pause": "Pausa",

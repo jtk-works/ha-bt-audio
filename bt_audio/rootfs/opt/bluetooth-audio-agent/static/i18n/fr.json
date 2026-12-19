@@ -59,7 +59,7 @@
   "card.latency": "Correction de latence : {ms} ms",
   "card.latency_down": "Jouer 10 ms plus tard (cette enceinte est en avance)",
   "card.latency_up": "Jouer 10 ms plus tôt (cette enceinte est en retard)",
-  "card.ma_missing": "Lecteur introuvable dans Music Assistant (identifiant attendu {id}). Lecture/Pause, volume et reprise ne fonctionneront pas.",
+  "card.ma_missing": "Lecteur introuvable dans Music Assistant (recherché : identifiant {id} et nom {name}). Saisissez son identifiant dans les réglages de la zone → Avancé → « ID du lecteur dans Music Assistant ». D’ici là, Lecture/Pause, volume et reprise ne fonctionneront pas.",
   "card.volume": "Volume",
   "card.play": "Lecture",
   "card.pause": "Pause",

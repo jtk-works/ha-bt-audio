@@ -59,7 +59,7 @@
   "card.latency": "Korekta opóźnienia: {ms} ms",
   "card.latency_down": "Graj 10 ms później (ten głośnik wyprzedza)",
   "card.latency_up": "Graj 10 ms wcześniej (ten głośnik się spóźnia)",
-  "card.ma_missing": "Nie znaleziono playera w Music Assistant (oczekiwane id {id}). Play/Pause, głośność i wznawianie nie zadziałają.",
+  "card.ma_missing": "Nie znaleziono playera w Music Assistant (szukano id {id} i nazwy {name}). Wpisz jego id w ustawieniach strefy → Zaawansowane → „Player ID w Music Assistant”. Do tego czasu Play/Pause, głośność i wznawianie nie zadziałają.",
   "card.volume": "Głośność",
   "card.play": "Odtwarzaj",
   "card.pause": "Pauza",

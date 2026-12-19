@@ -59,7 +59,7 @@
   "card.latency": "Latenzausgleich: {ms} ms",
   "card.latency_down": "10 ms später spielen (dieser Lautsprecher ist voraus)",
   "card.latency_up": "10 ms früher spielen (dieser Lautsprecher hinkt hinterher)",
-  "card.ma_missing": "Player in Music Assistant nicht gefunden (erwartete ID {id}). Play/Pause, Lautstärke und Fortsetzen funktionieren nicht.",
+  "card.ma_missing": "Player in Music Assistant nicht gefunden (gesucht: ID {id} und Name {name}). Trage seine ID in den Zoneneinstellungen → Erweitert → „Player-ID in Music Assistant“ ein. Bis dahin funktionieren Play/Pause, Lautstärke und Fortsetzen nicht.",
   "card.volume": "Lautstärke",
   "card.play": "Abspielen",
   "card.pause": "Pause",

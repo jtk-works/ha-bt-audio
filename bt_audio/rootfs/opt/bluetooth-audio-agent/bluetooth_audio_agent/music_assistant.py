@@ -16,6 +16,8 @@ from urllib.parse import urlparse
 
 import aiohttp
 
+from .naming import player_name
+
 INVALID_COMMAND = 12
 COMMANDS = {
     'play': 'players/cmd/play',
@@ -54,6 +56,23 @@ class MAError(RuntimeError):
         super().__init__(f'MA error {code}: {details}')
         self.code = code
         self.details = details
+
+
+def identity_fields(p: dict) -> list:
+    """Parts of an MA player that identify its device: `device_info` and fields named like `*protocol*`.
+    Group fields (`group_members`, `synced_to`…) are left out: they list other players."""
+    return [v for k, v in p.items() if k == 'device_info' or 'protocol' in k.lower()]
+
+
+def _contains(value, wanted: set) -> bool:
+    """True when a string equal to one of `wanted` is anywhere in nested dicts / lists / tuples."""
+    if isinstance(value, str):
+        return value in wanted
+    if isinstance(value, dict):
+        return any(_contains(v, wanted) for v in value.values())
+    if isinstance(value, (list, tuple, set)):
+        return any(_contains(v, wanted) for v in value)
+    return False
 
 
 def player_state(p: dict) -> str:
@@ -239,17 +258,51 @@ class MusicAssistantClient:
         }
 
     def match(self, z):
-        """MA player of a zone (from the cache, no network request).
+        """MA player of a zone (from the cache, no network request)."""
+        return self.find(z)[0]
 
-        Exact id only: the manual `music_assistant_player_id` or the id computed like MA does from `snapclient_id`.
-        No matching by name or substring: the player name is "Kitchen BT", and `bam-kuchnia` would also match `-2`.
+    def match_kind(self, z):
+        """How the zone's player was found: 'id', 'snapcast', 'name' or None (for diagnostics)."""
+        return self.find(z)[1]
+
+    def find(self, z):
+        """(player, how it was found). Exact values only, never substrings (`bam-kuchnia` vs `bam-kuchnia-2`):
+
+        1. id: the manual `music_assistant_player_id`, or `ma_<snapclient_id>` (the id older MA versions gave);
+        2. snapcast: newer MA versions give new players an id like `p109384292881b` and keep `ma_…` as the protocol
+           id; the snapclient id is in `device_info` identifiers. Only identity fields are searched, never group
+           fields, so a grouped partner (listing our id in `group_members`) is not taken;
+        3. name: the only player named like the zone's player name (BT Audio sets it in Snapcast).
         """
         if not self.connected:
-            return None
-        for wanted in (z.music_assistant_player_id, ma_player_id(z.snapclient_id) if z.snapclient_id else None):
+            return None, None
+        protocol_id = ma_player_id(z.snapclient_id) if z.snapclient_id else None
+        for wanted in (z.music_assistant_player_id, protocol_id):
             if wanted and wanted in self.players:
-                return self.players[wanted]
-        return None
+                return self.players[wanted], 'id'
+        wanted = {v for v in (z.snapclient_id, protocol_id) if v}
+        if wanted:
+            for p in self.players.values():
+                if any(_contains(v, wanted) for v in identity_fields(p)):
+                    return p, 'snapcast'
+        name = self._player_name(z)
+        named = [p for p in self.players.values() if name and name in (p.get('name'), p.get('display_name'))]
+        if len(named) == 1:
+            return named[0], 'name'
+        return None, None
+
+    def _player_name(self, z):
+        if self.store is None:
+            return None
+        return player_name(z, self.store.zones.values(), self.store.settings.player_name_suffix)
+
+    def summary(self):
+        """MA players for the diagnostics bundle: ids, names and identity fields only."""
+        keys = ('player_id', 'provider', 'name', 'display_name', 'type', 'available', 'device_info')
+        return [
+            {k: v for k, v in p.items() if k in keys or 'protocol' in k.lower()}
+            for p in sorted(self.players.values(), key=lambda p: str(p.get('player_id')))
+        ]
 
     async def action(self, pid, action, value=None):
         args = {'player_id': pid}

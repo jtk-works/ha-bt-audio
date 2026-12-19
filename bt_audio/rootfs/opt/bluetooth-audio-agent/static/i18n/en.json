@@ -59,7 +59,7 @@
   "card.latency": "Latency offset: {ms} ms",
   "card.latency_down": "Play 10 ms later (this speaker plays ahead)",
   "card.latency_up": "Play 10 ms earlier (this speaker plays behind)",
-  "card.ma_missing": "Player not found in Music Assistant (expected id {id}). Play/Pause, volume and resume will not work.",
+  "card.ma_missing": "Player not found in Music Assistant (looked for id {id} and name {name}). Enter its id in the zone settings → Advanced → “Player ID in Music Assistant”. Until then Play/Pause, volume and resume will not work.",
   "card.volume": "Volume",
   "card.play": "Play",
   "card.pause": "Pause",

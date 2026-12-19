@@ -59,7 +59,7 @@
   "card.latency": "Correção de latência: {ms} ms",
   "card.latency_down": "Tocar 10 ms mais tarde (esta coluna está adiantada)",
   "card.latency_up": "Tocar 10 ms mais cedo (esta coluna está atrasada)",
-  "card.ma_missing": "Leitor não encontrado no Music Assistant (id esperado {id}). Reproduzir/Pausa, volume e retoma não vão funcionar.",
+  "card.ma_missing": "Leitor não encontrado no Music Assistant (procurado o id {id} e o nome {name}). Introduza o id nas definições da zona → Avançado → «ID do leitor no Music Assistant». Até lá, Reproduzir/Pausa, volume e retoma não vão funcionar.",
   "card.volume": "Volume",
   "card.play": "Reproduzir",
   "card.pause": "Pausa",

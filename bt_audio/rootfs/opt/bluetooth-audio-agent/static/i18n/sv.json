@@ -59,7 +59,7 @@
   "card.latency": "Fördröjningskorrigering: {ms} ms",
   "card.latency_down": "Spela 10 ms senare (den här högtalaren ligger före)",
   "card.latency_up": "Spela 10 ms tidigare (den här högtalaren ligger efter)",
-  "card.ma_missing": "Spelaren hittades inte i Music Assistant (förväntat id {id}). Spela/Paus, volym och återupptagning fungerar inte.",
+  "card.ma_missing": "Spelaren hittades inte i Music Assistant (sökte efter id {id} och namn {name}). Ange dess id i zonens inställningar → Avancerat → ”Spelar-ID i Music Assistant”. Tills dess fungerar inte Spela/Paus, volym och återupptagning.",
   "card.volume": "Volym",
   "card.play": "Spela",
   "card.pause": "Paus",

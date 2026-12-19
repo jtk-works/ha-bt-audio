@@ -59,7 +59,7 @@
   "card.latency": "Forsinkelseskorrektion: {ms} ms",
   "card.latency_down": "Spil 10 ms senere (denne højttaler er foran)",
   "card.latency_up": "Spil 10 ms tidligere (denne højttaler er bagud)",
-  "card.ma_missing": "Afspilleren blev ikke fundet i Music Assistant (forventet id {id}). Afspil/Pause, lydstyrke og genoptagelse virker ikke.",
+  "card.ma_missing": "Afspilleren blev ikke fundet i Music Assistant (søgte efter id {id} og navn {name}). Angiv dens id i zonens indstillinger → Avanceret → “Afspiller-ID i Music Assistant”. Indtil da virker Afspil/Pause, lydstyrke og genoptagelse ikke.",
   "card.volume": "Lydstyrke",
   "card.play": "Afspil",
   "card.pause": "Pause",

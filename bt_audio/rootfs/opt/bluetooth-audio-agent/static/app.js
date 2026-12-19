@@ -334,7 +334,7 @@ function speakerCard(item) {
         <span>${esc(playback(z))}</span>${z.ma_was_playing ? `<span class="sub">${esc(t('card.resume_pending'))}</span>` : ''}</div>
       ${nowPlaying(z)}
       <div class="sub">${th('card.in_ma', { name: `<b>${esc(z.player_name)}</b>` })}</div>
-      ${maConnected() && !z.music_assistant_available ? `<div class="note">${th('card.ma_missing', { id: `<code>${esc(z.expected_ma_player_id)}</code>` })}</div>` : ''}
+      ${maConnected() && !z.music_assistant_available ? `<div class="note">${th('card.ma_missing', { id: `<code>${esc(z.expected_ma_player_id)}</code>`, name: `<b>${esc(z.player_name)}</b>` })}</div>` : ''}
       <div class="vol"><input type="range" min="0" max="100" value="${esc(vol)}" data-action="volume" aria-label="${esc(t('card.volume'))}">
         <span>${esc(vol)}%</span></div>
       <div class="sub">${esc(volumeLabel(z))}</div>
