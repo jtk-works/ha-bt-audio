@@ -219,6 +219,7 @@
   "events.snapcast.name_failed": "Impossible de définir le nom du lecteur",
   "events.snapcast.name_set": "Nom du lecteur défini : {name}",
   "events.snapcast.unreachable": "Impossible de se connecter au contrôle Snapserver {host}:{port}",
+  "events.snapclient.crashed": "snapclient a planté (code {exit_code}), redémarrage",
   "events.snapclient.mixer": "Prise en charge de --mixer par snapclient vérifiée",
   "events.snapclient.mixer_restart": "Redémarrage de snapclient : mixeur modifié",
   "events.snapclient.started": "Snapclient démarré",

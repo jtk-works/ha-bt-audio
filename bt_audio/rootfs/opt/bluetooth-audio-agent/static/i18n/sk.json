@@ -219,6 +219,7 @@
   "events.snapcast.name_failed": "Názov prehrávača sa nepodarilo nastaviť",
   "events.snapcast.name_set": "Názov prehrávača nastavený: {name}",
   "events.snapcast.unreachable": "Nedá sa pripojiť k ovládaniu Snapservera {host}:{port}",
+  "events.snapclient.crashed": "snapclient spadol (kód {exit_code}), reštartujem",
   "events.snapclient.mixer": "Podpora --mixer v snapclient overená",
   "events.snapclient.mixer_restart": "Reštart snapclientu: zmena mixu",
   "events.snapclient.started": "Snapclient spustený",

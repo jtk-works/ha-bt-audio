@@ -1,5 +1,22 @@
 # Changelog
 
+## 4.3.3
+
+- **Fix: playback stopping right after Play/Pause or a station change.** snapclient 0.35.0 still crashed in its
+  own PulseAudio player whenever the stream went silent and came back. BT Audio now plays through ALSA's PulseAudio
+  plugin (`--player alsa --soundcard pulse`), which avoids that code. The speaker's sink is set for the stream
+  from the start (`PULSE_SINK`).
+- snapclient's log (stdout) is captured too, so a crash in the event log comes with its last log lines.
+
+## 4.3.2
+
+- **Fix: "player unavailable" in Music Assistant after Play/Pause or switching stations.** The snapclient from
+  Debian bookworm (0.26.0) crashed (SIGSEGV) with the PulseAudio player whenever Music Assistant paused or changed
+  the stream, so the player dropped out of Music Assistant for several seconds. BT Audio now ships snapclient
+  0.35.0 from the Snapcast release (the PulseAudio build).
+- When snapclient stops on its own, BT Audio restarts it at once instead of at the next health check (up to 10 s),
+  and the event log shows "snapclient crashed" with the exit code and its last error lines.
+
 ## 4.3.1
 
 - The watchdog is now a Docker health check (`/api/v1/health` every 30 s), as the Home Assistant add-on

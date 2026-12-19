@@ -219,6 +219,7 @@
   "events.snapcast.name_failed": "Numele playerului nu a putut fi setat",
   "events.snapcast.name_set": "Numele playerului setat: {name}",
   "events.snapcast.unreachable": "Nu se poate conecta la controlul Snapserver {host}:{port}",
+  "events.snapclient.crashed": "snapclient s-a blocat (cod {exit_code}), repornire",
   "events.snapclient.mixer": "Suportul --mixer în snapclient a fost verificat",
   "events.snapclient.mixer_restart": "Se repornește snapclient: mixerul s-a schimbat",
   "events.snapclient.started": "Snapclient pornit",

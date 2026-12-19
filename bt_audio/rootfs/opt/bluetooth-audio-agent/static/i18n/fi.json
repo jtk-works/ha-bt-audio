@@ -219,6 +219,7 @@
   "events.snapcast.name_failed": "Soittimen nimeä ei voitu asettaa",
   "events.snapcast.name_set": "Soittimen nimi asetettu: {name}",
   "events.snapcast.unreachable": "Snapserverin ohjaukseen {host}:{port} ei saada yhteyttä",
+  "events.snapclient.crashed": "snapclient kaatui (koodi {exit_code}), käynnistetään uudelleen",
   "events.snapclient.mixer": "Snapclientin --mixer-tuki tarkistettu",
   "events.snapclient.mixer_restart": "Snapclient käynnistetään uudelleen: mikseri vaihtui",
   "events.snapclient.started": "Snapclient käynnistetty",

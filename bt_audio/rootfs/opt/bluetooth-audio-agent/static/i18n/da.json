@@ -219,6 +219,7 @@
   "events.snapcast.name_failed": "Kunne ikke angive afspillernavnet",
   "events.snapcast.name_set": "Afspillernavn angivet: {name}",
   "events.snapcast.unreachable": "Kan ikke forbinde til Snapserver-styringen {host}:{port}",
+  "events.snapclient.crashed": "snapclient gik ned (kode {exit_code}), genstarter",
   "events.snapclient.mixer": "Understøttelse af --mixer i snapclient kontrolleret",
   "events.snapclient.mixer_restart": "Genstarter snapclient: mixer ændret",
   "events.snapclient.started": "Snapclient startet",

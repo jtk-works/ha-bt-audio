@@ -219,6 +219,7 @@
   "events.snapcast.name_failed": "Não foi possível definir o nome do leitor",
   "events.snapcast.name_set": "Nome do leitor definido: {name}",
   "events.snapcast.unreachable": "Não é possível ligar ao controlo do Snapserver {host}:{port}",
+  "events.snapclient.crashed": "O snapclient falhou (código {exit_code}), a reiniciar",
   "events.snapclient.mixer": "Suporte de --mixer no snapclient verificado",
   "events.snapclient.mixer_restart": "A reiniciar o snapclient: misturador alterado",
   "events.snapclient.started": "Snapclient iniciado",

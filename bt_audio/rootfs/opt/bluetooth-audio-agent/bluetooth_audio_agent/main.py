@@ -84,6 +84,7 @@ async def broadcast():
 bluez = BluezManager(store, broadcast)
 supervisors = ZoneSupervisor(store, bluez, audio, broadcast, volume_sync)
 bluez.on_connection.append(supervisors.on_connection)
+audio.on_exit = supervisors.on_snapclient_exit
 bluez.on_transport_volume.append(volume_sync.on_transport_volume)
 connected_at = {}  # (adapter, MAC) -> time.monotonic() of the last connection
 

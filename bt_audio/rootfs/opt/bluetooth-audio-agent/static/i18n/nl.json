@@ -219,6 +219,7 @@
   "events.snapcast.name_failed": "Kon de spelernaam niet instellen",
   "events.snapcast.name_set": "Spelernaam ingesteld: {name}",
   "events.snapcast.unreachable": "Kan geen verbinding maken met de Snapserver-besturing {host}:{port}",
+  "events.snapclient.crashed": "snapclient gecrasht (code {exit_code}), herstarten",
   "events.snapclient.mixer": "Ondersteuning van --mixer in snapclient gecontroleerd",
   "events.snapclient.mixer_restart": "Snapclient herstarten: mixer gewijzigd",
   "events.snapclient.started": "Snapclient gestart",

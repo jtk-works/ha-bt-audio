@@ -18,6 +18,9 @@ class ZoneAudioManager:
         self.procs: dict[str, asyncio.subprocess.Process] = {}
         self.stderr_tasks: dict[str, asyncio.Task] = {}
         self.stderr_tail: dict[str, list[str]] = {}
+        self.exit_tasks: dict[str, asyncio.Task] = {}
+        # Called as on_exit(zone_id, returncode) when snapclient dies on its own (not via stop()).
+        self.on_exit = None
         self._mixer_supported: bool | None = None
 
     async def mixer_supported(self) -> bool:
@@ -87,7 +90,12 @@ class ZoneAudioManager:
             return "null"
         if backend == AudioBackend.ALSA:
             return "alsa:" + (zone.audio_device or "device=default")
-        return "pulse"
+        # PulseAudio through ALSA's pulse plugin, not snapclient's own pulse player: that one crashes (SIGSEGV,
+        # 0.26 and 0.35) when the stream goes silent and comes back, i.e. on every pause or station change.
+        return "alsa"
+
+    def soundcard_args(self, zone) -> list[str]:
+        return ["--soundcard", "pulse"] if self.backend_for(zone) == AudioBackend.PULSE else []
 
     async def _capture_stderr(self, zone_id: str, stream: asyncio.StreamReader | None) -> None:
         if stream is None:
@@ -98,6 +106,18 @@ class ZoneAudioManager:
                 return
             text = line.decode(errors="ignore").strip()
             self.stderr_tail[zone_id] = (self.stderr_tail.get(zone_id, []) + [text])[-40:]
+
+    async def _watch_exit(self, zone, process: asyncio.subprocess.Process) -> None:
+        # Without this a crash is noticed only at the next health check (up to 10 s), and MA shows the player
+        # as unavailable all that time.
+        code = await process.wait()
+        if self.procs.get(zone.id) is not process:
+            return  # stopped on purpose (stop() removes the process first) or already replaced
+        zone.snapclient_exit_code = code
+        zone.snapclient_last_error = "\n".join(self.stderr_tail.get(zone.id, [])[-10:]) or None
+        zone.snapclient_pid = None
+        if self.on_exit:
+            await self.on_exit(zone.id, code)
 
     async def ensure_snapclient(self, zone) -> bool:
         if zone.snapclient_policy.value == "disabled":
@@ -136,6 +156,7 @@ class ZoneAudioManager:
             client_id,
             "--player",
             self.player_arg(zone),
+            *self.soundcard_args(zone),
         ]
         mixer = await self.mixer_arg(zone)
         if mixer:
@@ -143,14 +164,18 @@ class ZoneAudioManager:
         zone.snapclient_mixer = mixer or "software"
         env = os.environ.copy()
         env["PULSE_SERVER"] = self.pulse_server()
+        if zone.sink_name:
+            # The new stream opens on the speaker's sink right away; route() still moves it if the sink changes.
+            env["PULSE_SINK"] = zone.sink_name
+        # snapclient logs to stdout: keep it together with stderr, so a crash comes with its last log lines.
         process = await asyncio.create_subprocess_exec(
-            *command, stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.PIPE, env=env
+            *command, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT, env=env
         )
         self.procs[zone.id] = process
         zone.snapclient_pid = process.pid
         zone.snapclient_exit_code = None
         zone.snapclient_last_error = None
-        self.stderr_tasks[zone.id] = asyncio.create_task(self._capture_stderr(zone.id, process.stderr))
+        self.stderr_tasks[zone.id] = asyncio.create_task(self._capture_stderr(zone.id, process.stdout))
         await asyncio.sleep(0.8)
         if process.returncode is not None:
             zone.snapclient_exit_code = process.returncode
@@ -160,6 +185,7 @@ class ZoneAudioManager:
             raise RuntimeError(
                 f"snapclient exited immediately with code {process.returncode}: {zone.snapclient_last_error}"
             )
+        self.exit_tasks[zone.id] = asyncio.create_task(self._watch_exit(zone, process))
         self.store.event(
             "info",
             "snapclient",
@@ -185,7 +211,10 @@ class ZoneAudioManager:
 
     async def stop(self, zone_id: str) -> None:
         task = self.stderr_tasks.pop(zone_id, None)
+        watcher = self.exit_tasks.pop(zone_id, None)
         process = self.procs.pop(zone_id, None)
+        if watcher:
+            watcher.cancel()
         if process and process.returncode is None:
             process.terminate()
             try:

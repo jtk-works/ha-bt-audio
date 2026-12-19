@@ -219,6 +219,7 @@
   "events.snapcast.name_failed": "Kunde inte ange spelarnamnet",
   "events.snapcast.name_set": "Spelarnamn angivet: {name}",
   "events.snapcast.unreachable": "Kan inte ansluta till Snapserver-styrningen {host}:{port}",
+  "events.snapclient.crashed": "snapclient kraschade (kod {exit_code}), startar om",
   "events.snapclient.mixer": "Stöd för --mixer i snapclient kontrollerat",
   "events.snapclient.mixer_restart": "Startar om snapclient: mixern ändrades",
   "events.snapclient.started": "Snapclient startad",

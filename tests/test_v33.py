@@ -463,6 +463,119 @@ async def test_supervisor_speaker_off_does_not_spam(store, monkeypatch):
     await sup.stop(zone.id)
 
 
+class FakeSnapclientProcess:
+    """asyncio.subprocess.Process stand-in: dies when crash() is called or on terminate()."""
+
+    pid = 4242
+
+    def __init__(self):
+        self.returncode = None
+        self.stdout = asyncio.StreamReader()  # stderr is merged into stdout
+        self.stdout.feed_data(b"pulse: stream disconnected\n")
+        self.stdout.feed_eof()
+        self._done = asyncio.Event()
+
+    def crash(self, code=-11):
+        self.returncode = code
+        self._done.set()
+
+    def terminate(self):
+        self.crash(-15)
+
+    def kill(self):
+        self.crash(-9)
+
+    async def wait(self):
+        await self._done.wait()
+        return self.returncode
+
+
+async def _start_fake_snapclient(store, monkeypatch, calls=None, **zone_kw):
+    procs = []
+
+    async def fake_exec(*args, **kwargs):
+        if calls is not None:
+            calls.append((args, kwargs))
+        procs.append(FakeSnapclientProcess())
+        return procs[-1]
+
+    monkeypatch.setattr("bluetooth_audio_agent.audio_zones.shutil.which", lambda name: "/usr/bin/" + name)
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", fake_exec)
+    audio = ZoneAudioManager(store)
+    audio._mixer_supported = True
+    exits = []
+
+    async def on_exit(zone_id, code):
+        exits.append((zone_id, code))
+
+    audio.on_exit = on_exit
+    zone = make_zone(store, **zone_kw)
+    await audio.ensure_snapclient(zone)
+    return audio, zone, procs[0], exits
+
+
+async def test_snapclient_crash_reported_at_once(store, monkeypatch):
+    audio, zone, process, exits = await _start_fake_snapclient(store, monkeypatch)
+    process.crash(-11)  # SIGSEGV seen with snapclient 0.26 on PLAY/PAUSE
+    assert await wait_until(lambda: exits, timeout=1)
+    assert exits == [(zone.id, -11)]
+    assert zone.snapclient_exit_code == -11 and zone.snapclient_pid is None
+    assert "pulse: stream disconnected" in zone.snapclient_last_error
+
+
+async def test_snapclient_pulse_backend_uses_alsa_pulse_plugin(store, monkeypatch):
+    calls = []
+    await _start_fake_snapclient(store, monkeypatch, calls, audio_backend=AudioBackend.PULSE, sink_name=SINK)
+    args, kwargs = calls[0]
+    command = list(args)
+    # snapclient's own pulse player crashes on pause / stream change: ALSA's pulse plugin instead.
+    assert command[command.index("--player") + 1] == "alsa"
+    assert command[command.index("--soundcard") + 1] == "pulse"
+    assert kwargs["env"]["PULSE_SINK"] == SINK and kwargs["env"]["PULSE_SERVER"].startswith("unix:")
+    assert kwargs["stderr"] == asyncio.subprocess.STDOUT
+
+
+async def test_snapclient_stop_is_not_a_crash(store, monkeypatch):
+    audio, zone, process, exits = await _start_fake_snapclient(store, monkeypatch)
+    await audio.stop(zone.id)
+    await asyncio.sleep(0.05)
+    assert process.returncode == -15 and exits == []
+
+
+async def test_supervisor_restarts_crashed_snapclient_without_waiting(store, monkeypatch):
+    monkeypatch.setattr(ZoneSupervisor, "HEALTH_INTERVAL", 30)
+    monkeypatch.setattr(ZoneSupervisor, "SINK_WAIT_STEPS", 1)
+    store.upsert(Device(mac=MAC, adapter_id="hci0", paired=True, trusted=True), True)
+    bluez = FakeBluez(store, available=True)
+    audio = FakeZoneAudio()
+    audio.store_device = store.get("hci0", MAC)
+    starts = []
+    original_ensure = audio.ensure_snapclient
+
+    async def counting_ensure(zone):
+        if not audio.alive:
+            starts.append(time.monotonic())
+        await original_ensure(zone)
+
+    audio.ensure_snapclient = counting_ensure
+
+    async def notify():
+        pass
+
+    sup = ZoneSupervisor(store, bluez, audio, notify)
+    zone = make_zone(store)
+    sup.start(zone.id)
+    assert await wait_until(lambda: zone.state == ZoneState.READY, timeout=3)
+    assert len(starts) == 1
+
+    audio.alive = False  # the process died; the watcher in ZoneAudioManager calls on_snapclient_exit
+    await sup.on_snapclient_exit(zone.id, -11)
+    assert await wait_until(lambda: len(starts) == 2, timeout=1), "restart now, not after HEALTH_INTERVAL (30 s)"
+    crash_events = [e for e in store.events if e.code == "snapclient.crashed"]
+    assert len(crash_events) == 1 and crash_events[0].data["exit_code"] == -11
+    await sup.stop(zone.id)
+
+
 # ---------------------------------------------------------------- AVRCP (speaker buttons)
 
 

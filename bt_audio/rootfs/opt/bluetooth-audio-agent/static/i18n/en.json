@@ -219,6 +219,7 @@
   "events.snapcast.name_failed": "Could not set the player name",
   "events.snapcast.name_set": "Player name set: {name}",
   "events.snapcast.unreachable": "Cannot connect to Snapserver control {host}:{port}",
+  "events.snapclient.crashed": "snapclient crashed (code {exit_code}), restarting",
   "events.snapclient.mixer": "snapclient --mixer support checked",
   "events.snapclient.mixer_restart": "Restarting snapclient: mixer changed",
   "events.snapclient.started": "Snapclient started",

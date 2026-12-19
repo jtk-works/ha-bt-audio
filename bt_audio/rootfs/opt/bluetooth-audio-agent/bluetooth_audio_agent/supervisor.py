@@ -45,6 +45,22 @@ class ZoneSupervisor:
             if zone.adapter_id == adapter_id and zone.device_mac.upper() == mac.upper():
                 self.wakeups.setdefault(zone.id, asyncio.Event()).set()
 
+    async def on_snapclient_exit(self, zone_id: str, code: int | None) -> None:
+        """snapclient died on its own (e.g. SIGSEGV = -11): log it and restart at once, not at the next health check."""
+        zone = self.store.zones.get(zone_id)
+        if zone is None:
+            return
+        self.store.event(
+            "warning",
+            "snapclient",
+            f"snapclient exited with code {code}, restarting",
+            code="snapclient.crashed",
+            zone_id=zone_id,
+            exit_code=code,
+            stderr=zone.snapclient_last_error,
+        )
+        self.wakeups.setdefault(zone_id, asyncio.Event()).set()
+
     async def _sleep(self, zone, seconds: float) -> None:
         event = self.wakeups.setdefault(zone.id, asyncio.Event())
         try:

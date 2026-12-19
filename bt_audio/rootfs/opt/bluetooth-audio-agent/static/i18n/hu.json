@@ -219,6 +219,7 @@
   "events.snapcast.name_failed": "A lejátszó neve nem állítható be",
   "events.snapcast.name_set": "Lejátszó neve beállítva: {name}",
   "events.snapcast.unreachable": "Nem lehet csatlakozni a Snapserver-vezérléshez ({host}:{port})",
+  "events.snapclient.crashed": "A snapclient összeomlott (kód: {exit_code}), újraindítás",
   "events.snapclient.mixer": "A snapclient --mixer támogatása ellenőrizve",
   "events.snapclient.mixer_restart": "A snapclient újraindul: megváltozott a keverő",
   "events.snapclient.started": "Snapclient elindítva",

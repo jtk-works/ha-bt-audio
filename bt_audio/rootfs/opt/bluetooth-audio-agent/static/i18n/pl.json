@@ -219,6 +219,7 @@
   "events.snapcast.name_failed": "Nie udało się ustawić nazwy playera",
   "events.snapcast.name_set": "Ustawiono nazwę playera: {name}",
   "events.snapcast.unreachable": "Brak połączenia ze sterowaniem Snapservera {host}:{port}",
+  "events.snapclient.crashed": "snapclient uległ awarii (kod {exit_code}), restart",
   "events.snapclient.mixer": "Sprawdzono obsługę --mixer w snapclient",
   "events.snapclient.mixer_restart": "Restart snapclient: zmiana miksera",
   "events.snapclient.started": "Uruchomiono snapclient",
