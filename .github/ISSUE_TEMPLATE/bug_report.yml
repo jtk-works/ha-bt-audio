@@ -46,7 +46,11 @@ body:
       label: Events and add-on log
       description: |
         The Events log from the panel (☰) and the add-on log (Settings → Add-ons → BT Audio → Log) around the problem.
-        Optional: with ⚙ Settings → "API access from the local network" enabled, attach
-        `http://<home-assistant>:8765/api/v1/diagnostics/bundle` (it never contains the Music Assistant token),
-        then switch local network access off again.
       render: text
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics file
+      description: |
+        In the BT Audio panel: ⚙ Settings → "Download diagnostics", then drag the file here. It never contains the
+        Music Assistant token; it does contain speaker names, MAC addresses and local network addresses.

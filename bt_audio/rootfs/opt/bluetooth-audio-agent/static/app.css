@@ -41,6 +41,7 @@ button:disabled { opacity: .45; cursor: default; }
 button.secondary { background: transparent; color: var(--text); border-color: var(--border); }
 button.secondary:hover:not(:disabled) { border-color: var(--text); }
 button.danger { background: transparent; color: var(--bad); border-color: var(--bad); }
+a.report { color: var(--accent); font-weight: 500; }
 button.link { background: none; border: 0; color: var(--accent); padding: 0; font-weight: 500; }
 .icon-btn { background: none; border: 0; color: var(--text); font-size: 18px; padding: 4px 8px; }
 input, select {

@@ -144,6 +144,18 @@ function show(id) { $(id).classList.add('show'); }
 function closeModals() { document.querySelectorAll('.overlay').forEach((o) => o.classList.remove('show')); }
 const key = (adapterId, mac) => `${adapterId}|${String(mac).toUpperCase()}`;
 const numOrNull = (v) => (v === '' || v == null ? null : Number(v));
+const today = () => new Date().toISOString().slice(0, 10);
+
+function downloadJson(filename, data) {
+  const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
 
 // ------------------------------------------------------------------ view model
 
@@ -477,6 +489,8 @@ function openSettings() {
   $('sSignal').value = s.signal_unit || 'percent';
   $('sSingle').checked = s.single_device_per_adapter !== false;
   $('sAllowLan').checked = !!s.allow_lan_api;
+  // GitHub issue forms fill a field from the query parameter with its id (bug_report.yml: version).
+  $('sReport').href = `https://github.com/jtk-works/ha-bt-audio/issues/new?template=bug_report.yml&version=${encodeURIComponent(S.version || '')}`;
   const ma = (S.services || {}).music_assistant || {};
   $('sMaState').innerHTML = ma.connected ? `<span class="good">${esc(t('settings.ma_connected', { version: ma.server_version || '' }))}</span>`
     : `<span class="bad">✕ ${esc(ma.error || t('svc.not_connected'))}</span>`;
@@ -593,6 +607,7 @@ const actions = {
     toast(t('settings.token_removed'));
   },
   'test-snap': (el) => testSnapserver(el.dataset.prefix),
+  'download-diagnostics': async () => downloadJson(`bt-audio-diagnostics-${S.version}-${today()}.json`, await api('/api/v1/diagnostics/bundle')),
 };
 
 document.addEventListener('click', async (event) => {
