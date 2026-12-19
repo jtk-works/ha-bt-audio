@@ -23,9 +23,12 @@ the WebSocket `/ws` (`{"type": "status", "data": …}` every ~3 s and after ever
 | GET/POST | `/zones` | zones; POST needs a paired speaker, `name` is optional |
 | PUT/DELETE | `/zones/{id}` | edit (`name`, `ma_name`, `enabled`, `idle_mode`: `keep_awake`/`sleep`, `latency_ms`: 0–1000 or `null`, …) / delete the zone (the pairing stays) |
 | POST | `/zones/{id}/repair` | restart the zone |
+| POST | `/zones/{id}/latency/{0-1000}` | latency offset in ms (the card's −10/+10 buttons), applied in Snapserver at once |
 | POST | `/zones/{id}/volume/{0-100}` | volume through Music Assistant (through Snapserver without it) |
 | POST | `/zones/{id}/playback/{play,pause,next,previous}` | Music Assistant control |
 | GET | `/diagnostics/audio`, `/diagnostics/bluetooth`, `/diagnostics/bundle` | diagnostics (the token is never included) |
+| GET | `/config/export` | settings and zones as a file (`format: bt-audio-config`, no token, no `allow_lan_api`) |
+| POST | `/config/import` | replace settings and zones with an exported file (400 `import_invalid`: two enabled zones on one adapter or duplicates) |
 
 ## Errors
 

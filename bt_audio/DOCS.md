@@ -133,6 +133,9 @@ group their players in Music Assistant (sync the players, or create a group play
    open its **⋮ → ⚙ Settings → Advanced → Latency offset (ms)** and raise it in steps of 10–50 ms until both sound
    together. BT Audio sets it as the Snapcast client latency; an empty field leaves the value in Snapserver (for
    example from Snapweb) unchanged.
+4. Fine-tune by ear while the music plays: the card of a grouped speaker shows **Latency offset** with **−10** and
+   **+10** buttons. **+10** makes that speaker play 10 ms earlier (use it on the one that plays behind), **−10**
+   later. Each press applies at once.
 
 ## Resume after a Music Assistant restart
 
@@ -150,6 +153,22 @@ The **Events** log (☰ in the header) shows each `resume` decision.
 
 Play/Pause, Next and Previous on the speaker control the zone's Music Assistant player. Many speakers send Play
 right after connecting; BT Audio ignores it, so switching the speaker on does not pause the music.
+
+## Backup and diagnostics
+
+⚙ Settings → **Backup and diagnostics**:
+
+- **Export settings** saves a JSON file with the BT Audio settings and every speaker (zone): its name, adapter and
+  speaker, volume mode, idle mode, latency offset and the snapclient id that keeps the same Music Assistant player.
+  The Music Assistant token and **API access from the local network** are never in the file.
+- **Import settings** replaces all zones and settings with the file's, after a confirmation. The token and local
+  network access stay as they are. Pairings are kept by Home Assistant's Bluetooth, so the imported zones find their
+  speakers; a speaker that is no longer paired needs **＋ Add speaker** again.
+- **Download diagnostics** saves the full state for a bug report: settings without the token, adapters, speakers,
+  zones, the last events and the audio diagnostics. It contains speaker names, MAC addresses and local network
+  addresses.
+- **Report a problem** opens the bug report form on GitHub with your version filled in; drag the diagnostics file
+  into it.
 
 ## Security and local network access
 
@@ -197,9 +216,8 @@ Snapserver control connection.
 **No resume after a Music Assistant update.** See [the conditions above](#resume-after-a-music-assistant-restart);
 the `resume` events say which one failed.
 
-**Diagnostics.** With local network access enabled, `http://<home-assistant>:8765/api/v1/diagnostics/bundle`
-returns the full state (the Music Assistant token is never included). Attach it to a bug report, then switch local
-network access off again.
+**Diagnostics.** ⚙ Settings → **Download diagnostics** saves the full state (the Music Assistant token is never
+included); attach it to a bug report (see [Backup and diagnostics](#backup-and-diagnostics)).
 
 ## Install source and migration
 

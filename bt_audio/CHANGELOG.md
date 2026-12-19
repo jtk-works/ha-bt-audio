@@ -1,5 +1,17 @@
 # Changelog
 
+## 4.5.0
+
+- **Settings backup.** ⚙ Settings → **Backup and diagnostics** → **Export settings** saves the settings and
+  speakers (zones) to a file. **Import settings** replaces them with the file's, for example after a reinstall.
+  Music Assistant keeps the same players. The Music Assistant token and local network access are never in the
+  file.
+- **Download diagnostics and Report a problem** in the same section. A bug report no longer needs local network
+  API access, and the report form opens with the version filled in.
+- **Tune two speakers by ear.** The card of a speaker in a Music Assistant group shows its latency offset with
+  **−10** / **+10** buttons, applied at once.
+- **Now playing**: the card shows the title and artist from Music Assistant.
+
 ## 4.4.0
 
 - **The speaker stays on between songs.** When nothing played, Home Assistant's audio system suspended the Bluetooth
