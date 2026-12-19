@@ -213,6 +213,7 @@
   "events.audio.card_profile_failed": "Reproduktor sa nepodarilo prepnúť na A2DP vo zvukovom systéme Home Assistant",
   "events.audio.card_profile_set": "Reproduktor prepnutý na A2DP vo zvukovom systéme Home Assistant ({old} → {new})",
   "events.audio.parking_failed": "Nepodarilo sa vytvoriť tichý výstup pre vypnuté reproduktory: prehrávač vypnutého reproduktora môže hrať na inom reproduktore",
+  "events.audio.stream_moved_back": "Stream presunutý späť na svoj výstup ({from} → {to})",
   "events.adapter.extra_disconnected": "{device} odpojené od {adapter}: adaptér už obsluhuje {kept}",
   "events.adapter.extra_disconnect_failed": "{device} sa nepodarilo odpojiť od {adapter}: {error}",
   "events.avrcp.button": "Tlačidlo reproduktora",

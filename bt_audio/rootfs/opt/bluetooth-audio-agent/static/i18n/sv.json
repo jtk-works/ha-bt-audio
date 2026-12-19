@@ -213,6 +213,7 @@
   "events.audio.card_profile_failed": "Kunde inte växla högtalaren till A2DP i Home Assistants ljudsystem",
   "events.audio.card_profile_set": "Högtalaren växlad till A2DP i Home Assistants ljudsystem ({old} → {new})",
   "events.audio.parking_failed": "Kunde inte skapa den tysta utgången för avstängda högtalare: en avstängd högtalares spelare kan spela på en annan högtalare",
+  "events.audio.stream_moved_back": "Ström flyttad tillbaka till sin utgång ({from} → {to})",
   "events.adapter.extra_disconnected": "{device} frånkopplad från {adapter}: adaptern betjänar redan {kept}",
   "events.adapter.extra_disconnect_failed": "Det gick inte att koppla från {device} från {adapter}: {error}",
   "events.avrcp.button": "Högtalarknapp",

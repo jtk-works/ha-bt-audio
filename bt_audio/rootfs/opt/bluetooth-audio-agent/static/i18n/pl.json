@@ -213,6 +213,7 @@
   "events.audio.card_profile_failed": "Nie udało się przełączyć głośnika na A2DP w systemie audio Home Assistant",
   "events.audio.card_profile_set": "Głośnik przełączony na A2DP w systemie audio Home Assistant ({old} → {new})",
   "events.audio.parking_failed": "Nie udało się utworzyć cichego wyjścia dla wyłączonych głośników: player wyłączonego głośnika może grać na innym głośniku",
+  "events.audio.stream_moved_back": "Strumień przeniesiony z powrotem na swoje wyjście ({from} → {to})",
   "events.adapter.extra_disconnected": "Rozłączono {device} od {adapter}: adapter obsługuje już {kept}",
   "events.adapter.extra_disconnect_failed": "Nie udało się rozłączyć {device} od {adapter}: {error}",
   "events.avrcp.button": "Przycisk głośnika",

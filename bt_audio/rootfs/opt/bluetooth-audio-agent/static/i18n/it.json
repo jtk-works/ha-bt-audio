@@ -213,6 +213,7 @@
   "events.audio.card_profile_failed": "Impossibile passare l’altoparlante ad A2DP nel sistema audio di Home Assistant",
   "events.audio.card_profile_set": "Altoparlante passato ad A2DP nel sistema audio di Home Assistant ({old} → {new})",
   "events.audio.parking_failed": "Impossibile creare l’uscita silenziosa per gli altoparlanti spenti: il lettore di un altoparlante spento può suonare su un altro altoparlante",
+  "events.audio.stream_moved_back": "Flusso riportato sulla sua uscita ({from} → {to})",
   "events.adapter.extra_disconnected": "{device} scollegato da {adapter}: l’adattatore serve già {kept}",
   "events.adapter.extra_disconnect_failed": "Impossibile scollegare {device} da {adapter}: {error}",
   "events.avrcp.button": "Tasto dell’altoparlante",

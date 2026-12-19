@@ -7,7 +7,7 @@ import shutil
 from pathlib import Path
 from urllib.parse import urlparse
 
-from .models import AudioBackend, VolumeMode
+from .models import AudioBackend, VolumeMode, ZoneState
 
 # `arch` and `lsb_release` that snapclient runs to describe its host to Snapserver; Music Assistant shows the result
 # as the player's manufacturer + model: "Bluetooth Audio" instead of "x86_64 Debian GNU/Linux 12 (bookworm)".
@@ -17,6 +17,36 @@ SNAPCLIENT_BIN = Path(__file__).resolve().parent.parent / "snapclient-bin"
 # Silent output for the snapclient of a speaker that is off. Without it the stream goes to PulseAudio's default sink,
 # which is often another Bluetooth speaker: that speaker then plays both players at once.
 PARKING_SINK = "bt_audio_parking"
+
+KEEP_AWAKE_CLIENT = "bt-audio-keep-awake"  # pacat --client-name of keep_awake.KeepAwake (application.name)
+
+
+def parse_sink_inputs(text: str) -> list[dict]:
+    """`pactl list sink-inputs` -> [{id, sink, props}] (sink = sink index, props = the Properties section)."""
+    items: list[dict] = []
+    for line in text.splitlines():
+        found = re.match(r"Sink Input #(\d+)", line)
+        if found:
+            items.append({"id": found[1], "sink": None, "props": {}})
+            continue
+        if not items:
+            continue
+        item = line.strip()
+        if item.startswith("Sink: "):
+            items[-1]["sink"] = item[len("Sink: ") :]
+        prop = re.match(r'^([\w.\-]+) = "(.*)"$', item)
+        if prop:
+            items[-1]["props"][prop[1]] = prop[2]
+    return items
+
+
+def is_snapclient_stream(item: dict, zone) -> bool:
+    """Exact matches only: `bam-kuchnia` must not take the stream of `bam-kuchnia-2`."""
+    props = item["props"]
+    if zone.snapclient_pid and props.get("application.process.id") == str(zone.snapclient_pid):
+        return True
+    return bool(zone.snapclient_id) and zone.snapclient_id in props.values()
+
 
 PROFILE_LINE = re.compile(r"^(\S+): .*\(sinks: \d+, sources: \d+, priority: (\d+), available: (yes|no)\)\s*$")
 
@@ -333,29 +363,58 @@ class ZoneAudioManager:
         zone.routing_ok = bool(ids)
         return bool(ids), sink
 
+    async def sink_inputs(self) -> list[dict] | None:
+        code, output, _ = await self.cmd("pactl", "list", "sink-inputs")
+        return parse_sink_inputs(output) if code == 0 else None
+
     async def zone_streams(self, zone) -> list[str] | None:
         """PulseAudio stream ids of the zone's snapclient; None when pactl fails."""
-        code, output, _ = await self.cmd("pactl", "list", "sink-inputs")
-        if code != 0:
+        inputs = await self.sink_inputs()
+        if inputs is None:
             return None
-        ids: list[str] = []
-        current = None
-        matched = False
-        for line in output.splitlines():
-            found = re.match(r"Sink Input #(\d+)", line)
-            if found:
-                if current and matched:
-                    ids.append(current)
-                current = found.group(1)
-                matched = False
-            lowered = line.lower()
-            if zone.snapclient_id and zone.snapclient_id.lower() in lowered:
-                matched = True
-            if zone.snapclient_pid and f'application.process.id = "{zone.snapclient_pid}"' in line:
-                matched = True
-        if current and matched:
-            ids.append(current)
-        return ids
+        return [i["id"] for i in inputs if is_snapclient_stream(i, zone)]
+
+    async def correct_routing(self, zones, keep_awake_sinks: dict[str, str]) -> list[dict]:
+        """Put every BT Audio stream back where it belongs; returns the moves made.
+
+        Home Assistant's PulseAudio moves *all* streams to a Bluetooth speaker that just connected
+        (module-switch-on-connect), and to the default sink when a speaker disconnects. So the first speaker's player
+        could end up on the second speaker. Target: a ready zone's snapclient -> its speaker, any other zone's
+        snapclient -> the silent output, a keep-awake tone -> the sink it was started for."""
+        inputs = await self.sink_inputs()
+        if not inputs:
+            return []
+        code, output, _ = await self.cmd("pactl", "list", "short", "sinks")
+        if code != 0:
+            return []
+        by_name = {parts[1]: parts[0] for parts in (line.split() for line in output.splitlines()) if len(parts) > 1}
+        by_index = {index: name for name, index in by_name.items()}
+        moves = []
+        for zone in zones:
+            if self.backend_for(zone) != AudioBackend.PULSE:
+                continue
+            speaker = zone.sink_name if zone.state == ZoneState.READY and zone.sink_name in by_name else None
+            for item in inputs:
+                if is_snapclient_stream(item, zone):
+                    target, kind = speaker or (PARKING_SINK if PARKING_SINK in by_name else None), "snapclient"
+                elif (
+                    item["props"].get("application.name") == KEEP_AWAKE_CLIENT
+                    and item["props"].get("media.name") == zone.id
+                ):
+                    target, kind = keep_awake_sinks.get(zone.id), "keep_awake"
+                else:
+                    continue
+                if target in by_name and item["sink"] != by_name[target]:
+                    await self.cmd("pactl", "move-sink-input", item["id"], target)
+                    moves.append(
+                        {
+                            "zone_id": zone.id,
+                            "stream": kind,
+                            "from": by_index.get(item["sink"], item["sink"]),
+                            "to": target,
+                        }
+                    )
+        return moves
 
     async def ensure_parking_sink(self) -> str | None:
         if not shutil.which("pactl"):

@@ -213,6 +213,7 @@
   "events.audio.card_profile_failed": "Não foi possível mudar a coluna para A2DP no sistema de áudio do Home Assistant",
   "events.audio.card_profile_set": "Coluna mudada para A2DP no sistema de áudio do Home Assistant ({old} → {new})",
   "events.audio.parking_failed": "Não foi possível criar a saída silenciosa para colunas desligadas: o leitor de uma coluna desligada pode tocar noutra coluna",
+  "events.audio.stream_moved_back": "Fluxo devolvido à sua saída ({from} → {to})",
   "events.adapter.extra_disconnected": "{device} desligado de {adapter}: o adaptador já serve {kept}",
   "events.adapter.extra_disconnect_failed": "Não foi possível desligar {device} de {adapter}: {error}",
   "events.avrcp.button": "Botão da coluna",

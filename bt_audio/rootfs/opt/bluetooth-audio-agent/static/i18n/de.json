@@ -213,6 +213,7 @@
   "events.audio.card_profile_failed": "Lautsprecher konnte im Audiosystem von Home Assistant nicht auf A2DP umgestellt werden",
   "events.audio.card_profile_set": "Lautsprecher im Audiosystem von Home Assistant auf A2DP umgestellt ({old} → {new})",
   "events.audio.parking_failed": "Stummer Ausgang für ausgeschaltete Lautsprecher konnte nicht angelegt werden: der Player eines ausgeschalteten Lautsprechers kann auf einem anderen Lautsprecher spielen",
+  "events.audio.stream_moved_back": "Stream zurück auf seinen Ausgang verschoben ({from} → {to})",
   "events.adapter.extra_disconnected": "{device} von {adapter} getrennt: der Adapter bedient bereits {kept}",
   "events.adapter.extra_disconnect_failed": "{device} konnte nicht von {adapter} getrennt werden: {error}",
   "events.avrcp.button": "Lautsprechertaste",

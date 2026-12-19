@@ -213,6 +213,7 @@
   "events.audio.card_profile_failed": "Kunne ikke skifte højttaleren til A2DP i Home Assistants lydsystem",
   "events.audio.card_profile_set": "Højttaleren skiftet til A2DP i Home Assistants lydsystem ({old} → {new})",
   "events.audio.parking_failed": "Kunne ikke oprette den lydløse udgang til slukkede højttalere: en slukket højttalers afspiller kan spille på en anden højttaler",
+  "events.audio.stream_moved_back": "Stream flyttet tilbage til sin udgang ({from} → {to})",
   "events.adapter.extra_disconnected": "{device} afbrudt fra {adapter}: adapteren betjener allerede {kept}",
   "events.adapter.extra_disconnect_failed": "{device} kunne ikke afbrydes fra {adapter}: {error}",
   "events.avrcp.button": "Højttalerknap",

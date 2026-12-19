@@ -668,6 +668,23 @@ async def monitor():
                     'warning', 'monitor', 'Zone monitor error', code='monitor.error', error=f'{type(e).__name__}: {e}'
                 )
             monitor_errors['keep_awake'] = str(e)
+        try:
+            for move in await audio.correct_routing(list(store.zones.values()), keep_awake.sinks):
+                store.event(
+                    'info',
+                    'audio',
+                    'Stream moved back to its output',
+                    code='audio.stream_moved_back',
+                    zone_id=move.pop('zone_id'),
+                    **move,
+                )
+            monitor_errors.pop('routing', None)
+        except Exception as e:  # the monitor must not die; logged once, not every 3 s
+            if monitor_errors.get('routing') != str(e):
+                store.event(
+                    'warning', 'monitor', 'Zone monitor error', code='monitor.error', error=f'{type(e).__name__}: {e}'
+                )
+            monitor_errors['routing'] = str(e)
         if changed:
             store.save()  # write only after a change (SD card)
         await enforce_single_device()

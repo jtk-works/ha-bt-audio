@@ -213,6 +213,7 @@
   "events.audio.card_profile_failed": "Kon de speaker niet naar A2DP schakelen in het audiosysteem van Home Assistant",
   "events.audio.card_profile_set": "Speaker naar A2DP geschakeld in het audiosysteem van Home Assistant ({old} → {new})",
   "events.audio.parking_failed": "Kon de stille uitgang voor uitgeschakelde speakers niet maken: de speler van een uitgeschakelde speaker kan op een andere speaker spelen",
+  "events.audio.stream_moved_back": "Stream teruggezet naar zijn uitgang ({from} → {to})",
   "events.adapter.extra_disconnected": "{device} ontkoppeld van {adapter}: de adapter bedient al {kept}",
   "events.adapter.extra_disconnect_failed": "{device} kon niet worden ontkoppeld van {adapter}: {error}",
   "events.avrcp.button": "Speakerknop",

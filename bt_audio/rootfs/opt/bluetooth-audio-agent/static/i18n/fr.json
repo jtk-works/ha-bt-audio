@@ -213,6 +213,7 @@
   "events.audio.card_profile_failed": "Impossible de passer l’enceinte en A2DP dans le système audio de Home Assistant",
   "events.audio.card_profile_set": "Enceinte passée en A2DP dans le système audio de Home Assistant ({old} → {new})",
   "events.audio.parking_failed": "Impossible de créer la sortie silencieuse pour les enceintes éteintes : le lecteur d’une enceinte éteinte peut jouer sur une autre enceinte",
+  "events.audio.stream_moved_back": "Flux remis sur sa sortie ({from} → {to})",
   "events.adapter.extra_disconnected": "{device} déconnecté de {adapter} : l’adaptateur sert déjà {kept}",
   "events.adapter.extra_disconnect_failed": "Impossible de déconnecter {device} de {adapter} : {error}",
   "events.avrcp.button": "Bouton de l’enceinte",

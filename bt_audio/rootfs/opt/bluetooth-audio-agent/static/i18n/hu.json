@@ -213,6 +213,7 @@
   "events.audio.card_profile_failed": "Nem sikerült A2DP-re váltani a hangszórót a Home Assistant hangrendszerében",
   "events.audio.card_profile_set": "A hangszóró A2DP-re váltva a Home Assistant hangrendszerében ({old} → {new})",
   "events.audio.parking_failed": "Nem sikerült létrehozni a néma kimenetet a kikapcsolt hangszórókhoz: egy kikapcsolt hangszóró lejátszója másik hangszórón szólhat",
+  "events.audio.stream_moved_back": "Adatfolyam visszahelyezve a saját kimenetére ({from} → {to})",
   "events.adapter.extra_disconnected": "{device} leválasztva erről: {adapter}: az adapter már kiszolgálja ezt: {kept}",
   "events.adapter.extra_disconnect_failed": "{device} nem választható le erről: {adapter}: {error}",
   "events.avrcp.button": "Hangszóró gombja",

@@ -213,6 +213,7 @@
   "events.audio.card_profile_failed": "Could not switch the speaker to A2DP in Home Assistant's audio system",
   "events.audio.card_profile_set": "Speaker switched to A2DP in Home Assistant's audio system ({old} → {new})",
   "events.audio.parking_failed": "Could not create the silent output for switched-off speakers: a switched-off speaker's player may play on another speaker",
+  "events.audio.stream_moved_back": "Stream moved back to its output ({from} → {to})",
   "events.adapter.extra_disconnected": "Disconnected {device} from {adapter}: the adapter already serves {kept}",
   "events.adapter.extra_disconnect_failed": "Could not disconnect {device} from {adapter}: {error}",
   "events.avrcp.button": "Speaker button",

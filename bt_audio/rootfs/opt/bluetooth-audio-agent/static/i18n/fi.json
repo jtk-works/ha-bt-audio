@@ -213,6 +213,7 @@
   "events.audio.card_profile_failed": "Kaiutinta ei voitu vaihtaa A2DP-tilaan Home Assistantin äänijärjestelmässä",
   "events.audio.card_profile_set": "Kaiutin vaihdettu A2DP-tilaan Home Assistantin äänijärjestelmässä ({old} → {new})",
   "events.audio.parking_failed": "Hiljaista ulostuloa sammutetuille kaiuttimille ei voitu luoda: sammutetun kaiuttimen soitin voi soida toisessa kaiuttimessa",
+  "events.audio.stream_moved_back": "Virta siirretty takaisin omaan ulostuloonsa ({from} → {to})",
   "events.adapter.extra_disconnected": "{device} irrotettu sovittimesta {adapter}: sovitin palvelee jo laitetta {kept}",
   "events.adapter.extra_disconnect_failed": "Laitteen {device} yhteyttä sovittimeen {adapter} ei voitu katkaista: {error}",
   "events.avrcp.button": "Kaiuttimen painike",
