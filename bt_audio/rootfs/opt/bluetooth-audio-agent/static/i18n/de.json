@@ -188,6 +188,7 @@
 
   "errors.adapter_busy": "Der Adapter wird von einer anderen Zone verwendet",
   "errors.adapter_has_zones": "Adapter {adapter} bedient mehrere Zonen ({names}). Deaktiviere sie zuerst oder verschiebe sie auf andere Adapter.",
+  "errors.name_taken": "Ein anderer Lautsprecher heißt in Music Assistant bereits „{name}“. Wähle einen anderen Namen.",
   "errors.adapter_in_use": "{adapter} bedient bereits {name}. Ein Audiogerät pro Adapter – das lässt sich in ⚙ Einstellungen abschalten.",
   "errors.adapter_not_found": "Adapter nicht gefunden",
   "errors.confirmation_expired": "Bestätigung abgelaufen",

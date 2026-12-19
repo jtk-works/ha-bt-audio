@@ -188,6 +188,7 @@
 
   "errors.adapter_busy": "Adaptern används av en annan zon",
   "errors.adapter_has_zones": "Adaptern {adapter} betjänar flera zoner ({names}). Stäng av dem eller flytta dem till andra adaptrar först.",
+  "errors.name_taken": "En annan högtalare heter redan ”{name}” i Music Assistant. Välj ett annat namn.",
   "errors.adapter_in_use": "{adapter} betjänar redan {name}. En ljudenhet per adapter – du kan stänga av det i ⚙ Inställningar.",
   "errors.adapter_not_found": "Adaptern hittades inte",
   "errors.confirmation_expired": "Bekräftelsen har gått ut",

@@ -188,6 +188,7 @@
 
   "errors.adapter_busy": "Adapter jest używany przez inną strefę",
   "errors.adapter_has_zones": "Adapter {adapter} obsługuje kilka stref ({names}). Najpierw wyłącz je albo przenieś na inne adaptery.",
+  "errors.name_taken": "Inny głośnik ma już w Music Assistant nazwę „{name}”. Wybierz inną nazwę.",
   "errors.adapter_in_use": "{adapter} obsługuje już {name}. Jedno urządzenie audio na adapter – możesz to wyłączyć w ⚙ Ustawieniach.",
   "errors.adapter_not_found": "Nie znaleziono adaptera",
   "errors.confirmation_expired": "Potwierdzenie wygasło",

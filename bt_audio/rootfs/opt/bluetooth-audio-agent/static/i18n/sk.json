@@ -188,6 +188,7 @@
 
   "errors.adapter_busy": "Adaptér používa iná zóna",
   "errors.adapter_has_zones": "Adaptér {adapter} obsluhuje niekoľko zón ({names}). Najprv ich vypnite alebo presuňte na iné adaptéry.",
+  "errors.name_taken": "Iný reproduktor sa už v Music Assistant volá „{name}“. Zvoľte iný názov.",
   "errors.adapter_in_use": "{adapter} už obsluhuje {name}. Jedno zvukové zariadenie na adaptér – môžete to vypnúť v ⚙ Nastaveniach.",
   "errors.adapter_not_found": "Adaptér sa nenašiel",
   "errors.confirmation_expired": "Potvrdenie vypršalo",

@@ -188,6 +188,7 @@
 
   "errors.adapter_busy": "Sovitin on toisen vyöhykkeen käytössä",
   "errors.adapter_has_zones": "Sovitin {adapter} palvelee useaa vyöhykettä ({names}). Poista ne ensin käytöstä tai siirrä ne muihin sovittimiin.",
+  "errors.name_taken": "Toisen kaiuttimen nimi Music Assistantissa on jo ”{name}”. Valitse toinen nimi.",
   "errors.adapter_in_use": "{adapter} palvelee jo laitetta {name}. Yksi äänilaite sovitinta kohden – voit poistaa tämän käytöstä kohdassa ⚙ Asetukset.",
   "errors.adapter_not_found": "Sovitinta ei löytynyt",
   "errors.confirmation_expired": "Vahvistus vanheni",

@@ -188,6 +188,7 @@
 
   "errors.adapter_busy": "L’adattatore è usato da un’altra zona",
   "errors.adapter_has_zones": "L’adattatore {adapter} serve più zone ({names}). Prima disattivale o spostale su altri adattatori.",
+  "errors.name_taken": "Un altro altoparlante si chiama già «{name}» in Music Assistant. Scegli un altro nome.",
   "errors.adapter_in_use": "{adapter} serve già {name}. Un dispositivo audio per adattatore: puoi disattivarlo in ⚙ Impostazioni.",
   "errors.adapter_not_found": "Adattatore non trovato",
   "errors.confirmation_expired": "Conferma scaduta",

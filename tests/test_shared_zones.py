@@ -130,3 +130,26 @@ def test_avrcp_nothing_playing_goes_to_the_speaker_connected_last():
     assert main.avrcp_targets([a, b], players, connected, 'hci0') == [b]
     disabled = zone('b', GO, enabled=False)
     assert main.avrcp_targets([a, disabled], players, connected, 'hci0') == [a]
+
+
+async def test_two_speakers_cannot_get_the_same_player_name(api):
+    limit(False)
+    await main.create_zone(ZoneCreate(name='Kuchnia', adapter_id='hci0', device_mac=GO3))
+    with pytest.raises(HTTPException) as e:
+        await main.create_zone(ZoneCreate(name='kuchnia', adapter_id='hci0', device_mac=GO))
+    assert e.value.status_code == 409 and e.value.detail['code'] == 'name_taken'
+    assert e.value.detail['params'] == {'name': 'kuchnia BT'}
+    salon = await main.create_zone(ZoneCreate(name='Salon', adapter_id='hci0', device_mac=GO))
+    body = ZoneCreate(**{**salon.model_dump(include=set(ZoneCreate.model_fields)), 'ma_name': 'Kuchnia BT'})
+    with pytest.raises(HTTPException) as e:
+        await main.update_zone(salon.id, body)
+    assert e.value.detail['code'] == 'name_taken'
+    same = ZoneCreate(**{**salon.model_dump(include=set(ZoneCreate.model_fields)), 'volume_mode': 'software'})
+    assert (await main.update_zone(salon.id, same)).name == 'Salon'  # keeping its own name is fine
+
+
+async def test_unnamed_speakers_get_distinct_automatic_names(api):
+    limit(False)
+    await main.create_zone(ZoneCreate(adapter_id='hci0', device_mac=GO3))
+    await main.create_zone(ZoneCreate(adapter_id='hci0', device_mac=GO))
+    assert sorted(z['player_name'] for z in main.status()['zones']) == ['BT Audio', 'BT Audio 2']

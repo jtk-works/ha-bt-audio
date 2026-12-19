@@ -188,6 +188,7 @@
 
   "errors.adapter_busy": "Adapteren bruges af en anden zone",
   "errors.adapter_has_zones": "Adapteren {adapter} betjener flere zoner ({names}). Slå dem fra eller flyt dem til andre adaptere først.",
+  "errors.name_taken": "En anden højttaler hedder allerede “{name}” i Music Assistant. Vælg et andet navn.",
   "errors.adapter_in_use": "{adapter} betjener allerede {name}. Én lydenhed pr. adapter – du kan slå det fra i ⚙ Indstillinger.",
   "errors.adapter_not_found": "Adapteren blev ikke fundet",
   "errors.confirmation_expired": "Bekræftelsen er udløbet",

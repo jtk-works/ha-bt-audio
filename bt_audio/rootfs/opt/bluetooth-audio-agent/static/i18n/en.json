@@ -188,6 +188,7 @@
 
   "errors.adapter_busy": "The adapter is used by another zone",
   "errors.adapter_has_zones": "Adapter {adapter} serves several zones ({names}). Disable them or move them to other adapters first.",
+  "errors.name_taken": "Another speaker is already called “{name}” in Music Assistant. Choose a different name.",
   "errors.adapter_in_use": "{adapter} already serves {name}. One audio device per adapter – you can switch this off in ⚙ Settings.",
   "errors.adapter_not_found": "Adapter not found",
   "errors.confirmation_expired": "Confirmation expired",

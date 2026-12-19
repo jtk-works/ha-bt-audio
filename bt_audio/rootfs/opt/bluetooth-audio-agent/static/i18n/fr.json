@@ -188,6 +188,7 @@
 
   "errors.adapter_busy": "L’adaptateur est utilisé par une autre zone",
   "errors.adapter_has_zones": "L’adaptateur {adapter} sert plusieurs zones ({names}). Désactivez-les ou déplacez-les d’abord vers d’autres adaptateurs.",
+  "errors.name_taken": "Une autre enceinte s’appelle déjà « {name} » dans Music Assistant. Choisissez un autre nom.",
   "errors.adapter_in_use": "{adapter} sert déjà {name}. Un seul appareil audio par adaptateur – vous pouvez le désactiver dans ⚙ Paramètres.",
   "errors.adapter_not_found": "Adaptateur introuvable",
   "errors.confirmation_expired": "Confirmation expirée",

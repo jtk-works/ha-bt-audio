@@ -188,6 +188,7 @@
 
   "errors.adapter_busy": "Adaptorul este folosit de altă zonă",
   "errors.adapter_has_zones": "Adaptorul {adapter} deservește mai multe zone ({names}). Mai întâi dezactivați-le sau mutați-le pe alte adaptoare.",
+  "errors.name_taken": "O altă boxă se numește deja „{name}” în Music Assistant. Alegeți alt nume.",
   "errors.adapter_in_use": "{adapter} deservește deja {name}. Un singur dispozitiv audio pe adaptor – puteți dezactiva asta în ⚙ Setări.",
   "errors.adapter_not_found": "Adaptorul nu a fost găsit",
   "errors.confirmation_expired": "Confirmarea a expirat",

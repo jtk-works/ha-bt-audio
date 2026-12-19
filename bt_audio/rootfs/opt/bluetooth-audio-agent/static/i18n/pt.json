@@ -188,6 +188,7 @@
 
   "errors.adapter_busy": "O adaptador é usado por outra zona",
   "errors.adapter_has_zones": "O adaptador {adapter} serve várias zonas ({names}). Primeiro desative-as ou mova-as para outros adaptadores.",
+  "errors.name_taken": "Outra coluna já se chama «{name}» no Music Assistant. Escolha outro nome.",
   "errors.adapter_in_use": "{adapter} já serve {name}. Um dispositivo de áudio por adaptador – pode desativar isto em ⚙ Definições.",
   "errors.adapter_not_found": "Adaptador não encontrado",
   "errors.confirmation_expired": "A confirmação expirou",

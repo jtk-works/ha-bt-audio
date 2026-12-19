@@ -188,6 +188,7 @@
 
   "errors.adapter_busy": "Az adaptert egy másik zóna használja",
   "errors.adapter_has_zones": "A(z) {adapter} adapter több zónát szolgál ki ({names}). Előbb kapcsold ki őket, vagy helyezd át másik adapterre.",
+  "errors.name_taken": "Egy másik hangszóró neve már „{name}” a Music Assistantban. Válassz másik nevet.",
   "errors.adapter_in_use": "A(z) {adapter} már kiszolgálja ezt: {name}. Adapterenként egy audioeszköz – ezt a ⚙ Beállításokban kikapcsolhatja.",
   "errors.adapter_not_found": "Az adapter nem található",
   "errors.confirmation_expired": "A megerősítés lejárt",

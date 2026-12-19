@@ -188,6 +188,7 @@
 
   "errors.adapter_busy": "De adapter wordt door een andere zone gebruikt",
   "errors.adapter_has_zones": "Adapter {adapter} bedient meerdere zones ({names}). Schakel ze eerst uit of verplaats ze naar andere adapters.",
+  "errors.name_taken": "Een andere speaker heet in Music Assistant al ‘{name}’. Kies een andere naam.",
   "errors.adapter_in_use": "{adapter} bedient al {name}. Eén audioapparaat per adapter – je kunt dit uitzetten in ⚙ Instellingen.",
   "errors.adapter_not_found": "Adapter niet gevonden",
   "errors.confirmation_expired": "Bevestiging verlopen",

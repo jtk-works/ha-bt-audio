@@ -544,6 +544,21 @@ MONITOR_FIELDS = ('streaming', 'playback_state', 'music_assistant_available', 'm
 monitor_errors = {}
 
 
+def check_name_free(p: ZoneCreate, zid=None):
+    """Two players with the same name in Music Assistant cannot be told apart: refuse a name another zone uses.
+    Unnamed zones get unique automatic names ("BT Audio", "BT Audio 2"…), so only given names are checked."""
+    zones = store.zones.values()
+    suffix = store.settings.player_name_suffix
+    wanted = (p.ma_name or '').strip() or (
+        f'{p.name.strip()} {(suffix or "").strip()}'.strip() if p.name.strip() else ''
+    )
+    if not wanted:
+        return
+    for z in zones:
+        if z.id != zid and player_name(z, zones, suffix).casefold() == wanted.casefold():
+            raise api_error(409, 'name_taken', f'Another speaker is already called "{wanted}"', name=wanted)
+
+
 def new_snapclient_id(name):
     """Stable Snapcast client id (= MA player id), unique across zones. The `bam-` prefix is kept from 3.x."""
     base = 'bam-' + (re.sub('[^a-z0-9]+', '-', name.lower()).strip('-') or str(uuid4())[:8])
@@ -942,6 +957,7 @@ async def create_zone(p: ZoneCreate):
         raise api_error(400, 'adapter_not_found', 'Adapter not found')
     if p.enabled and adapter_taken(p.adapter_id):
         raise api_error(409, 'adapter_busy', 'The adapter is used by another zone')
+    check_name_free(p)
     d = store.get(p.adapter_id, p.device_mac)
     if not d or not is_audio(d):
         raise api_error(400, 'not_audio', 'No confirmed audio speaker found')
@@ -966,6 +982,7 @@ async def update_zone(zid: str, p: ZoneCreate):
     moved_in = p.enabled and (not old.enabled or old.adapter_id != p.adapter_id)
     if moved_in and adapter_taken(p.adapter_id, exclude_zone=zid):
         raise api_error(409, 'adapter_busy', 'The adapter is used by another zone')
+    check_name_free(p, zid)
     await supervisors.stop(zid)
     z = Zone(
         **p.model_dump(),
