@@ -248,3 +248,22 @@ class ZoneCreate(BaseModel):
     @classmethod
     def upper_mac(cls, v):
         return v.upper()
+
+
+class ZoneConfig(ZoneCreate):
+    """A zone in an exported settings file: its settings plus the identity that keeps the same MA player."""
+
+    id: str
+    snapclient_id: str = Field(min_length=1)
+    created_at: Optional[str] = None
+
+
+class ConfigFile(BaseModel):
+    """Settings export/import (⚙ Settings → Backup). The MA token and LAN API access are never applied from it."""
+
+    format: Literal['bt-audio-config']
+    format_version: Literal[1]
+    version: str = ''
+    exported_at: str = ''
+    settings: SettingsUpdate = Field(default_factory=SettingsUpdate)
+    zones: list[ZoneConfig] = Field(default_factory=list)

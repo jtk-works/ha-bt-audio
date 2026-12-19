@@ -12,7 +12,18 @@ from fastapi.staticfiles import StaticFiles
 from . import __version__
 from .audio_zones import ZoneAudioManager
 from .bluez import BluezManager, unwrap
-from .models import Adapter, AudioClassification, DiscoveryStatus, SettingsUpdate, Zone, ZoneCreate, ZoneState, now_iso
+from .models import (
+    Adapter,
+    AudioClassification,
+    ConfigFile,
+    DiscoveryStatus,
+    SettingsUpdate,
+    Zone,
+    ZoneConfig,
+    ZoneCreate,
+    ZoneState,
+    now_iso,
+)
 from . import link_quality
 from .state import StateStore
 from .supervisor import ZoneSupervisor
@@ -627,8 +638,8 @@ async def get_settings():
     return store.settings.public()
 
 
-@app.put('/api/v1/settings')
-async def put_settings(p: SettingsUpdate):
+async def apply_settings(p: SettingsUpdate):
+    """Omitted fields stay unchanged; MA / Snapserver control reconnect when their address changed."""
     s = store.settings
     before_ma = (s.music_assistant_url, s.music_assistant_token)
     before_snap = (s.snapserver_host, s.snapserver_control_port)
@@ -636,14 +647,65 @@ async def put_settings(p: SettingsUpdate):
         setattr(s, field, value.strip() if isinstance(value, str) else value)
     s.music_assistant_url = normalize_url(s.music_assistant_url)  # empty -> default, no scheme -> http://
     store.save()
-    store.event('info', 'settings', 'BT Audio settings saved', code='settings.saved')
     if (s.music_assistant_url, s.music_assistant_token) != before_ma:
         await ma.restart()
     if (s.snapserver_host, s.snapserver_control_port) != before_snap:
         await snapcast.restart()
+
+
+@app.put('/api/v1/settings')
+async def put_settings(p: SettingsUpdate):
+    await apply_settings(p)
+    store.event('info', 'settings', 'BT Audio settings saved', code='settings.saved')
     await sync_snapcast_clients()  # e.g. a changed suffix: the new name shows in MA at once
     await broadcast()
-    return s.public()
+    return store.settings.public()
+
+
+# Never exported or imported: the token stays in this install, and a file must not open the API to the LAN.
+CONFIG_PRIVATE = {'music_assistant_token', 'allow_lan_api'}
+
+
+@app.get('/api/v1/config/export')
+async def export_config():
+    settings = store.settings.model_dump(mode='json', include=set(SettingsUpdate.model_fields) - CONFIG_PRIVATE)
+    zones = [z.model_dump(mode='json', include=set(ZoneConfig.model_fields)) for z in store.zones.values()]
+    return {
+        'format': 'bt-audio-config',
+        'format_version': 1,
+        'version': __version__,
+        'exported_at': now_iso(),
+        'settings': settings,
+        'zones': zones,
+    }
+
+
+@app.post('/api/v1/config/import')
+async def import_config(cfg: ConfigFile):
+    """Replaces the zones and settings with the file's (the panel confirms first)."""
+    enabled = [z.adapter_id for z in cfg.zones if z.enabled]
+    ids = [z.id for z in cfg.zones]
+    client_ids = [z.snapclient_id for z in cfg.zones]
+    if len(set(enabled)) < len(enabled) or len(set(ids)) < len(ids) or len(set(client_ids)) < len(client_ids):
+        raise api_error(400, 'import_invalid', 'Invalid file: two enabled zones on one adapter, or duplicate zones')
+    for zid in list(store.zones):
+        await supervisors.stop(zid)
+        await keep_awake.stop(zid)
+    store.zones.clear()
+    await apply_settings(cfg.settings.model_copy(update=dict.fromkeys(CONFIG_PRIVATE)))
+    for zc in cfg.zones:
+        z = Zone(**zc.model_dump(exclude_none=True))
+        if not z.enabled:
+            z.state, z.state_reason = ZoneState.DISABLED, 'disabled_by_user'
+        store.zones[z.id] = z
+    store.save()
+    store.event('info', 'settings', 'Settings imported', code='config.imported', zones=len(cfg.zones))
+    await refresh_adapters()
+    for zid in store.zones:
+        supervisors.start(zid)
+    await sync_snapcast_clients()
+    await broadcast()
+    return {'ok': True, 'zones': len(cfg.zones)}
 
 
 @app.post('/api/v1/discovery/sessions')

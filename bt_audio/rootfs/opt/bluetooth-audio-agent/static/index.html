@@ -150,6 +150,11 @@
         <a id="sReport" class="report" target="_blank" rel="noopener" data-i18n="settings.report_problem">Report a problem</a>
       </div>
       <div class="hint" data-i18n="settings.report_hint"></div>
+      <div class="row">
+        <button class="secondary" data-action="export-config" data-i18n="settings.export">Export settings</button>
+        <button class="secondary" data-action="import-config" data-i18n="settings.import">Import settings</button>
+        <input type="file" id="sImportFile" accept=".json,application/json" hidden>
+      </div>
 
       <h4 data-i18n="settings.adapters">Adapters</h4>
       <div id="sAdapters"></div>

@@ -576,6 +576,23 @@ async function changeLanguage(value) {
   openSettings();  // refill the dynamic texts of the open settings window
 }
 
+async function importConfig(input) {
+  const file = input.files[0];
+  input.value = ''; // so the same file can be picked again
+  if (!file) return;
+  let data;
+  try { data = JSON.parse(await file.text()); } catch (e) { toast(t('settings.import_bad_file'), true); return; }
+  if (!confirm(t('settings.import_confirm', { zones: (data.zones || []).length }))) return;
+  try {
+    await api('/api/v1/config/import', json('POST', data));
+  } catch (e) {
+    toast(t('settings.import_failed', { error: e.message }), true);
+    return;
+  }
+  closeModals();
+  toast(t('settings.imported'));
+}
+
 const actions = {
   'open-add': () => { addAdapter = null; renderAddModal(); show('addModal'); },
   'open-settings': openSettings,
@@ -607,6 +624,8 @@ const actions = {
     toast(t('settings.token_removed'));
   },
   'test-snap': (el) => testSnapserver(el.dataset.prefix),
+  'export-config': async () => downloadJson(`bt-audio-settings-${today()}.json`, await api('/api/v1/config/export')),
+  'import-config': () => $('sImportFile').click(),
   'download-diagnostics': async () => downloadJson(`bt-audio-diagnostics-${S.version}-${today()}.json`, await api('/api/v1/diagnostics/bundle')),
 };
 
@@ -636,6 +655,7 @@ document.addEventListener('change', async (e) => {
   if (e.target.id === 'addAdapter') { addAdapter = e.target.value; renderAddModal(); return; }
   if (e.target.id === 'evFilter') { renderEvents(); return; }
   if (e.target.id === 'sLang') { await changeLanguage(e.target.value); return; }
+  if (e.target.id === 'sImportFile') { await importConfig(e.target); return; }
   if (e.target.dataset.action !== 'volume') return;
   dragging = false;
   try {
