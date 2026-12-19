@@ -203,6 +203,10 @@ device or move it to another adapter. Other causes: a weak signal (see
 [Signal strength](#signal-strength)), USB 3 ports or Wi-Fi on 2.4 GHz next to the adapter (a short USB extension
 cable helps).
 
+**"Scan error: Operation already in progress" or pairing that never ends.** BT Audio takes over a scan left
+open and cancels a pairing that gets no answer within 50 s. If the adapter still stays busy, restart the add-on:
+that ends every scan and pairing it started.
+
 **The scan finds nothing.** The list shows only devices confirmed as audio speakers. Put the speaker in pairing
 mode, disconnect it from your phone and wait for the whole scan.
 

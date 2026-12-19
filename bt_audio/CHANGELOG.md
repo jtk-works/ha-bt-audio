@@ -1,5 +1,14 @@
 # Changelog
 
+## 4.5.5
+
+- **Scanning no longer gets stuck on "Operation already in progress".** After several quick scans the adapter kept
+  an old scan open and every new one failed until the add-on restarted. A new scan now takes it over.
+- **Pairing a device that does not answer is cancelled after 50 s** (for example a TV waiting for a confirmation
+  on its screen), so the adapter is free again. The message says what happened instead of being empty.
+- **A speaker's adapter that was switched off is switched on again** (for example after a USB reset of the
+  dongle). Before, the speaker stayed "off" until the host restarted.
+
 ## 4.5.4
 
 - **A switched-off speaker no longer plays on another speaker.** When a speaker was off, its player's sound went
