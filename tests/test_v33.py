@@ -281,6 +281,8 @@ class FakeSnapserver:
                 }
             elif req["method"] == "Client.SetName":
                 result = {"name": req["params"]["name"]}
+            elif req["method"] == "Client.SetLatency":
+                result = {"latency": req["params"]["latency"]}
             else:
                 result = {"volume": req["params"]["volume"]}
             writer.write((json.dumps({"id": req["id"], "jsonrpc": "2.0", "result": result}) + "\r\n").encode())

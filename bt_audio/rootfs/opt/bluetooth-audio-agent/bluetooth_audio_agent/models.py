@@ -142,6 +142,8 @@ class Zone(BaseModel):
     updated_at: str = Field(default_factory=now_iso)
     volume_mode: VolumeMode = VolumeMode.AUTO
     idle_mode: IdleMode = IdleMode.KEEP_AWAKE
+    # Snapcast client latency (ms): the client plays this much earlier. None = leave the value in Snapserver alone.
+    latency_ms: Optional[int] = None
     effective_volume_mode: Optional[VolumeMode] = None
     snapclient_mixer: Optional[str] = None
     # Snapshot for resuming after a Music Assistant restart (persisted in state.json).
@@ -230,6 +232,7 @@ class ZoneCreate(BaseModel):
     pause_group: bool = False
     volume_mode: VolumeMode = VolumeMode.AUTO
     idle_mode: IdleMode = IdleMode.KEEP_AWAKE
+    latency_ms: Optional[int] = Field(None, ge=0, le=1000)
 
     @field_validator('name')
     @classmethod

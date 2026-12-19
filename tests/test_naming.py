@@ -1,4 +1,4 @@
-"""Player name in Music Assistant: the naming.py rules and setting it in Snapserver (Client.SetName)."""
+"""Player name in Music Assistant (naming.py, Client.SetName) and the latency offset (Client.SetLatency)."""
 
 from test_v33 import MAC, FakeSnapserver, wait_until
 
@@ -61,6 +61,36 @@ async def test_sync_names_sets_only_changed_known_clients(store):
     ]
 
     assert await control.sync_names({'bam-salon': 'Salon BT'}) == []  # idempotent, no second SetName
+
+
+async def test_sync_latencies_sets_only_changed_known_clients(store):
+    snap = FakeSnapserver()
+    await snap.start()
+
+    async def on_vol(cid, pct, muted):
+        pass
+
+    control = SnapcastControl(store, lambda: ('127.0.0.1', snap.port), on_vol)
+    control.start()
+    assert await wait_until(lambda: control.connected and 'bam-salon' in control.latencies)
+    assert control.latencies['bam-salon'] == 0  # no config.latency from the server = 0
+
+    assert await control.sync_latencies({'bam-salon': 0}) == []  # equal: nothing sent
+    assert await control.sync_latencies({'bam-salon': 120, 'bam-nieznany': 50}) == ['bam-salon']
+    sent = [r['params'] for r in snap.requests if r['method'] == 'Client.SetLatency']
+    assert sent == [{'id': 'bam-salon', 'latency': 120}]
+    assert await control.sync_latencies({'bam-salon': 120}) == []  # idempotent
+
+
+def test_latency_offset_is_optional_and_bounded():
+    p = ZoneCreate(adapter_id='hci0', device_mac=MAC)
+    assert p.latency_ms is None  # None = the value in Snapserver (e.g. set in Snapweb) is left alone
+    for bad in (-1, 1001):
+        try:
+            ZoneCreate(adapter_id='hci0', device_mac=MAC, latency_ms=bad)
+        except ValueError:
+            continue
+        raise AssertionError(f'latency_ms={bad} accepted')
 
 
 def test_suffix_is_configurable():

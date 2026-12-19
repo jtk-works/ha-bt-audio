@@ -461,8 +461,9 @@ def new_snapclient_id(name):
     return candidate
 
 
-async def sync_player_names():
-    """Client name in Snapserver = player name in MA (without it MA shows the container hostname)."""
+async def sync_snapcast_clients():
+    """Client name in Snapserver = player name in MA (without it MA shows the container hostname), and the latency
+    offset from the speaker settings. Repeated every monitor tick, so a reconnected snapclient gets both again."""
     zones = list(store.zones.values())
     suffix = store.settings.player_name_suffix
     wanted = {z.snapclient_id: player_name(z, zones, suffix) for z in zones if z.snapclient_id}
@@ -486,6 +487,28 @@ async def sync_player_names():
                 error=str(e),
             )
         monitor_errors['names'] = str(e)
+    latencies = {z.snapclient_id: z.latency_ms for z in zones if z.snapclient_id and z.latency_ms is not None}
+    try:
+        for client_id in await snapcast.sync_latencies(latencies):
+            store.event(
+                'info',
+                'snapcast_control',
+                'Latency offset set',
+                code='snapcast.latency_set',
+                client_id=client_id,
+                latency_ms=latencies[client_id],
+            )
+        monitor_errors.pop('latency', None)
+    except (ConnectionError, RuntimeError, asyncio.TimeoutError) as e:
+        if monitor_errors.get('latency') != str(e):
+            store.event(
+                'warning',
+                'snapcast_control',
+                'Could not set the latency offset',
+                code='snapcast.latency_failed',
+                error=str(e),
+            )
+        monitor_errors['latency'] = str(e)
 
 
 async def monitor():
@@ -541,7 +564,7 @@ async def monitor():
             store.save()  # write only after a change (SD card)
         await enforce_single_device()
         report_shared_adapters()
-        await sync_player_names()  # a snapclient may have just (re)connected to Snapserver
+        await sync_snapcast_clients()  # a snapclient may have just (re)connected to Snapserver
         await broadcast()
         await asyncio.sleep(3)
 
@@ -598,7 +621,7 @@ async def put_settings(p: SettingsUpdate):
         await ma.restart()
     if (s.snapserver_host, s.snapserver_control_port) != before_snap:
         await snapcast.restart()
-    await sync_player_names()  # e.g. a changed suffix: the new name shows in MA at once
+    await sync_snapcast_clients()  # e.g. a changed suffix: the new name shows in MA at once
     await broadcast()
     return s.public()
 
@@ -770,7 +793,7 @@ async def create_zone(p: ZoneCreate):
     z = Zone(**p.model_dump(), snapclient_id=new_snapclient_id(p.name))
     store.zones[z.id] = z
     store.save()
-    await sync_player_names()
+    await sync_snapcast_clients()
     await refresh_adapters()
     supervisors.start(z.id)
     await broadcast()
@@ -796,7 +819,7 @@ async def update_zone(zid: str, p: ZoneCreate):
         z.state, z.state_reason = ZoneState.DISABLED, 'disabled_by_user'
     store.zones[zid] = z
     store.save()
-    await sync_player_names()
+    await sync_snapcast_clients()
     supervisors.start(zid)
     await refresh_adapters()
     await broadcast()

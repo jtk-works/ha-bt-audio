@@ -5,6 +5,7 @@ Used for volume sync:
   (Snapserver does not notify the client that made the change, so our own `Client.SetVolume`
   calls do not come back to us as an echo.)
 - Speaker button -> `Client.SetVolume` from us -> Music Assistant sees the change (it polls the server every ~5 s).
+Also sets the client name (player name in MA) and latency (speakers in an MA group playing in sync).
 """
 
 from __future__ import annotations
@@ -21,6 +22,7 @@ class SnapcastControl:
         self.connected = False
         self.volumes: dict[str, dict] = {}  # client_id -> {"percent": int, "muted": bool}
         self.names: dict[str, str] = {}  # client_id -> config.name (player name shown in Music Assistant)
+        self.latencies: dict[str, int] = {}  # client_id -> config.latency (ms)
         self.last_error: str | None = None
         self._writer: asyncio.StreamWriter | None = None
         self._pending: dict[int, asyncio.Future] = {}
@@ -121,6 +123,9 @@ class SnapcastControl:
             elif msg.get("method") == "Client.OnNameChanged":
                 params = msg.get("params") or {}
                 self.names[str(params.get("id"))] = str(params.get("name") or "")
+            elif msg.get("method") == "Client.OnLatencyChanged":
+                params = msg.get("params") or {}
+                self.latencies[str(params.get("id"))] = int(params.get("latency") or 0)
 
     def _load_status(self, status: dict | None) -> None:
         for group in ((status or {}).get("server") or {}).get("groups", []):
@@ -133,6 +138,7 @@ class SnapcastControl:
         client_id = str(client.get("id"))
         self.volumes[client_id] = {"percent": int(volume.get("percent", 0)), "muted": bool(volume.get("muted"))}
         self.names[client_id] = str(config.get("name") or "")
+        self.latencies[client_id] = int(config.get("latency") or 0)
 
     async def request(self, method: str, params: dict | None = None, timeout: float = 5):
         if not self._writer:
@@ -160,6 +166,21 @@ class SnapcastControl:
     async def set_name(self, client_id: str, name: str) -> None:
         await self.request("Client.SetName", {"id": client_id, "name": name})
         self.names[client_id] = name
+
+    async def set_latency(self, client_id: str, ms: int) -> None:
+        await self.request("Client.SetLatency", {"id": client_id, "latency": int(ms)})
+        self.latencies[client_id] = int(ms)
+
+    async def sync_latencies(self, wanted: dict[str, int]) -> list[str]:
+        """Like sync_names, for the latency offsets. Returns the ids of changed clients."""
+        changed = []
+        if not self.connected:
+            return changed
+        for client_id, ms in wanted.items():
+            if client_id in self.latencies and self.latencies[client_id] != ms:
+                await self.set_latency(client_id, ms)
+                changed.append(client_id)
+        return changed
 
     async def sync_names(self, wanted: dict[str, str]) -> list[str]:
         """Sets the names of clients known to Snapserver, only when they differ. Returns the ids of changed clients."""

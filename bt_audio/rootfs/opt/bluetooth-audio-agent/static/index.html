@@ -85,6 +85,9 @@
         <span id="zTest" class="test"></span>
         <label for="zMaId" data-i18n="zone.ma_player_id">Player ID in Music Assistant</label>
         <input id="zMaId" class="mono" data-i18n-placeholder="zone.ma_player_id_placeholder">
+        <label for="zLatency" data-i18n="zone.latency">Latency offset (ms)</label>
+        <input id="zLatency" type="number" min="0" max="1000" step="10">
+        <div class="hint" data-i18n="zone.latency_hint"></div>
       </details>
       <div class="actions">
         <button data-action="save-zone" data-i18n="common.save">Save</button>
