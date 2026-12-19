@@ -1,5 +1,10 @@
 # Changelog
 
+## 4.5.1
+
+- ⚙ Settings → Backup and diagnostics: the note under **Download diagnostics** no longer touches the buttons.
+- New screenshots in the README.
+
 ## 4.5.0
 
 - **Settings backup.** ⚙ Settings → **Backup and diagnostics** → **Export settings** saves the settings and
