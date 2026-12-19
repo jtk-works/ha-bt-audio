@@ -25,6 +25,8 @@ lateral.
   (AVRCP Absolute Volume).
 - **Os botões da coluna controlam o Music Assistant**: Reproduzir/Pausa, Seguinte, Anterior.
 - **Ligação automática** quando a coluna é ligada e **retoma** após um reinício ou atualização do Music Assistant.
+- **A coluna mantém-se ligada entre músicas**, e **duas colunas tocam em sincronia** quando os seus leitores são
+  agrupados no Music Assistant (com correção de latência por coluna).
 - **Intensidade do sinal** de cada coluna ligada, em percentagem, em dB ou como descrição.
 - **Um dispositivo de áudio por adaptador**: uma segunda coluna ou um telemóvel no mesmo adaptador partilharia a sua
   largura de banda e causaria cortes, por isso o BT Audio impede-o e avisa (pode ser desativado).
@@ -140,4 +142,4 @@ traduções. A API REST está descrita em [docs/API.md](docs/API.md).
 [GPL-3.0](LICENSE). Pode usar, estudar, alterar e partilhar o BT Audio gratuitamente. Se distribuir uma versão
 modificada, ela tem de continuar sob a GPL-3.0 e com o código-fonte disponível.
 
-<!-- source: README.md 022e5737a035 -->
+<!-- source: README.md 7964062f7ec6 -->

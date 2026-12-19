@@ -25,6 +25,8 @@ Spárujte reproduktor v paneli, dajte mu názov zóny a v Music Assistant sa obj
 - **Tlačidlá reproduktora ovládajú Music Assistant**: Prehrať/Pozastaviť, Ďalej, Späť.
 - **Automatické pripojenie** po zapnutí reproduktora a **obnovenie prehrávania** po reštarte alebo aktualizácii Music
   Assistant.
+- **Reproduktor sa medzi skladbami nevypína** a **dva reproduktory hrajú synchrónne**, keď ich prehrávače zoskupíte v
+  Music Assistant (s korekciou oneskorenia pre každý reproduktor).
 - **Sila signálu** každého pripojeného reproduktora v percentách, v dB alebo slovným popisom.
 - **Jedno zvukové zariadenie na adaptér**: druhý reproduktor alebo telefón na tom istom adaptéri by zdieľal jeho
   šírku pásma a spôsoboval výpadky, preto to BT Audio odmietne a upozorní vás (dá sa vypnúť).
@@ -137,4 +139,4 @@ a preklady. REST API opisuje [docs/API.md](docs/API.md).
 [GPL-3.0](LICENSE). BT Audio môžete zadarmo používať, skúmať, meniť a zdieľať. Ak šírite upravenú verziu, musí zostať
 pod licenciou GPL-3.0 a s dostupným zdrojovým kódom.
 
-<!-- source: README.md 022e5737a035 -->
+<!-- source: README.md 7964062f7ec6 -->

@@ -26,6 +26,8 @@ panel de la barra lateral.
 - **Los botones del altavoz controlan Music Assistant**: Reproducir/Pausa, Siguiente, Anterior.
 - **Reconexión automática** al encender el altavoz y **reanudación** tras un reinicio o una actualización de Music
   Assistant.
+- **El altavoz se mantiene encendido entre canciones**, y **dos altavoces suenan sincronizados** al agrupar sus
+  reproductores en Music Assistant (con corrección de latencia por altavoz).
 - **Intensidad de la señal** de cada altavoz conectado, en porcentaje, en dB o como descripción.
 - **Un dispositivo de audio por adaptador**: un segundo altavoz o un teléfono en el mismo adaptador compartiría su
   ancho de banda y provocaría cortes, así que BT Audio lo impide y te avisa (se puede desactivar).
@@ -142,4 +144,4 @@ traducciones. La API REST se describe en [docs/API.md](docs/API.md).
 [GPL-3.0](LICENSE). Puedes usar, estudiar, modificar y compartir BT Audio gratis. Si distribuyes una versión
 modificada, debe seguir bajo la GPL-3.0 y con su código fuente disponible.
 
-<!-- source: README.md 022e5737a035 -->
+<!-- source: README.md 7964062f7ec6 -->

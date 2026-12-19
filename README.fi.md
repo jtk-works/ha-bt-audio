@@ -25,6 +25,8 @@ Parita kaiutin paneelista, anna sille vyöhykkeen nimi, niin se näkyy Music Ass
 - **Kaiuttimen painikkeet ohjaavat Music Assistantia**: Toista/Tauko, Seuraava, Edellinen.
 - **Automaattinen uudelleenyhdistys**, kun kaiutin kytketään päälle, ja **toiston jatkaminen** Music Assistantin
   uudelleenkäynnistyksen tai päivityksen jälkeen.
+- **Kaiutin pysyy päällä kappaleiden välissä**, ja **kaksi kaiutinta soi tahdissa**, kun niiden soittimet ryhmitetään
+  Music Assistantissa (viiveen korjaus kaiutinkohtaisesti).
 - **Signaalin voimakkuus** jokaiselle yhdistetylle kaiuttimelle prosentteina, desibeleinä (dB) tai sanallisesti.
 - **Yksi äänilaite sovitinta kohden**: toinen kaiutin tai puhelin samassa sovittimessa jakaisi sen kaistan ja
   aiheuttaisi katkoja, joten BT Audio estää sen ja varoittaa (voidaan poistaa käytöstä).
@@ -139,4 +141,4 @@ julkaisut ja käännökset. REST-API on kuvattu tiedostossa [docs/API.md](docs/A
 [GPL-3.0](LICENSE). Saat käyttää, tutkia, muuttaa ja jakaa BT Audiota maksutta. Jos levität muutettua versiota, sen on
 pysyttävä GPL-3.0-lisenssin alla ja sen lähdekoodin on oltava saatavilla.
 
-<!-- source: README.md 022e5737a035 -->
+<!-- source: README.md 7964062f7ec6 -->

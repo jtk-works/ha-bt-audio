@@ -27,6 +27,8 @@ module et son panneau de la barre latérale.
 - **Les boutons de l’enceinte pilotent Music Assistant** : Lecture/Pause, Suivant, Précédent.
 - **Reconnexion automatique** à l’allumage de l’enceinte et **reprise** après un redémarrage ou une mise à jour de
   Music Assistant.
+- **L’enceinte reste allumée entre les morceaux**, et **deux enceintes jouent en synchronisation** quand leurs
+  lecteurs sont groupés dans Music Assistant (avec une correction de latence par enceinte).
 - **Force du signal** de chaque enceinte connectée, en pourcentage, en dB ou sous forme de description.
 - **Un seul appareil audio par adaptateur** : une deuxième enceinte ou un téléphone sur le même adaptateur partagerait
   sa bande passante et provoquerait des coupures ; BT Audio le refuse donc et vous avertit (désactivable).
@@ -146,4 +148,4 @@ traductions. L’API REST est décrite dans [docs/API.md](docs/API.md).
 [GPL-3.0](LICENSE). Vous pouvez utiliser, étudier, modifier et partager BT Audio gratuitement. Si vous distribuez une
 version modifiée, elle doit rester sous GPL-3.0 avec son code source disponible.
 
-<!-- source: README.md 022e5737a035 -->
+<!-- source: README.md 7964062f7ec6 -->

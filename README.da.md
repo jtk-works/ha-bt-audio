@@ -25,6 +25,8 @@ Par en højttaler fra panelet, giv den et zonenavn, og den dukker op i Music Ass
 - **Højttalerens knapper styrer Music Assistant**: Afspil/Pause, Næste, Forrige.
 - **Automatisk genforbindelse**, når højttaleren tændes, og **genoptagelse** efter en genstart eller opdatering af
   Music Assistant.
+- **Højttaleren forbliver tændt mellem numrene**, og **to højttalere spiller synkront**, når deres afspillere
+  grupperes i Music Assistant (med forsinkelseskorrektion pr. højttaler).
 - **Signalstyrke** for hver forbundet højttaler, i procent, i dB eller som beskrivelse.
 - **Én lydenhed pr. adapter**: en ekstra højttaler eller en telefon på samme adapter ville dele dens båndbredde og
   give udfald, så BT Audio afviser det og advarer dig (kan slås fra).
@@ -135,4 +137,4 @@ oversættelser. REST-API'et er beskrevet i [docs/API.md](docs/API.md).
 [GPL-3.0](LICENSE). Du må bruge, studere, ændre og dele BT Audio gratis. Hvis du distribuerer en ændret version, skal
 den forblive under GPL-3.0 med kildekoden tilgængelig.
 
-<!-- source: README.md 022e5737a035 -->
+<!-- source: README.md 7964062f7ec6 -->

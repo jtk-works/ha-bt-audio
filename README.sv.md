@@ -24,6 +24,8 @@ Parkoppla en högtalare i panelen, ge den ett zonnamn, så dyker den upp i Music
 - **Högtalarknapparna styr Music Assistant**: Spela/Paus, Nästa, Föregående.
 - **Automatisk återanslutning** när högtalaren slås på, och **återupptagning** efter en omstart eller uppdatering av
   Music Assistant.
+- **Högtalaren förblir på mellan låtarna**, och **två högtalare spelar synkront** när deras spelare grupperas i Music
+  Assistant (med fördröjningskorrigering per högtalare).
 - **Signalstyrka** för varje ansluten högtalare, i procent, i dB eller som beskrivning.
 - **En ljudenhet per adapter**: en andra högtalare eller en telefon på samma adapter skulle dela på bandbredden och
   ge avbrott, så BT Audio nekar det och varnar dig (kan stängas av).
@@ -135,4 +137,4 @@ Se [CONTRIBUTING.md](CONTRIBUTING.md): lokal simulerad server utan Bluetooth-hå
 [GPL-3.0](LICENSE). Du får använda, studera, ändra och dela BT Audio gratis. Om du sprider en ändrad version måste
 den förbli under GPL-3.0 med källkoden tillgänglig.
 
-<!-- source: README.md 022e5737a035 -->
+<!-- source: README.md 7964062f7ec6 -->

@@ -21,7 +21,7 @@ the WebSocket `/ws` (`{"type": "status", "data": …}` every ~3 s and after ever
 | GET | `/snapserver/test?host=&port=` | TCP test |
 | GET | `/music-assistant/test` | Music Assistant connection and player matching |
 | GET/POST | `/zones` | zones; POST needs a paired speaker, `name` is optional |
-| PUT/DELETE | `/zones/{id}` | edit (`name`, `ma_name`, `enabled`, …) / delete the zone (the pairing stays) |
+| PUT/DELETE | `/zones/{id}` | edit (`name`, `ma_name`, `enabled`, `idle_mode`: `keep_awake`/`sleep`, `latency_ms`: 0–1000 or `null`, …) / delete the zone (the pairing stays) |
 | POST | `/zones/{id}/repair` | restart the zone |
 | POST | `/zones/{id}/volume/{0-100}` | volume through Music Assistant (through Snapserver without it) |
 | POST | `/zones/{id}/playback/{play,pause,next,previous}` | Music Assistant control |

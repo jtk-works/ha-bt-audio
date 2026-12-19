@@ -68,7 +68,8 @@ Open them from the speaker card: **⋮ → ⚙ Settings**.
 | Zone enabled | Off = no snapclient and no automatic connection; the speaker stays paired. |
 | Volume | See [Volume modes](#volume-modes). |
 | Snapclient | **Always** (default): the player stays in Music Assistant and plays as soon as the speaker is switched on. **Only while the speaker is connected**: the player is unavailable in Music Assistant while the speaker is off. |
-| Advanced | A different Snapserver for this zone, or a manual Music Assistant player id (for example a group). |
+| When playback stops | **Keep the speaker on** (default) or **Let the speaker sleep**. See [Keeping the speaker on](#keeping-the-speaker-on). |
+| Advanced | A different Snapserver for this zone, a manual Music Assistant player id (for example a group), and the latency offset (see [Two speakers playing the same](#two-speakers-playing-the-same)). |
 
 **Delete zone** removes only the player; the speaker stays paired. **Forget speaker** removes the pairing.
 
@@ -108,6 +109,30 @@ bandwidth, and the sound of both cuts out. So ⚙ Settings → **One audio devic
 
 Switch the option off only if you want to try two devices on one adapter anyway. BT Audio then connects them and
 shows a warning banner and a note on the card instead.
+
+## Keeping the speaker on
+
+When nothing plays, Home Assistant's audio system suspends the Bluetooth stream, and many speakers switch themselves
+off after a few minutes without sound. With **When playback stops → Keep the speaker on** (the default) BT Audio plays
+an inaudible 2 Hz tone at a very low level to the speaker while it is connected, so it stays on and the start of the
+next song is not cut off.
+
+The card shows the stream state next to the codec: **stream active** the whole time with the speaker kept on, and
+**stream idle** a few seconds after the music stops with **Let the speaker sleep**. A battery speaker kept on uses its
+battery as if it were playing quietly; choose **Let the speaker sleep** when battery life matters more. If a speaker
+still switches itself off, report it with the **Events** log: some speakers may ignore such a low tone.
+
+## Two speakers playing the same
+
+Each speaker is a separate Snapcast player in Music Assistant, so two speakers play the same music in sync when you
+group their players in Music Assistant (sync the players, or create a group player).
+
+1. Give each speaker its own Bluetooth adapter (see [One audio device per adapter](#one-audio-device-per-adapter)).
+2. In Music Assistant, group the two BT Audio players and play something on the group.
+3. Bluetooth speakers delay the sound by different amounts (often 100–250 ms). If one speaker plays behind the other,
+   open its **⋮ → ⚙ Settings → Advanced → Latency offset (ms)** and raise it in steps of 10–50 ms until both sound
+   together. BT Audio sets it as the Snapcast client latency; an empty field leaves the value in Snapserver (for
+   example from Snapweb) unchanged.
 
 ## Resume after a Music Assistant restart
 

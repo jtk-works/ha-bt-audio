@@ -25,6 +25,8 @@ Párosítson egy hangszórót a panelen, adjon neki zónanevet, és megjelenik a
 - **A hangszóró gombjai vezérlik a Music Assistantot**: Lejátszás/Szünet, Következő, Előző.
 - **Automatikus újracsatlakozás** a hangszóró bekapcsolásakor, és **folytatás** a Music Assistant újraindítása vagy
   frissítése után.
+- **A hangszóró a számok között is bekapcsolva marad**, és **két hangszóró szinkronban szól**, ha lejátszóikat
+  csoportosítja a Music Assistantban (hangszórónkénti késleltetés-korrekcióval).
 - **Jelerősség** minden csatlakoztatott hangszóróhoz, százalékban, dB-ben vagy szöveges leírásként.
 - **Adapterenként egy audioeszköz**: egy második hangszóró vagy telefon ugyanazon az adapteren megosztaná annak
   sávszélességét és kimaradásokat okozna, ezért a BT Audio ezt nem engedi, és figyelmeztet (kikapcsolható).
@@ -141,4 +143,4 @@ fordítások. A REST API leírása: [docs/API.md](docs/API.md).
 [GPL-3.0](LICENSE). A BT Audio-t ingyen használhatja, tanulmányozhatja, módosíthatja és megoszthatja. Ha módosított
 változatot terjeszt, annak a GPL-3.0 alatt kell maradnia, elérhető forráskóddal.
 
-<!-- source: README.md 022e5737a035 -->
+<!-- source: README.md 7964062f7ec6 -->

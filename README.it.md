@@ -26,6 +26,8 @@ nel suo pannello nella barra laterale.
 - **I tasti dell'altoparlante controllano Music Assistant**: Riproduci/Pausa, Successivo, Precedente.
 - **Ricollegamento automatico** all'accensione dell'altoparlante e **ripresa** dopo un riavvio o un aggiornamento di
   Music Assistant.
+- **L'altoparlante resta acceso tra un brano e l'altro**, e **due altoparlanti suonano in sincronia** quando i loro
+  lettori sono raggruppati in Music Assistant (con correzione della latenza per altoparlante).
 - **Potenza del segnale** di ogni altoparlante collegato, in percentuale, in dB o come descrizione.
 - **Un dispositivo audio per adattatore**: un secondo altoparlante o un telefono sullo stesso adattatore ne
   condividerebbe la banda e causerebbe interruzioni, quindi BT Audio lo impedisce e ti avvisa (disattivabile).
@@ -145,4 +147,4 @@ L'API REST è descritta in [docs/API.md](docs/API.md).
 [GPL-3.0](LICENSE). Puoi usare, studiare, modificare e condividere BT Audio gratuitamente. Se distribuisci una
 versione modificata, deve restare sotto GPL-3.0 con il codice sorgente disponibile.
 
-<!-- source: README.md 022e5737a035 -->
+<!-- source: README.md 7964062f7ec6 -->

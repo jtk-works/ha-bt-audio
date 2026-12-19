@@ -21,6 +21,8 @@ Pair a speaker from the panel, give it a zone name, and it shows up in Music Ass
 - **One volume knob**: the Music Assistant slider and the buttons on the speaker stay in sync (AVRCP Absolute Volume).
 - **Speaker buttons control Music Assistant**: Play/Pause, Next, Previous.
 - **Automatic reconnect** when the speaker is switched on, and **resume** after a Music Assistant restart or update.
+- **The speaker stays on between songs**, and **two speakers play in sync** when you group their players in Music
+  Assistant (with a latency offset per speaker).
 - **Signal strength** of every connected speaker, as a percentage, in dB or as a description.
 - **One audio device per adapter**: a second speaker or a phone on the same adapter would share its bandwidth and
   cause dropouts, so BT Audio refuses it and warns you (you can switch this off).

@@ -26,6 +26,8 @@ in de zijbalk.
 - **Speakerknoppen bedienen Music Assistant**: Afspelen/Pauze, Volgende, Vorige.
 - **Automatisch opnieuw verbinden** zodra de speaker aangaat, en **hervatten** na een herstart of update van Music
   Assistant.
+- **De speaker blijft aan tussen nummers**, en **twee speakers spelen synchroon** als hun spelers in Music Assistant
+  gegroepeerd zijn (met vertragingscorrectie per speaker).
 - **Signaalsterkte** van elke verbonden speaker, als percentage, in dB of als omschrijving.
 - **Eén audioapparaat per adapter**: een tweede speaker of een telefoon op dezelfde adapter zou de bandbreedte delen
   en haperingen veroorzaken, dus BT Audio weigert dat en waarschuwt je (uit te zetten).
@@ -137,4 +139,4 @@ De REST-API staat beschreven in [docs/API.md](docs/API.md).
 [GPL-3.0](LICENSE). Je mag BT Audio gratis gebruiken, bestuderen, aanpassen en delen. Verspreid je een aangepaste
 versie, dan moet die onder de GPL-3.0 blijven met de broncode beschikbaar.
 
-<!-- source: README.md 022e5737a035 -->
+<!-- source: README.md 7964062f7ec6 -->

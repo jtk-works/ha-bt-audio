@@ -24,6 +24,8 @@ Asociați o boxă din panou, dați-i un nume de zonă și va apărea în Music A
   (AVRCP Absolute Volume).
 - **Butoanele boxei controlează Music Assistant**: Redare/Pauză, Următorul, Anteriorul.
 - **Reconectare automată** când boxa este pornită și **reluare** după o repornire sau o actualizare a Music Assistant.
+- **Boxa rămâne pornită între melodii**, iar **două boxe cântă sincronizat** când playerele lor sunt grupate în Music
+  Assistant (cu corecție de latență pentru fiecare boxă).
 - **Puterea semnalului** pentru fiecare boxă conectată, în procente, în dB sau ca descriere.
 - **Un singur dispozitiv audio pe adaptor**: o a doua boxă sau un telefon pe același adaptor i-ar împărți lățimea de
   bandă și ar produce întreruperi, așa că BT Audio refuză acest lucru și vă avertizează (se poate dezactiva).
@@ -139,4 +141,4 @@ traduceri. API-ul REST este descris în [docs/API.md](docs/API.md).
 [GPL-3.0](LICENSE). Puteți folosi, studia, modifica și distribui BT Audio gratuit. Dacă distribuiți o versiune
 modificată, aceasta trebuie să rămână sub GPL-3.0, cu codul sursă disponibil.
 
-<!-- source: README.md 022e5737a035 -->
+<!-- source: README.md 7964062f7ec6 -->

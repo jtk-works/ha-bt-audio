@@ -1,5 +1,16 @@
 # Changelog
 
+## 4.4.0
+
+- **The speaker stays on between songs.** When nothing played, Home Assistant's audio system suspended the Bluetooth
+  stream and many speakers switched themselves off after a few minutes. New speaker setting **When playback stops**:
+  **Keep the speaker on** (the default) plays an inaudible 2 Hz tone to the speaker while it is connected;
+  **Let the speaker sleep** keeps the old behaviour.
+- **Two speakers playing the same, in sync.** Group their players in Music Assistant. Bluetooth speakers delay the
+  sound by different amounts, so the speaker settings have a **Latency offset (ms)** under Advanced (the Snapcast
+  client latency). Empty leaves the value in Snapserver unchanged.
+- The speaker card shows the Bluetooth codec and the audio stream state, e.g. "SBC · stream active".
+
 ## 4.3.3
 
 - **Fix: playback stopping right after Play/Pause or a station change.** snapclient 0.35.0 still crashed in its

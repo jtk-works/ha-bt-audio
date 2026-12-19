@@ -26,6 +26,8 @@ Seitenleiste.
 - **Lautsprechertasten steuern Music Assistant**: Play/Pause, Weiter, Zurück.
 - **Automatisches Verbinden**, sobald der Lautsprecher eingeschaltet wird, und **Fortsetzen** nach einem Neustart
   oder Update von Music Assistant.
+- **Der Lautsprecher bleibt zwischen den Titeln an**, und **zwei Lautsprecher spielen synchron**, wenn ihre Player in
+  Music Assistant gruppiert sind (mit Latenzausgleich pro Lautsprecher).
 - **Signalstärke** jedes verbundenen Lautsprechers in Prozent, in dB oder als Beschreibung.
 - **Ein Audiogerät pro Adapter**: Ein zweiter Lautsprecher oder ein Telefon am selben Adapter würde sich die
   Bandbreite teilen und Aussetzer verursachen, deshalb lehnt BT Audio das ab und warnt (abschaltbar).
@@ -141,4 +143,4 @@ Siehe [CONTRIBUTING.md](CONTRIBUTING.md): lokaler Mock-Server ohne Bluetooth-Har
 [GPL-3.0](LICENSE). Du darfst BT Audio kostenlos nutzen, untersuchen, ändern und weitergeben. Wenn du eine geänderte
 Version verbreitest, muss sie unter der GPL-3.0 bleiben und ihr Quellcode verfügbar sein.
 
-<!-- source: README.md 022e5737a035 -->
+<!-- source: README.md 7964062f7ec6 -->

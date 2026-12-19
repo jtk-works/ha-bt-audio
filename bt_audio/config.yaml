@@ -1,5 +1,5 @@
 name: BT Audio
-version: "4.3.3"
+version: "4.4.0"
 slug: bt_audio
 description: Bluetooth (A2DP) speakers as Snapcast / Music Assistant players
 url: https://github.com/jtk-works/ha-bt-audio

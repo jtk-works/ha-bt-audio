@@ -21,6 +21,8 @@ Nie trzeba instalować żadnej integracji: wszystko działa w dodatku i jego pan
 - **Jedna gałka głośności**: suwak w Music Assistant i przyciski głośnika są zsynchronizowane (AVRCP Absolute Volume).
 - **Przyciski głośnika sterują Music Assistant**: Play/Pause, Następny, Poprzedni.
 - **Automatyczne łączenie** po włączeniu głośnika i **wznawianie** po restarcie lub aktualizacji Music Assistant.
+- **Głośnik nie wyłącza się między utworami**, a **dwa głośniki grają równo** po zgrupowaniu ich odtwarzaczy w Music
+  Assistant (z korektą opóźnienia dla każdego głośnika).
 - **Siła sygnału** każdego połączonego głośnika: w procentach, w dB albo jako opis.
 - **Jedno urządzenie audio na adapter**: drugi głośnik albo telefon na tym samym adapterze dzieliłby jego pasmo
   i powodował przycięcia, więc BT Audio na to nie pozwala i ostrzega (można to wyłączyć).
@@ -131,4 +133,4 @@ REST API opisuje [docs/API.md](docs/API.md).
 [GPL-3.0](LICENSE). BT Audio możesz za darmo używać, poznawać, zmieniać i udostępniać. Jeśli rozpowszechniasz
 zmienioną wersję, musi pozostać na licencji GPL-3.0 z dostępnym kodem źródłowym.
 
-<!-- source: README.md 022e5737a035 -->
+<!-- source: README.md 7964062f7ec6 -->
