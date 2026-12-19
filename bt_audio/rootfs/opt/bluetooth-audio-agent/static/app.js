@@ -252,11 +252,22 @@ function signalBadge(d) {
   return `<span class="badge sig${weak ? ' warn' : ''}" title="${esc(title)}">📶 ${esc(signalText(s))}</span>`;
 }
 
+// A2DP codec ids from BlueZ MediaTransport1.Codec; 255 = vendor codec (aptX, LDAC…).
+const CODECS = { 0: 'SBC', 1: 'MP3', 2: 'AAC', 4: 'ATRAC' };
+
+function transportBadge(d) {
+  // idle while nothing plays = the sink is suspended; with keep awake on it stays active.
+  if (!d.connected || !['active', 'idle', 'pending'].includes(d.transport_state)) return '';
+  const codec = d.codec == null ? '' : `${CODECS[d.codec] || t('codec.vendor')} · `;
+  return `<span class="badge" title="${esc(t('badge.transport'))}">${esc(codec + t('transport.' + d.transport_state))}</span>`;
+}
+
 function deviceBadges(d) {
   if (!d) return '';
   const out = [];
   out.push(d.connected ? `<span class="badge ok">${esc(t('badge.connected'))}</span>` : `<span class="badge">${esc(t('badge.paired'))}</span>`);
   for (const p of d.audio_profiles || []) out.push(`<span class="badge">${esc(p.replace(' Sink', ''))}</span>`);
+  out.push(transportBadge(d));
   if (d.battery != null) out.push(`<span class="badge">🔋 ${esc(d.battery)}%</span>`);
   out.push(signalBadge(d));
   return out.join('');
