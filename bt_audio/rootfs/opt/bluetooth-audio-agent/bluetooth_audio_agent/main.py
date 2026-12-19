@@ -336,6 +336,23 @@ def update_counts():
         store.discovery.remaining_seconds = max(0, int(store.discovery.deadline_epoch - time.time()))
 
 
+def now_playing(p):
+    """Title and artist of the MA player's current media (MA Player.current_media), for the card."""
+    media = (p or {}).get('current_media') or {}
+    title = media.get('title')
+    return {'title': title, 'artist': media.get('artist') or None} if title else None
+
+
+def is_grouped(p):
+    """Whether the MA player plays in a group/sync. The field names differ between MA versions."""
+    if not p:
+        return False
+    if p.get('synced_to'):
+        return True
+    own = p.get('player_id')
+    return any(m != own for key in ('group_childs', 'group_members') for m in (p.get(key) or []))
+
+
 def status():
     update_counts()
     paired, new = audio_lists()
@@ -355,6 +372,9 @@ def status():
                 **x.model_dump(),
                 'player_name': player_name(x, store.zones.values(), store.settings.player_name_suffix),
                 'expected_ma_player_id': x.music_assistant_player_id or ma_player_id(x.snapclient_id),
+                'now_playing': now_playing(ma.match(x)),
+                'grouped': is_grouped(ma.match(x)),
+                'snapcast_latency': snapcast.latencies.get(x.snapclient_id),
             }
             for x in store.zones.values()
         ],
@@ -848,6 +868,19 @@ async def repair(zid: str):
     await supervisors.stop(zid)
     supervisors.start(zid)
     return {'ok': True}
+
+
+@app.post('/api/v1/zones/{zid}/latency/{ms}')
+async def zone_latency(zid: str, ms: int):
+    """Latency offset from the card's -10/+10 buttons: applied in Snapserver at once."""
+    z = store.zones.get(zid)
+    if not z:
+        raise api_error(404, 'zone_not_found', 'Zone not found')
+    z.latency_ms = max(0, min(1000, ms))
+    store.save()
+    await sync_snapcast_clients()
+    await broadcast()
+    return {'ok': True, 'latency_ms': z.latency_ms}
 
 
 @app.post('/api/v1/zones/{zid}/volume/{value}')

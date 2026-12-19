@@ -196,6 +196,27 @@ function volumeLabel(z) {
   return t('volume.pending');
 }
 
+function nowPlaying(z) {
+  const m = z.now_playing;
+  if (!m || !m.title) return '';
+  return `<div class="sub now">♪ ${esc(m.title)}${m.artist ? ' – ' + esc(m.artist) : ''}</div>`;
+}
+
+const zoneLatency = (z) => z.latency_ms ?? z.snapcast_latency ?? 0;
+
+function latencyRow(z) {
+  // Only for speakers in an MA group (or already tuned): one speaker alone has nothing to line up with.
+  if (!z.grouped && z.latency_ms == null) return '';
+  return `<div class="row"><span class="sub">${esc(t('card.latency', { ms: zoneLatency(z) }))}</span>
+    <button class="secondary" data-action="latency-down" title="${esc(t('card.latency_down'))}">−10</button>
+    <button class="secondary" data-action="latency-up" title="${esc(t('card.latency_up'))}">+10</button></div>`;
+}
+
+async function stepLatency(card, delta) {
+  const z = S.zones.find((x) => x.id === card.dataset.zone);
+  await api(`/api/v1/zones/${z.id}/latency/${Math.max(0, zoneLatency(z) + delta)}`, { method: 'POST' });
+}
+
 // ------------------------------------------------------------------ rendering
 
 function render() {
@@ -299,11 +320,13 @@ function speakerCard(item) {
     player = `<div class="player">
       <div class="row"><span class="badge ${cls}" title="${esc(z.state)} ${esc(z.state_reason || '')}">${esc(label)}</span>
         <span>${esc(playback(z))}</span>${z.ma_was_playing ? `<span class="sub">${esc(t('card.resume_pending'))}</span>` : ''}</div>
+      ${nowPlaying(z)}
       <div class="sub">${th('card.in_ma', { name: `<b>${esc(z.player_name)}</b>` })}</div>
       ${maConnected() && !z.music_assistant_available ? `<div class="note">${th('card.ma_missing', { id: `<code>${esc(z.expected_ma_player_id)}</code>` })}</div>` : ''}
       <div class="vol"><input type="range" min="0" max="100" value="${esc(vol)}" data-action="volume" aria-label="${esc(t('card.volume'))}">
         <span>${esc(vol)}%</span></div>
       <div class="sub">${esc(volumeLabel(z))}</div>
+      ${latencyRow(z)}
       <div class="row"><button data-action="play" title="${esc(t('card.play'))}">▶</button><button data-action="pause" title="${esc(t('card.pause'))}">⏸</button>
         <button class="secondary" data-action="previous" title="${esc(t('card.previous'))}">⏮</button><button class="secondary" data-action="next" title="${esc(t('card.next'))}">⏭</button></div>
     </div>`;
@@ -555,6 +578,8 @@ const actions = {
   pause: (el, card) => api(`/api/v1/zones/${card.dataset.zone}/playback/pause`, { method: 'POST' }),
   next: (el, card) => api(`/api/v1/zones/${card.dataset.zone}/playback/next`, { method: 'POST' }),
   previous: (el, card) => api(`/api/v1/zones/${card.dataset.zone}/playback/previous`, { method: 'POST' }),
+  'latency-down': (el, card) => stepLatency(card, -10),
+  'latency-up': (el, card) => stepLatency(card, 10),
   scan: () => api(`/api/v1/discovery/sessions?adapter_id=${addAdapter}`, { method: 'POST' }),
   'stop-scan': () => api(`/api/v1/discovery/sessions/${(S.discovery || {}).session_id}`, { method: 'DELETE' }),
   pair: (el) => { const row = el.closest('.device'); return pair(row.dataset.mac, row.dataset.adapter); },
