@@ -208,6 +208,8 @@
 
   "events.adapter.shared": "Adapter {adapter}: połączonych urządzeń audio: {count} ({devices}); dzielą pasmo (przycięcia)",
   "events.adapter.shared_cleared": "Adapter {adapter} znów obsługuje jedno urządzenie audio",
+  "events.adapter.power_on_failed": "Nie udało się włączyć {adapter}: {error}",
+  "events.adapter.powered_on": "Włączono {adapter} (był wyłączony)",
   "events.audio.card_profile_failed": "Nie udało się przełączyć głośnika na A2DP w systemie audio Home Assistant",
   "events.audio.card_profile_set": "Głośnik przełączony na A2DP w systemie audio Home Assistant ({old} → {new})",
   "events.audio.parking_failed": "Nie udało się utworzyć cichego wyjścia dla wyłączonych głośników: player wyłączonego głośnika może grać na innym głośniku",
@@ -238,6 +240,7 @@
   "events.monitor.error": "Błąd monitora strefy",
   "events.pairing.connect_failed": "Sparowano, ale połączenie nieudane",
   "events.pairing.connect_skipped": "Sparowano; nie połączono, bo {adapter} obsługuje już {name}",
+  "events.pairing.cancel_failed": "Nie udało się anulować parowania",
   "events.pairing.failed": "Parowanie nieudane",
   "events.pairing.started": "Parowanie",
   "events.resume.done": "Wznowiono odtwarzanie po restarcie Music Assistant",

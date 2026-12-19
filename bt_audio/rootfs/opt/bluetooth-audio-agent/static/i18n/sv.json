@@ -208,6 +208,8 @@
 
   "events.adapter.shared": "Adapter {adapter} är ansluten till {count} ljudenheter ({devices}); de delar på bandbredden (avbrott)",
   "events.adapter.shared_cleared": "Adapter {adapter} betjänar åter en enda ljudenhet",
+  "events.adapter.power_on_failed": "Kunde inte slå på {adapter}: {error}",
+  "events.adapter.powered_on": "{adapter} påslagen (den var avstängd)",
   "events.audio.card_profile_failed": "Kunde inte växla högtalaren till A2DP i Home Assistants ljudsystem",
   "events.audio.card_profile_set": "Högtalaren växlad till A2DP i Home Assistants ljudsystem ({old} → {new})",
   "events.audio.parking_failed": "Kunde inte skapa den tysta utgången för avstängda högtalare: en avstängd högtalares spelare kan spela på en annan högtalare",
@@ -238,6 +240,7 @@
   "events.monitor.error": "Fel i zonövervakningen",
   "events.pairing.connect_failed": "Parkopplad, men anslutningen misslyckades",
   "events.pairing.connect_skipped": "Parkopplad; inte ansluten eftersom {adapter} redan betjänar {name}",
+  "events.pairing.cancel_failed": "Kunde inte avbryta parkopplingen",
   "events.pairing.failed": "Parkopplingen misslyckades",
   "events.pairing.started": "Parkopplar",
   "events.resume.done": "Uppspelningen återupptogs efter omstart av Music Assistant",

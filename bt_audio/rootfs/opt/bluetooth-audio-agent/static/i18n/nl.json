@@ -208,6 +208,8 @@
 
   "events.adapter.shared": "Adapter {adapter} is verbonden met {count} audioapparaten ({devices}); ze delen de bandbreedte (haperingen)",
   "events.adapter.shared_cleared": "Adapter {adapter} bedient weer één audioapparaat",
+  "events.adapter.power_on_failed": "Kon {adapter} niet inschakelen: {error}",
+  "events.adapter.powered_on": "{adapter} ingeschakeld (stond uit)",
   "events.audio.card_profile_failed": "Kon de speaker niet naar A2DP schakelen in het audiosysteem van Home Assistant",
   "events.audio.card_profile_set": "Speaker naar A2DP geschakeld in het audiosysteem van Home Assistant ({old} → {new})",
   "events.audio.parking_failed": "Kon de stille uitgang voor uitgeschakelde speakers niet maken: de speler van een uitgeschakelde speaker kan op een andere speaker spelen",
@@ -238,6 +240,7 @@
   "events.monitor.error": "Fout in zonebewaking",
   "events.pairing.connect_failed": "Gekoppeld, maar verbinden mislukt",
   "events.pairing.connect_skipped": "Gekoppeld; niet verbonden omdat {adapter} al {name} bedient",
+  "events.pairing.cancel_failed": "Kon het koppelen niet annuleren",
   "events.pairing.failed": "Koppelen mislukt",
   "events.pairing.started": "Koppelen",
   "events.resume.done": "Afspelen hervat na herstart van Music Assistant",

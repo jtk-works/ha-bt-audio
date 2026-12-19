@@ -208,6 +208,8 @@
 
   "events.adapter.shared": "A(z) {adapter} adapterhez {count} audioeszköz csatlakozik ({devices}); megosztják a sávszélességet (kimaradások)",
   "events.adapter.shared_cleared": "A(z) {adapter} adapter ismét egyetlen audioeszközt szolgál ki",
+  "events.adapter.power_on_failed": "Nem sikerült bekapcsolni: {adapter}: {error}",
+  "events.adapter.powered_on": "{adapter} bekapcsolva (ki volt kapcsolva)",
   "events.audio.card_profile_failed": "Nem sikerült A2DP-re váltani a hangszórót a Home Assistant hangrendszerében",
   "events.audio.card_profile_set": "A hangszóró A2DP-re váltva a Home Assistant hangrendszerében ({old} → {new})",
   "events.audio.parking_failed": "Nem sikerült létrehozni a néma kimenetet a kikapcsolt hangszórókhoz: egy kikapcsolt hangszóró lejátszója másik hangszórón szólhat",
@@ -238,6 +240,7 @@
   "events.monitor.error": "Zónafigyelési hiba",
   "events.pairing.connect_failed": "Párosítva, de a csatlakozás sikertelen",
   "events.pairing.connect_skipped": "Párosítva; nincs csatlakoztatva, mert a(z) {adapter} már kiszolgálja ezt: {name}",
+  "events.pairing.cancel_failed": "Nem sikerült megszakítani a párosítást",
   "events.pairing.failed": "A párosítás sikertelen",
   "events.pairing.started": "Párosítás",
   "events.resume.done": "A lejátszás folytatódott a Music Assistant újraindítása után",

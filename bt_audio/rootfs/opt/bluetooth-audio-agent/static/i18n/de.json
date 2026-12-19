@@ -208,6 +208,8 @@
 
   "events.adapter.shared": "Adapter {adapter} ist mit {count} Audiogeräten verbunden ({devices}); sie teilen sich die Bandbreite (Aussetzer)",
   "events.adapter.shared_cleared": "Adapter {adapter} bedient wieder nur ein Audiogerät",
+  "events.adapter.power_on_failed": "{adapter} konnte nicht eingeschaltet werden: {error}",
+  "events.adapter.powered_on": "{adapter} eingeschaltet (war aus)",
   "events.audio.card_profile_failed": "Lautsprecher konnte im Audiosystem von Home Assistant nicht auf A2DP umgestellt werden",
   "events.audio.card_profile_set": "Lautsprecher im Audiosystem von Home Assistant auf A2DP umgestellt ({old} → {new})",
   "events.audio.parking_failed": "Stummer Ausgang für ausgeschaltete Lautsprecher konnte nicht angelegt werden: der Player eines ausgeschalteten Lautsprechers kann auf einem anderen Lautsprecher spielen",
@@ -238,6 +240,7 @@
   "events.monitor.error": "Fehler der Zonenüberwachung",
   "events.pairing.connect_failed": "Gekoppelt, aber Verbindung fehlgeschlagen",
   "events.pairing.connect_skipped": "Gekoppelt; nicht verbunden, weil {adapter} bereits {name} bedient",
+  "events.pairing.cancel_failed": "Kopplung konnte nicht abgebrochen werden",
   "events.pairing.failed": "Kopplung fehlgeschlagen",
   "events.pairing.started": "Kopplung",
   "events.resume.done": "Wiedergabe nach dem Neustart von Music Assistant fortgesetzt",

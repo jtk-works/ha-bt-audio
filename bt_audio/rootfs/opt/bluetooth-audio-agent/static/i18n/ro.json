@@ -208,6 +208,8 @@
 
   "events.adapter.shared": "Adaptorul {adapter} este conectat la {count} dispozitive audio ({devices}); împart lățimea de bandă (întreruperi)",
   "events.adapter.shared_cleared": "Adaptorul {adapter} deservește din nou un singur dispozitiv audio",
+  "events.adapter.power_on_failed": "{adapter} nu a putut fi pornit: {error}",
+  "events.adapter.powered_on": "{adapter} a fost pornit (era oprit)",
   "events.audio.card_profile_failed": "Boxa nu a putut fi comutată pe A2DP în sistemul audio Home Assistant",
   "events.audio.card_profile_set": "Boxa a fost comutată pe A2DP în sistemul audio Home Assistant ({old} → {new})",
   "events.audio.parking_failed": "Nu s-a putut crea ieșirea silențioasă pentru boxele oprite: playerul unei boxe oprite poate reda pe altă boxă",
@@ -238,6 +240,7 @@
   "events.monitor.error": "Eroare de monitorizare a zonei",
   "events.pairing.connect_failed": "Asociată, dar conectarea a eșuat",
   "events.pairing.connect_skipped": "Asociat; neconectat deoarece {adapter} deservește deja {name}",
+  "events.pairing.cancel_failed": "Asocierea nu a putut fi anulată",
   "events.pairing.failed": "Asocierea a eșuat",
   "events.pairing.started": "Asociere",
   "events.resume.done": "Redarea a fost reluată după repornirea Music Assistant",

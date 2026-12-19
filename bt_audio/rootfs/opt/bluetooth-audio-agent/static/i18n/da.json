@@ -208,6 +208,8 @@
 
   "events.adapter.shared": "Adapter {adapter} er forbundet til {count} lydenheder ({devices}); de deler båndbredden (udfald)",
   "events.adapter.shared_cleared": "Adapter {adapter} betjener igen kun én lydenhed",
+  "events.adapter.power_on_failed": "Kunne ikke tænde {adapter}: {error}",
+  "events.adapter.powered_on": "{adapter} tændt (den var slukket)",
   "events.audio.card_profile_failed": "Kunne ikke skifte højttaleren til A2DP i Home Assistants lydsystem",
   "events.audio.card_profile_set": "Højttaleren skiftet til A2DP i Home Assistants lydsystem ({old} → {new})",
   "events.audio.parking_failed": "Kunne ikke oprette den lydløse udgang til slukkede højttalere: en slukket højttalers afspiller kan spille på en anden højttaler",
@@ -238,6 +240,7 @@
   "events.monitor.error": "Fejl i zoneovervågningen",
   "events.pairing.connect_failed": "Parret, men forbindelsen mislykkedes",
   "events.pairing.connect_skipped": "Parret; ikke forbundet, fordi {adapter} allerede betjener {name}",
+  "events.pairing.cancel_failed": "Kunne ikke annullere parringen",
   "events.pairing.failed": "Parringen mislykkedes",
   "events.pairing.started": "Parrer",
   "events.resume.done": "Afspilningen genoptaget efter genstart af Music Assistant",

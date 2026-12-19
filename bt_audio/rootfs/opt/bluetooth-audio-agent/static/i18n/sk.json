@@ -208,6 +208,8 @@
 
   "events.adapter.shared": "Adaptér {adapter} je pripojený k viacerým zvukovým zariadeniam ({count}: {devices}); zdieľajú pásmo (výpadky)",
   "events.adapter.shared_cleared": "Adaptér {adapter} opäť obsluhuje jediné zvukové zariadenie",
+  "events.adapter.power_on_failed": "{adapter} sa nepodarilo zapnúť: {error}",
+  "events.adapter.powered_on": "{adapter} zapnutý (bol vypnutý)",
   "events.audio.card_profile_failed": "Reproduktor sa nepodarilo prepnúť na A2DP vo zvukovom systéme Home Assistant",
   "events.audio.card_profile_set": "Reproduktor prepnutý na A2DP vo zvukovom systéme Home Assistant ({old} → {new})",
   "events.audio.parking_failed": "Nepodarilo sa vytvoriť tichý výstup pre vypnuté reproduktory: prehrávač vypnutého reproduktora môže hrať na inom reproduktore",
@@ -238,6 +240,7 @@
   "events.monitor.error": "Chyba sledovania zóny",
   "events.pairing.connect_failed": "Spárované, ale pripojenie zlyhalo",
   "events.pairing.connect_skipped": "Spárované; nepripojené, pretože {adapter} už obsluhuje {name}",
+  "events.pairing.cancel_failed": "Párovanie sa nepodarilo zrušiť",
   "events.pairing.failed": "Párovanie zlyhalo",
   "events.pairing.started": "Párovanie",
   "events.resume.done": "Prehrávanie obnovené po reštarte Music Assistant",

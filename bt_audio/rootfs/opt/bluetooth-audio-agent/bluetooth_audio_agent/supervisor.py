@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import random
+import time
 
 from .models import AudioBackend, ZoneState, now_iso
 
@@ -14,6 +15,7 @@ class ZoneSupervisor:
     BACKOFF = [2, 5, 10, 20, 30, 60]  # other errors (sink, routing, snapclient)
     HEALTH_INTERVAL = 10  # s: light check of a zone in the READY state
     SINK_WAIT_STEPS = 20  # x 0.5 s
+    POWER_ON_EVERY = 60  # s between attempts to switch on a zone's adapter
 
     def __init__(self, store, bluez, audio, notify, volume=None):
         self.store = store
@@ -24,6 +26,10 @@ class ZoneSupervisor:
         self.tasks: dict[str, asyncio.Task] = {}
         self.wakeups: dict[str, asyncio.Event] = {}
         self.last_error: dict[str, str] = {}
+        self.power_errors: dict[str, str] = {}
+        self.power_attempts: dict[
+            str, float
+        ] = {}  # adapter_id -> time.monotonic() of the last switch-on  # adapter_id -> last error switching it on
         self.profile_errors: dict[str, str] = {}  # zone_id -> last pactl error, so a failing switch is logged once
 
     def start(self, zone_id: str) -> None:
@@ -91,6 +97,35 @@ class ZoneSupervisor:
             policy == "when_speaker_available" and bool(device and device.connected)
         )
 
+    async def _power_on_adapter(self, zone) -> bool:
+        """The zone's adapter is switched off (BlueZ: br-connection-adapter-not-powered): switch it on, at most once
+        per POWER_ON_EVERY per adapter, so an adapter that will not stay on is not switched on in a loop."""
+        now = time.monotonic()
+        if now - self.power_attempts.get(zone.adapter_id, -self.POWER_ON_EVERY) < self.POWER_ON_EVERY:
+            return False
+        self.power_attempts[zone.adapter_id] = now
+        try:
+            await self.bluez.power_on(zone.adapter_id)
+        except Exception as exc:  # D-Bus error / timeout; logged once per adapter and error
+            error = str(exc) or type(exc).__name__
+            if self.power_errors.get(zone.adapter_id) != error:
+                self.power_errors[zone.adapter_id] = error
+                self.store.event(
+                    "warning",
+                    "adapter",
+                    f"Could not switch on {zone.adapter_id}",
+                    code="adapter.power_on_failed",
+                    zone_id=zone.id,
+                    adapter=zone.adapter_id,
+                    error=error,
+                )
+            return False
+        self.power_errors.pop(zone.adapter_id, None)
+        self.store.event(
+            "info", "adapter", f"Switched on {zone.adapter_id}", code="adapter.powered_on", adapter=zone.adapter_id
+        )
+        return True
+
     async def _switch_card_to_a2dp(self, zone) -> bool:
         """True when the speaker's PulseAudio card was switched to an A2DP profile (then its sink appears)."""
         try:
@@ -155,6 +190,8 @@ class ZoneSupervisor:
                     except asyncio.CancelledError:
                         raise
                     except Exception as exc:  # D-Bus error / timeout: speaker unavailable
+                        if "not-powered" in str(exc) and await self._power_on_adapter(zone):
+                            continue  # try the speaker again at once
                         raise SpeakerUnavailable(str(exc) or type(exc).__name__) from exc
                     device = self.store.get(zone.adapter_id, zone.device_mac)
                     if not device or not device.connected:

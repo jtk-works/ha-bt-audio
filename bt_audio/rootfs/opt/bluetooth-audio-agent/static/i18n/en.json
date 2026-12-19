@@ -208,6 +208,8 @@
 
   "events.adapter.shared": "Adapter {adapter} is connected to {count} audio devices ({devices}); they share the bandwidth (dropouts)",
   "events.adapter.shared_cleared": "Adapter {adapter} serves a single audio device again",
+  "events.adapter.power_on_failed": "Could not switch on {adapter}: {error}",
+  "events.adapter.powered_on": "Switched on {adapter} (it was off)",
   "events.audio.card_profile_failed": "Could not switch the speaker to A2DP in Home Assistant's audio system",
   "events.audio.card_profile_set": "Speaker switched to A2DP in Home Assistant's audio system ({old} → {new})",
   "events.audio.parking_failed": "Could not create the silent output for switched-off speakers: a switched-off speaker's player may play on another speaker",
@@ -238,6 +240,7 @@
   "events.monitor.error": "Zone monitor error",
   "events.pairing.connect_failed": "Paired, but the connection failed",
   "events.pairing.connect_skipped": "Paired; not connected because {adapter} already serves {name}",
+  "events.pairing.cancel_failed": "Could not cancel the pairing",
   "events.pairing.failed": "Pairing failed",
   "events.pairing.started": "Pairing",
   "events.resume.done": "Resumed playback after the Music Assistant restart",

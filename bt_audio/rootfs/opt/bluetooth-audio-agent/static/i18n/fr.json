@@ -208,6 +208,8 @@
 
   "events.adapter.shared": "L’adaptateur {adapter} est connecté à {count} appareils audio ({devices}) ; ils partagent la bande passante (coupures)",
   "events.adapter.shared_cleared": "L’adaptateur {adapter} ne sert de nouveau qu’un seul appareil audio",
+  "events.adapter.power_on_failed": "Impossible d’allumer {adapter} : {error}",
+  "events.adapter.powered_on": "{adapter} allumé (il était éteint)",
   "events.audio.card_profile_failed": "Impossible de passer l’enceinte en A2DP dans le système audio de Home Assistant",
   "events.audio.card_profile_set": "Enceinte passée en A2DP dans le système audio de Home Assistant ({old} → {new})",
   "events.audio.parking_failed": "Impossible de créer la sortie silencieuse pour les enceintes éteintes : le lecteur d’une enceinte éteinte peut jouer sur une autre enceinte",
@@ -238,6 +240,7 @@
   "events.monitor.error": "Erreur de surveillance de la zone",
   "events.pairing.connect_failed": "Appairée, mais la connexion a échoué",
   "events.pairing.connect_skipped": "Appairé ; non connecté car {adapter} sert déjà {name}",
+  "events.pairing.cancel_failed": "Impossible d’annuler l’appairage",
   "events.pairing.failed": "Échec de l’appairage",
   "events.pairing.started": "Appairage",
   "events.resume.done": "Lecture reprise après le redémarrage de Music Assistant",

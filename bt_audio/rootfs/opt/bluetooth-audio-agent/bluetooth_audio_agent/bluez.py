@@ -82,7 +82,15 @@ async def timed(coro, t=15):
     return await asyncio.wait_for(coro, t)
 
 
+def in_progress(e: Exception) -> bool:
+    """org.bluez.Error.InProgress: dbus_next keeps the error name in `.type`; str(e) is only "Operation already in
+    progress"."""
+    return 'InProgress' in str(getattr(e, 'type', '') or '') or 'in progress' in str(e).lower()
+
+
 class BluezManager:
+    PAIR_TIMEOUT = 50  # s
+
     def __init__(self, store, notify=None):
         self.store = store
         self.notify = notify
@@ -400,6 +408,13 @@ class BluezManager:
                 d.currently_discovered = False
         return list(self.store.devices.values()) + list(self.store.discovered.values())
 
+    async def power_on(self, adapter_id):
+        """Adapter1.Powered = true (the zone's adapter was switched off, e.g. after a USB reset)."""
+        if self.mock:
+            return
+        iface = await self.adapter_iface(adapter_id)
+        await timed(iface.set_powered(True), 10)
+
     async def adapter_iface(self, adapter_id):
         path = '/org/bluez/' + adapter_id
         intro = await timed(self.bus.introspect('org.bluez', path))
@@ -439,10 +454,18 @@ class BluezManager:
             )
         try:
             await iface.call_start_discovery()
-            self.discovery_owned.add(adapter_id)
         except Exception as e:
-            if 'InProgress' not in str(e):
+            if not in_progress(e):
                 raise
+            # BlueZ keeps one discovery session per D-Bus client: ours from an earlier scan was not stopped
+            # (e.g. scans started quickly one after another). Stop it and start again, so this scan owns it.
+            try:
+                await iface.call_stop_discovery()
+            except Exception as stop_error:
+                if in_progress(stop_error):
+                    raise
+            await iface.call_start_discovery()
+        self.discovery_owned.add(adapter_id)
 
     async def stop_scan(self, adapter_id):
         if self.mock:
@@ -489,9 +512,24 @@ class BluezManager:
             return
         iface, _ = await self.device_iface(adapter_id, mac)
         try:
-            await timed(iface.call_pair(), 50)
+            await timed(iface.call_pair(), self.PAIR_TIMEOUT)
+        except asyncio.TimeoutError as e:
+            # BlueZ keeps waiting (e.g. for a confirmation on a TV) and the adapter stays busy: cancel it.
+            try:
+                await timed(iface.call_cancel_pairing(), 5)
+            except Exception as cancel_error:
+                self.store.event(
+                    'warning',
+                    'pairing',
+                    'Could not cancel the pairing',
+                    code='pairing.cancel_failed',
+                    adapter_id=adapter_id,
+                    mac=mac,
+                    error=str(cancel_error) or type(cancel_error).__name__,
+                )
+            raise RuntimeError(f'No answer from the device within {self.PAIR_TIMEOUT} s; pairing cancelled') from e
         except Exception as e:
-            if 'AlreadyExists' not in str(e):
+            if 'AlreadyExists' not in str(e) and 'AlreadyExists' not in str(getattr(e, 'type', '')):
                 raise
         await self.trust(adapter_id, mac, True)
         await self.refresh_devices()

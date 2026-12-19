@@ -208,6 +208,8 @@
 
   "events.adapter.shared": "El adaptador {adapter} está conectado a {count} dispositivos de audio ({devices}); comparten el ancho de banda (cortes)",
   "events.adapter.shared_cleared": "El adaptador {adapter} vuelve a atender un solo dispositivo de audio",
+  "events.adapter.power_on_failed": "No se pudo encender {adapter}: {error}",
+  "events.adapter.powered_on": "{adapter} encendido (estaba apagado)",
   "events.audio.card_profile_failed": "No se pudo cambiar el altavoz a A2DP en el sistema de audio de Home Assistant",
   "events.audio.card_profile_set": "Altavoz cambiado a A2DP en el sistema de audio de Home Assistant ({old} → {new})",
   "events.audio.parking_failed": "No se pudo crear la salida silenciosa para altavoces apagados: el reproductor de un altavoz apagado puede sonar en otro altavoz",
@@ -238,6 +240,7 @@
   "events.monitor.error": "Error del monitor de zona",
   "events.pairing.connect_failed": "Emparejado, pero la conexión falló",
   "events.pairing.connect_skipped": "Emparejado; no conectado porque {adapter} ya atiende a {name}",
+  "events.pairing.cancel_failed": "No se pudo cancelar el emparejamiento",
   "events.pairing.failed": "Error al emparejar",
   "events.pairing.started": "Emparejando",
   "events.resume.done": "Reproducción reanudada tras reiniciar Music Assistant",
