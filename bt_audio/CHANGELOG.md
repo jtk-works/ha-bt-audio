@@ -1,5 +1,12 @@
 # Changelog
 
+## 4.5.3
+
+- **A connected speaker without sound plays again.** Home Assistant's audio system (PulseAudio) applies a
+  speaker's last profile on every connection. If another Bluetooth add-on had switched it off, the zone stayed on
+  "A2DP sink unavailable". BT Audio now switches the speaker back to A2DP by itself.
+- **Download diagnostics** lists the Bluetooth cards in Home Assistant's audio system and their profiles.
+
 ## 4.5.2
 
 - **New speakers are found in Music Assistant again.** Newer Music Assistant versions give a new Snapcast player an

@@ -209,6 +209,13 @@ mode, disconnect it from your phone and wait for the whole scan.
 **The speaker is paired with the wrong adapter.** The card shows the adapter (e.g. `hci1`). Use **⋮ → Forget
 speaker**, then **＋ Add speaker** on the right adapter.
 
+**"A2DP sink unavailable" (the speaker is connected, but there is no sound).** Home Assistant's audio system
+(PulseAudio) remembers each speaker's profile and applies it again on every connection. If another Bluetooth add-on
+had set it to *off* or to a headset profile, BT Audio switches it back to A2DP by itself (event
+`audio.card_profile_set`). **Download diagnostics** lists the Bluetooth cards and their profiles under
+`pactl_cards`; "no PulseAudio card" means Home Assistant's audio system did not take the speaker at all. Leftovers of
+an uninstalled Bluetooth add-on, such as a `sendspin_fallback` output, disappear after a host restart.
+
 **"Player not found in Music Assistant".** Check that the Snapcast dot in the header is green, and that Music
 Assistant uses the same Snapserver as ⚙ Settings. BT Audio finds the player by its Snapcast client id (older Music
 Assistant versions use the id `ma_<client id>`, newer ones an id like `p109384292881b`) or by its name. If it still
