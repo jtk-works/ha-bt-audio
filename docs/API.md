@@ -11,7 +11,7 @@ the WebSocket `/ws` (`{"type": "status", "data": …}` every ~3 s and after ever
 |---|---|---|
 | GET | `/health` | health check (the Docker `HEALTHCHECK` uses it) |
 | GET | `/status` | full state (settings without the Music Assistant token) |
-| GET/PUT | `/settings` | BT Audio settings; PUT: omitted fields are unchanged, `music_assistant_token: ""` removes the token |
+| GET/PUT | `/settings` | BT Audio settings; PUT: omitted fields are unchanged, `music_assistant_token: ""` removes the token; 409 `adapter_has_zones` when `single_device_per_adapter: true` while an adapter serves two enabled zones |
 | GET | `/devices/audio?adapter_id=hci1` | paired and new audio speakers |
 | POST | `/discovery/sessions?adapter_id=hci1[&seconds=30]` | BR/EDR scan (default: `scan_seconds` from the settings) |
 | DELETE | `/discovery/sessions/{session_id}` | stop the scan |
@@ -20,15 +20,15 @@ the WebSocket `/ws` (`{"type": "status", "data": …}` every ~3 s and after ever
 | POST | `/devices/{mac}/forget/arm`, `/forget/confirm?remove_zone=true` | forget (two steps; 409 when the speaker has a zone) |
 | GET | `/snapserver/test?host=&port=` | TCP test |
 | GET | `/music-assistant/test` | Music Assistant connection and player matching |
-| GET/POST | `/zones` | zones; POST needs a paired speaker, `name` is optional |
+| GET/POST | `/zones` | zones; POST needs a paired speaker, `name` is optional; 409 `adapter_busy` when the adapter already has an enabled zone and `single_device_per_adapter` is on |
 | PUT/DELETE | `/zones/{id}` | edit (`name`, `ma_name`, `enabled`, `idle_mode`: `keep_awake`/`sleep`, `latency_ms`: 0–1000 or `null`, …) / delete the zone (the pairing stays) |
 | POST | `/zones/{id}/repair` | restart the zone |
 | POST | `/zones/{id}/latency/{0-1000}` | latency offset in ms (the card's −10/+10 buttons), applied in Snapserver at once |
 | POST | `/zones/{id}/volume/{0-100}` | volume through Music Assistant (through Snapserver without it) |
 | POST | `/zones/{id}/playback/{play,pause,next,previous}` | Music Assistant control |
-| GET | `/diagnostics/audio`, `/diagnostics/bluetooth`, `/diagnostics/bundle` | diagnostics (the token is never included) |
+| GET | `/diagnostics/audio`, `/diagnostics/bluetooth`, `/diagnostics/bundle` | diagnostics (the token is never included); the bundle lists the Music Assistant players (`music_assistant_players`) |
 | GET | `/config/export` | settings and zones as a file (`format: bt-audio-config`, no token, no `allow_lan_api`) |
-| POST | `/config/import` | replace settings and zones with an exported file (400 `import_invalid`: two enabled zones on one adapter or duplicates) |
+| POST | `/config/import` | replace settings and zones with an exported file (400 `import_invalid`: two enabled zones on one adapter while `single_device_per_adapter` is on, or duplicates) |
 
 ## Errors
 

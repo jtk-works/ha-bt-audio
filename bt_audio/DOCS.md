@@ -11,8 +11,9 @@ Music Assistant ── Snapserver ── snapclient (one per zone) ── PulseA
 
 - Home Assistant OS or Supervised.
 - Music Assistant with the **Snapcast** player provider. Its built-in Snapserver is fine.
-- **One Bluetooth adapter per speaker that plays at the same time.** You can pair more speakers on one adapter,
-  but only the one with a zone plays.
+- **One Bluetooth adapter per speaker that plays at the same time** is recommended. You can pair more speakers on
+  one adapter; with [One audio device per adapter](#one-audio-device-per-adapter) on (the default) only one of them
+  plays.
 - A speaker with A2DP. For the shared volume knob it also needs AVRCP Absolute Volume (most current speakers have it).
 
 ## Music Assistant: Snapcast
@@ -107,8 +108,10 @@ bandwidth, and the sound of both cuts out. So ⚙ Settings → **One audio devic
   The speaker of the adapter's zone always has priority; without a zone the device that connected first stays.
   The `adapter` event names both devices, at most once every 10 minutes per device.
 
-Switch the option off only if you want to try two devices on one adapter anyway. BT Audio then connects them and
-shows a warning banner and a note on the card instead.
+Switch the option off only if you want to try two devices on one adapter anyway. BT Audio then connects them, and
+one adapter can serve several speakers (zones) that play at the same time. It shows a warning banner and a note on
+the card, because the speakers share the bandwidth. The option cannot be switched back on while an adapter serves
+two zones: disable one of them or move it to another adapter first.
 
 ## Keeping the speaker on
 
@@ -128,6 +131,7 @@ Each speaker is a separate Snapcast player in Music Assistant, so two speakers p
 group their players in Music Assistant (sync the players, or create a group player).
 
 1. Give each speaker its own Bluetooth adapter (see [One audio device per adapter](#one-audio-device-per-adapter)).
+   Two speakers on one adapter also work with that option off, but they share its bandwidth and may cut out.
 2. In Music Assistant, group the two BT Audio players and play something on the group.
 3. Bluetooth speakers delay the sound by different amounts (often 100–250 ms). If one speaker plays behind the other,
    open its **⋮ → ⚙ Settings → Advanced → Latency offset (ms)** and raise it in steps of 10–50 ms until both sound
@@ -153,6 +157,9 @@ The **Events** log (☰ in the header) shows each `resume` decision.
 
 Play/Pause, Next and Previous on the speaker control the zone's Music Assistant player. Many speakers send Play
 right after connecting; BT Audio ignores it, so switching the speaker on does not pause the music.
+
+The adapter does not tell which speaker a button press came from. With several speakers on one adapter the press
+goes to the speakers that are playing (once per Music Assistant group), otherwise to the speaker switched on last.
 
 ## Backup and diagnostics
 
@@ -203,8 +210,11 @@ mode, disconnect it from your phone and wait for the whole scan.
 speaker**, then **＋ Add speaker** on the right adapter.
 
 **"Player not found in Music Assistant".** Check that the Snapcast dot in the header is green, and that Music
-Assistant uses the same Snapserver as ⚙ Settings. The card shows the expected player id; for a group or a renamed
-player set it in the speaker settings → Advanced.
+Assistant uses the same Snapserver as ⚙ Settings. BT Audio finds the player by its Snapcast client id (older Music
+Assistant versions use the id `ma_<client id>`, newer ones an id like `p109384292881b`) or by its name. If it still
+finds none, for example for a group or a renamed player, copy the Player ID from Music Assistant (the player's
+settings) into the speaker settings → Advanced → **Player ID in Music Assistant**. **Download diagnostics** lists
+the Music Assistant players with their ids.
 
 **The player has the wrong name.** BT Audio sets it through the Snapserver control port (`1705`), so the Snapcast
 dot must be green. Change it in the speaker settings → **Name in Music Assistant**. A name changed in Music

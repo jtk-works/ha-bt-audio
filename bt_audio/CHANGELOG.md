@@ -1,5 +1,18 @@
 # Changelog
 
+## 4.5.2
+
+- **New speakers are found in Music Assistant again.** Newer Music Assistant versions give a new Snapcast player an
+  id like `p109384292881b` instead of `ma_<client id>`, so the card of a newly added speaker said "Player not found"
+  and Play/Pause, volume and resume did not work. BT Audio now also finds the player by its Snapcast client id and
+  by its name. **Download diagnostics** lists the Music Assistant players.
+- **Two speakers on one adapter.** With ⚙ Settings → **One audio device per adapter** off, one adapter can now serve
+  several speakers that play at the same time (they share its bandwidth). Speaker buttons go to the speaker that is
+  playing, otherwise to the one switched on last. The option cannot be switched back on while an adapter serves two
+  speakers.
+- **"Bluetooth Audio" in Music Assistant** instead of "x86_64 Debian GNU/Linux …" as the player's device. Music
+  Assistant may show the new text only after it restarts.
+
 ## 4.5.1
 
 - ⚙ Settings → Backup and diagnostics: the note under **Download diagnostics** no longer touches the buttons.
