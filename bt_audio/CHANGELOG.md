@@ -2,6 +2,10 @@
 
 ## 4.5.4
 
+- **A switched-off speaker no longer plays on another speaker.** When a speaker was off, its player's sound went
+  to Home Assistant's default audio output, often another Bluetooth speaker, which then played both players at
+  once. It now goes to a silent output (`bt_audio_parking`) until the speaker is back, and then straight to the
+  speaker.
 - **No "Error – retrying" while nothing plays.** A speaker that connected while Music Assistant was not playing
   showed "snapclient stream not found", because snapclient opens its audio stream only when playback starts. The
   speaker is now ready, and its stream goes to the speaker as soon as playback starts.

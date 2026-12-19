@@ -216,6 +216,11 @@ had set it to *off* or to a headset profile, BT Audio switches it back to A2DP b
 `pactl_cards`; "no PulseAudio card" means Home Assistant's audio system did not take the speaker at all. Leftovers of
 an uninstalled Bluetooth add-on, such as a `sendspin_fallback` output, disappear after a host restart.
 
+**One speaker plays what another speaker's player plays.** While a speaker is off, its player keeps receiving the
+music from Music Assistant. BT Audio sends that sound to a silent output (`bt_audio_parking` in Home Assistant's
+audio system), so it never reaches another speaker. If the events show `audio.parking_failed`, report it with
+**Download diagnostics**.
+
 **"Player not found in Music Assistant".** Check that the Snapcast dot in the header is green, and that Music
 Assistant uses the same Snapserver as ⚙ Settings. BT Audio finds the player by its Snapcast client id (older Music
 Assistant versions use the id `ma_<client id>`, newer ones an id like `p109384292881b`) or by its name. If it still
