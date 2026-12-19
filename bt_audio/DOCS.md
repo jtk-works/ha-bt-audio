@@ -65,7 +65,7 @@ Open them from the speaker card: **⋮ → ⚙ Settings**.
 | Setting | Meaning |
 |---|---|
 | Zone name | Used for the player name and the snapclient id (`bam-<zone name>`). Keep it when you reinstall, so Music Assistant recognises the same player. |
-| Name in Music Assistant | Empty = automatic ("<zone name> <suffix>", or "BT Audio", "BT Audio 2"… without a zone name). A name changed in Music Assistant itself wins. |
+| Name in Music Assistant | Empty = automatic ("<zone name> <suffix>", or "BT Audio", "BT Audio 2"… without a zone name). Each speaker needs its own name. A name changed in Music Assistant itself wins. |
 | Zone enabled | Off = no snapclient and no automatic connection; the speaker stays paired. |
 | Volume | See [Volume modes](#volume-modes). |
 | Snapclient | **Always** (default): the player stays in Music Assistant and plays as soon as the speaker is switched on. **Only while the speaker is connected**: the player is unavailable in Music Assistant while the speaker is off. |

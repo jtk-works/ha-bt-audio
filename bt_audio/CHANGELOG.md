@@ -1,5 +1,13 @@
 # Changelog
 
+## 4.5.4
+
+- **No "Error – retrying" while nothing plays.** A speaker that connected while Music Assistant was not playing
+  showed "snapclient stream not found", because snapclient opens its audio stream only when playback starts. The
+  speaker is now ready, and its stream goes to the speaker as soon as playback starts.
+- **No two speakers with the same name.** Two players with the same name in Music Assistant cannot be told apart,
+  so a speaker name another speaker already uses is refused with a message.
+
 ## 4.5.3
 
 - **A connected speaker without sound plays again.** Home Assistant's audio system (PulseAudio) applies a
