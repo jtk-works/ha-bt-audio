@@ -30,13 +30,15 @@ class ZoneSupervisor:
         self.power_attempts: dict[
             str, float
         ] = {}  # adapter_id -> time.monotonic() of the last switch-on  # adapter_id -> last error switching it on
+        self.release_errors: dict[str, str] = {}  # zone_id -> last error disconnecting a released speaker
         self.profile_errors: dict[str, str] = {}  # zone_id -> last pactl error, so a failing switch is logged once
 
     def start(self, zone_id: str) -> None:
         if zone_id not in self.tasks or self.tasks[zone_id].done():
             self.tasks[zone_id] = asyncio.create_task(self.run(zone_id))
 
-    async def stop(self, zone_id: str) -> None:
+    async def halt(self, zone_id: str) -> None:
+        """Stops the zone loop only: snapclient keeps running, so the player stays available in Music Assistant."""
         task = self.tasks.pop(zone_id, None)
         if task:
             task.cancel()
@@ -44,7 +46,13 @@ class ZoneSupervisor:
                 await task
             except asyncio.CancelledError:
                 pass
+
+    async def stop(self, zone_id: str) -> None:
+        await self.halt(zone_id)
         await self.audio.stop(zone_id)
+
+    def wake(self, zone_id: str) -> None:
+        self.wakeups.setdefault(zone_id, asyncio.Event()).set()
 
     async def on_connection(self, adapter_id: str, mac: str, connected: bool) -> None:
         """BlueZ Device1.Connected signal: wake the zone loop at once (e.g. the speaker connected or disconnected itself)."""
@@ -158,6 +166,27 @@ class ZoneSupervisor:
         )
         return True
 
+    async def disconnect_released(self, zone) -> bool:
+        """Disconnects a released zone's speaker, also when the speaker came back by itself."""
+        await self.audio.park(zone)  # first, so PulseAudio does not move the stream to another speaker
+        try:
+            await self.bluez.disconnect(zone.adapter_id, zone.device_mac)
+        except Exception as exc:  # D-Bus error / timeout: the zone loop tries again; logged once per error
+            error = str(exc) or type(exc).__name__
+            if self.release_errors.get(zone.id) != error:
+                self.release_errors[zone.id] = error
+                self.store.event(
+                    "warning",
+                    "release",
+                    "Could not disconnect the released speaker",
+                    code="release.disconnect_failed",
+                    zone_id=zone.id,
+                    error=error,
+                )
+            return False
+        self.release_errors.pop(zone.id, None)
+        return True
+
     async def _wait_for_sink(self, zone) -> str | None:
         for _ in range(self.SINK_WAIT_STEPS):
             sink = await self.audio.sink_for(zone.device_mac)
@@ -170,14 +199,22 @@ class ZoneSupervisor:
         zone = self.store.zones[zone_id]
         while zone.enabled:
             try:
+                if zone.manual_disconnect and zone.released_until and time.time() >= zone.released_until:
+                    zone.manual_disconnect, zone.released_until = False, None
+                    self.store.save()
+                    self.store.event("info", "release", "Release time is over", code="release.expired", zone_id=zone.id)
                 device = self.store.get(zone.adapter_id, zone.device_mac)
+                if zone.manual_disconnect and device and device.connected:
+                    await self.disconnect_released(zone)
                 if self._should_start_snapclient(zone, device):
                     # Default policy `always`: snapclient runs even while the speaker is off,
                     # so MA streams all the time and the speaker plays as soon as it is switched on.
                     await self.audio.ensure_snapclient(zone)
                 if zone.manual_disconnect:
                     await self.transition(zone, ZoneState.UNAVAILABLE, "manual_disconnect")
-                    await self._sleep(zone, 2)
+                    left = zone.released_until - time.time() if zone.released_until else self.HEALTH_INTERVAL
+                    await self._sleep(zone, max(0.05, min(self.HEALTH_INTERVAL, left)))
+                    await self.bluez.refresh_devices()
                     continue
 
                 if not device or not device.connected:

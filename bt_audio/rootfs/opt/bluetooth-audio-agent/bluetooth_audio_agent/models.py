@@ -138,7 +138,9 @@ class Zone(BaseModel):
     volume: Optional[int] = None
     music_assistant_available: bool = False
     retry_count: int = 0
+    # Released ("give the speaker away"): not connected until taken back, or until released_until (epoch seconds).
     manual_disconnect: bool = False
+    released_until: Optional[float] = None
     updated_at: str = Field(default_factory=now_iso)
     volume_mode: VolumeMode = VolumeMode.AUTO
     idle_mode: IdleMode = IdleMode.KEEP_AWAKE

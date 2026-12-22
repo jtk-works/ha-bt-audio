@@ -187,13 +187,19 @@ function zoneState(z) {
   if (!z.enabled) return [t('state.disabled'), ''];
   if (z.state === 'READY') return [t('state.ready'), 'ok'];
   if (z.state === 'UNAVAILABLE' && z.state_reason === 'speaker_off_or_out_of_range') return [t('state.speaker_off'), ''];
-  if (z.state === 'UNAVAILABLE' && z.state_reason === 'manual_disconnect') return [t('state.disconnected'), ''];
+  if (z.manual_disconnect) return [releasedLabel(z), ''];
   if (z.state === 'ERROR' || z.state === 'BACKOFF') return [t('state.error_retrying'), 'bad'];
   const busy = {
     CONNECTING: 'state.connecting', CONNECTED_BT: 'state.connected_bt', WAITING_FOR_A2DP_SINK: 'state.waiting_sink',
     ROUTING_AUDIO: 'state.routing', PAIRING: 'state.pairing',
   }[z.state];
   return [busy ? t(busy) : z.state, 'warn'];
+}
+
+function releasedLabel(z) {
+  if (!z.released_until) return t('state.released');
+  const time = new Date(z.released_until * 1000).toLocaleTimeString(LANG, { hour: '2-digit', minute: '2-digit' });
+  return t('state.released_until', { time });
 }
 
 const maConnected = () => !!((S.services || {}).music_assistant || {}).connected;
@@ -321,7 +327,11 @@ function speakerCard(item) {
   const sub = `${alias}<span class="mono">${esc(mac)} · ${esc(adapterId)}</span>`;
   const menu = [];
   if (z) menu.push(`<button data-action="zone-settings">${esc(t('menu.settings'))}</button>`);
-  if (d && !d.connected) menu.push(`<button data-action="connect">${esc(t('menu.connect'))}</button>`);
+  if (z && z.enabled && !z.manual_disconnect) {
+    menu.push(`<button data-action="release-hour">${esc(t('menu.release_hour'))}</button>`);
+    menu.push(`<button data-action="release">${esc(t('menu.release'))}</button>`);
+  }
+  if (d && !d.connected && !(z && z.manual_disconnect)) menu.push(`<button data-action="connect">${esc(t('menu.connect'))}</button>`);
   if (d && d.connected && !z) menu.push(`<button data-action="disconnect">${esc(t('menu.disconnect'))}</button>`);
   if (z) menu.push(`<button data-action="repair">${esc(t('menu.repair'))}</button>`);
   menu.push(`<button class="danger" data-action="forget">${esc(t('menu.forget'))}</button>`);
@@ -335,6 +345,8 @@ function speakerCard(item) {
     player = `<div class="player">
       <div class="row"><span class="badge ${cls}" title="${esc(z.state)} ${esc(z.state_reason || '')}">${esc(label)}</span>
         <span>${esc(playback(z))}</span>${z.ma_was_playing ? `<span class="sub">${esc(t('card.resume_pending'))}</span>` : ''}</div>
+      ${z.manual_disconnect ? `<div class="sub">${esc(t('card.released'))}</div>
+        <div class="row"><button data-action="take-back">${esc(t('card.take_back'))}</button></div>` : ''}
       ${nowPlaying(z)}
       <div class="sub">${th('card.in_ma', { name: `<b>${esc(z.player_name)}</b>` })}</div>
       ${maConnected() && !z.music_assistant_available ? `<div class="note">${th('card.ma_missing', { id: `<code>${esc(z.expected_ma_player_id)}</code>`, name: `<b>${esc(z.player_name)}</b>` })}</div>` : ''}
@@ -606,6 +618,9 @@ const actions = {
   connect: (el, card) => api(`/api/v1/devices/${encodeURIComponent(card.dataset.mac)}/connect?adapter_id=${card.dataset.adapter}`, { method: 'POST' }),
   disconnect: (el, card) => api(`/api/v1/devices/${encodeURIComponent(card.dataset.mac)}/disconnect?adapter_id=${card.dataset.adapter}`, { method: 'POST' }),
   repair: async (el, card) => { await api(`/api/v1/zones/${card.dataset.zone}/repair`, { method: 'POST' }); toast(t('repair.done')); },
+  release: async (el, card) => { await api(`/api/v1/zones/${card.dataset.zone}/release`, { method: 'POST' }); toast(t('release.done')); },
+  'release-hour': async (el, card) => { await api(`/api/v1/zones/${card.dataset.zone}/release?minutes=60`, { method: 'POST' }); toast(t('release.done')); },
+  'take-back': (el, card) => api(`/api/v1/zones/${card.dataset.zone}/take-back`, { method: 'POST' }),
   forget: (el, card) => forget(card.dataset.mac, card.dataset.adapter, card.querySelector('.card-title').textContent),
   enable: (el, card) => enableZone(card),
   play: (el, card) => api(`/api/v1/zones/${card.dataset.zone}/playback/play`, { method: 'POST' }),

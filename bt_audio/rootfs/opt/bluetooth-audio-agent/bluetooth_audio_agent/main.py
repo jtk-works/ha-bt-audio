@@ -904,6 +904,10 @@ async def pair_device(mac: str, adapter_id: str):
     return {'ok': True, 'connected': connected}
 
 
+def clear_release(z):
+    z.manual_disconnect, z.released_until = False, None
+
+
 @app.post('/api/v1/devices/{mac}/connect')
 async def connect_device(mac: str, adapter_id: str):
     holder = adapter_blocked_for(adapter_id, mac)
@@ -916,7 +920,21 @@ async def connect_device(mac: str, adapter_id: str):
             adapter=adapter_id,
             name=name,
         )
-    await bluez.connect(adapter_id, mac)
+    # Connecting a released speaker takes it back, otherwise its zone would disconnect it again.
+    released = [
+        z
+        for z in store.zones.values()
+        if z.manual_disconnect and z.adapter_id == adapter_id and z.device_mac.upper() == mac.upper()
+    ]
+    for z in released:
+        clear_release(z)
+    if released:
+        store.save()
+    try:
+        await bluez.connect(adapter_id, mac)
+    finally:
+        for z in released:
+            supervisors.wake(z.id)
     await broadcast()
     return {'ok': True}
 
@@ -1009,6 +1027,8 @@ async def update_zone(zid: str, p: ZoneCreate):
         ma_snapshot_at=old.ma_snapshot_at,
         created_at=old.created_at,
         effective_volume_mode=old.effective_volume_mode if old.volume_mode == p.volume_mode else None,
+        manual_disconnect=p.enabled and old.manual_disconnect,
+        released_until=old.released_until if p.enabled else None,
     )
     if not z.enabled:
         z.state, z.state_reason = ZoneState.DISABLED, 'disabled_by_user'
@@ -1039,9 +1059,74 @@ async def repair(zid: str):
     z = store.zones.get(zid)
     if not z:
         raise api_error(404, 'zone_not_found', 'Zone not found')
-    z.manual_disconnect = False
+    clear_release(z)
     await supervisors.stop(zid)
     supervisors.start(zid)
+    return {'ok': True}
+
+
+async def pause_released(z):
+    """Pause the zone's music in MA, so it does not run into the silent output. A group keeps playing elsewhere."""
+    p = ma.match(z)
+    if not p or player_state(p) != 'playing' or is_grouped(p):
+        return
+    try:
+        await ma.action(p['player_id'], 'pause')
+    except (MAError, ConnectionError, asyncio.TimeoutError) as e:
+        store.event(
+            'warning',
+            'release',
+            'Could not pause the music of the released speaker',
+            code='release.pause_failed',
+            zone_id=z.id,
+            error=str(e) or type(e).__name__,
+        )
+
+
+@app.post('/api/v1/zones/{zid}/release')
+async def release_zone(zid: str, minutes: int | None = None):
+    """Give the speaker away (e.g. to a phone) for `minutes`, or until it is taken back."""
+    z = store.zones.get(zid)
+    if not z:
+        raise api_error(404, 'zone_not_found', 'Zone not found')
+    if not z.enabled:
+        raise api_error(409, 'zone_disabled', 'The zone is disabled')
+    z.released_until = time.time() + 60 * max(1, min(minutes, 1440)) if minutes is not None else None
+    z.manual_disconnect = True
+    store.save()
+    await supervisors.halt(zid)  # the loop may be connecting right now
+    try:
+        await supervisors.transition(z, ZoneState.UNAVAILABLE, 'manual_disconnect')
+        await pause_released(z)
+        await keep_awake.stop(zid)
+        await supervisors.disconnect_released(z)
+    finally:
+        supervisors.start(zid)
+    store.event(
+        'info',
+        'release',
+        'Speaker released',
+        code='release.started',
+        zone_id=zid,
+        minutes=minutes,
+        until=z.released_until,
+    )
+    await broadcast()
+    return {'ok': True, 'released_until': z.released_until}
+
+
+@app.post('/api/v1/zones/{zid}/take-back')
+async def take_back_zone(zid: str):
+    z = store.zones.get(zid)
+    if not z:
+        raise api_error(404, 'zone_not_found', 'Zone not found')
+    if z.manual_disconnect:
+        clear_release(z)
+        store.save()
+        store.event('info', 'release', 'Speaker taken back', code='release.taken_back', zone_id=zid)
+        supervisors.start(zid)
+        supervisors.wake(zid)
+        await broadcast()
     return {'ok': True}
 
 

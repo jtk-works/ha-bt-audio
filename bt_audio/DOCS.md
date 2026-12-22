@@ -125,6 +125,18 @@ The card shows the stream state next to the codec: **stream active** the whole t
 battery as if it were playing quietly; choose **Let the speaker sleep** when battery life matters more. If a speaker
 still switches itself off, report it with the **Events** log: some speakers may ignore such a low tone.
 
+## Giving the speaker to a phone
+
+BT Audio connects to a zone's speaker again whenever it disconnects, so a phone cannot take it over. To play on the
+speaker from a phone, open **⋮** on its card and choose **Release for an hour** or **Release until I take it back**:
+
+- BT Audio pauses the zone's music (unless the player is in a Music Assistant group), disconnects the speaker and
+  stops connecting to it. If the speaker connects to Home Assistant by itself, it is disconnected again.
+- The card shows **Released** and the time it ends. **Take the speaker back** connects it at once.
+- The player stays in Music Assistant. Music started there meanwhile is not heard.
+- After the hour BT Audio connects by itself. Most speakers accept one device at a time, so a speaker still
+  connected to the phone comes back when the phone disconnects.
+
 ## Two speakers playing the same
 
 Each speaker is a separate Snapcast player in Music Assistant, so two speakers play the same music in sync when you
