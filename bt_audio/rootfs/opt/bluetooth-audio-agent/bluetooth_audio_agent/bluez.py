@@ -315,6 +315,8 @@ class BluezManager:
         d = self.store.get(adapter, mac)
         if d:
             d.connected = connected
+            if connected:
+                d.battery = None  # upsert() keeps the last value: do not show one from before the speaker was off
         self.store.event(
             'info',
             'bluetooth',

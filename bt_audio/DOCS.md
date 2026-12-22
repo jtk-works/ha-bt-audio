@@ -64,6 +64,8 @@ Open them from the speaker card: **⋮ → ⚙ Settings**.
 
 | Setting | Meaning |
 |---|---|
+| Zone number | Home Assistant automations control the zone by it, see [Zones in Home Assistant](#zones-in-home-assistant). New zones get the lowest free number. A number another zone has is swapped with it. |
+| Speaker | Replace the zone's speaker with another paired speaker that has no zone (pair a new one with **＋ Add speaker** first). The zone keeps its number, name and Music Assistant player. |
 | Zone name | Used for the player name and the snapclient id (`bam-<zone name>`). Keep it when you reinstall, so Music Assistant recognises the same player. |
 | Name in Music Assistant | Empty = automatic ("<zone name> <suffix>", or "BT Audio", "BT Audio 2"… without a zone name). Each speaker needs its own name. A name changed in Music Assistant itself wins. |
 | Zone enabled | Off = no snapclient and no automatic connection; the speaker stays paired. |
@@ -153,6 +155,60 @@ speaker from a phone, open **⋮** on its card and choose **Release for an hour*
 - After the hour BT Audio connects by itself. Most speakers accept one device at a time, so a speaker still
   connected to the phone comes back when the phone disconnects.
 
+## Zones in Home Assistant
+
+Each zone is a device **BT Audio zone N** in Home Assistant. Its entities belong to the zone *number*, so automations
+keep working when you rename the zone or replace its speaker.
+
+| Entity | What it does |
+|---|---|
+| `switch.bt_audio_zone_1_playback` | on = plays; switch it to play or pause |
+| `button.bt_audio_zone_1_next` | next track |
+| `number.bt_audio_zone_1_volume` | volume, 0–100 |
+| `sensor.bt_audio_zone_1_battery` | battery in %; it appears once a speaker of this zone reports its battery (🔋 on the card), which many speakers do not |
+| `binary_sensor.bt_audio_zone_1_connected` | the speaker is switched on and connected |
+| `switch.bt_audio_zone_1_released` | on = the speaker is [given to a phone](#giving-the-speaker-to-a-phone) until switched off |
+
+**Requirements:** the **Mosquitto broker** add-on and the **MQTT** integration (Settings → Devices & services), and
+Home Assistant 2025.10 or newer for these entity ids. There is nothing to enter in BT Audio: it gets the broker's
+address and password from Home Assistant. ⚙ Settings → **Home Assistant** shows the connection and switches the
+entities off, which also removes them.
+
+Good to know:
+
+- Playback, next track and volume are unavailable while Music Assistant is not connected, and the battery while the
+  speaker is off. All entities are unavailable while BT Audio is stopped or the zone is disabled.
+- After a reinstall give the zones their old numbers (or import your settings), and the automations work again.
+- Deleting a zone removes its entities. Before you uninstall BT Audio, switch the entities off in ⚙ Settings,
+  otherwise they stay in Home Assistant as unavailable.
+- "Turn off all switches" also pauses the music, because playback is a switch.
+
+A wall button that plays and pauses zone 1 (replace the trigger with your button's):
+
+```yaml
+triggers:
+  - trigger: state
+    entity_id: event.wall_button
+    not_from: unavailable
+actions:
+  - action: switch.toggle
+    target:
+      entity_id: switch.bt_audio_zone_1_playback
+```
+
+A charger that switches on when the speaker's battery in zone 1 drops below 20%:
+
+```yaml
+triggers:
+  - trigger: numeric_state
+    entity_id: sensor.bt_audio_zone_1_battery
+    below: 20
+actions:
+  - action: switch.turn_on
+    target:
+      entity_id: switch.speaker_charger
+```
+
 ## Two speakers playing the same
 
 Each speaker is a separate Snapcast player in Music Assistant, so two speakers play the same music in sync when you
@@ -193,7 +249,7 @@ goes to the speakers that are playing (once per Music Assistant group), otherwis
 
 ⚙ Settings → **Backup and diagnostics**:
 
-- **Export settings** saves a JSON file with the BT Audio settings and every speaker (zone): its name, adapter and
+- **Export settings** saves a JSON file with the BT Audio settings and every speaker (zone): its number, name, adapter and
   speaker, volume mode, idle mode, latency offset and the snapclient id that keeps the same Music Assistant player.
   The Music Assistant token and **API access from the local network** are never in the file.
 - **Import settings** replaces all zones and settings with the file's, after a confirmation. The token and local
@@ -263,6 +319,9 @@ the Music Assistant players with their ids.
 **The player has the wrong name.** BT Audio sets it through the Snapserver control port (`1705`), so the Snapcast
 dot must be green. Change it in the speaker settings → **Name in Music Assistant**. A name changed in Music
 Assistant itself wins.
+
+**No zone entities in Home Assistant.** ⚙ Settings → **Home Assistant** shows why. "No MQTT broker found": install the
+Mosquitto broker add-on. Connected, but no devices: add the MQTT integration in Settings → Devices & services.
 
 **The speaker buttons do not move the Music Assistant slider.** The card says "software volume": the speaker does
 not report its volume (no AVRCP Absolute Volume), so the two cannot be synchronised. Hardware mode also needs the

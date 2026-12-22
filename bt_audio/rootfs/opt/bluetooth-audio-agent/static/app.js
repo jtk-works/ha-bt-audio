@@ -324,6 +324,7 @@ function speakerCard(item) {
   const adapterId = z ? z.adapter_id : d.adapter_id;
   const mac = z ? z.device_mac : d.mac;
   const alias = d && z && z.name ? `<span>${esc(d.alias || d.name)}</span> · ` : '';
+  const number = z && z.number ? `<span class="badge" title="${esc(t('zone.number_hint'))}">${esc(t('badge.zone', { number: z.number }))}</span>` : '';
   const sub = `${alias}<span class="mono">${esc(mac)} · ${esc(adapterId)}</span>`;
   const menu = [];
   if (z) menu.push(`<button data-action="zone-settings">${esc(t('menu.settings'))}</button>`);
@@ -372,7 +373,7 @@ function speakerCard(item) {
       <div class="menu-wrap"><button class="icon-btn" data-action="menu" title="${esc(t('menu.more'))}">⋮</button>
         ${openMenu === item.key ? `<div class="menu">${menu.join('')}</div>` : ''}</div>
     </div>
-    <div class="badges">${deviceBadges(d)}</div>
+    <div class="badges">${number}${deviceBadges(d)}</div>
     ${d && d.connected && adapterShared(adapterId) ? `<div class="note">${esc(t('card.adapter_shared'))}</div>` : ''}
     ${player}
     ${d && d.connected ? `<div class="row"><button class="secondary" data-action="test-sound" title="${esc(t('card.test_sound_hint'))}">🔔 ${esc(t('card.test_sound'))}</button></div>` : ''}
@@ -434,12 +435,26 @@ function renderEvents() {
 
 // ------------------------------------------------------------------ forms
 
+// The zone's speaker and the paired speakers without a zone.
+function fillSpeakerSelect(z) {
+  const current = key(z.adapter_id, z.device_mac);
+  const free = speakers().filter((item) => !item.zone || item.key === current);
+  $('zSpeaker').innerHTML = free.map((item) => {
+    const d = item.device;
+    const [adapterId, mac] = item.key.split('|');
+    return `<option value="${esc(item.key)}">${esc(d ? d.alias || d.name : mac)} · ${esc(mac)} · ${esc(adapterId)}</option>`;
+  }).join('');
+  $('zSpeaker').value = current;
+}
+
 function openZoneSettings(zoneId) {
   const z = (S.zones || []).find((x) => x.id === zoneId);
   if (!z) return;
   const s = S.settings || {};
   $('zId').value = z.id;
   $('zoneTitle').textContent = t('zone.title_named', { name: z.player_name || z.name });
+  $('zNumber').value = z.number || '';
+  fillSpeakerSelect(z);
   $('zName').value = z.name || '';
   $('zMaName').value = z.ma_name || '';
   updateMaNamePlaceholder();
@@ -473,9 +488,10 @@ function updateMaNamePlaceholder() {
 
 async function saveZone() {
   const z = S.zones.find((x) => x.id === $('zId').value);
+  const [adapterId, mac] = $('zSpeaker').value.split('|');
   const body = {
-    name: $('zName').value, ma_name: $('zMaName').value, enabled: $('zEnabled').checked,
-    adapter_id: z.adapter_id, device_mac: z.device_mac,
+    number: numOrNull($('zNumber').value), name: $('zName').value, ma_name: $('zMaName').value, enabled: $('zEnabled').checked,
+    adapter_id: adapterId, device_mac: mac,
     snapserver_host: $('zHost').value.trim() || null, snapserver_port: numOrNull($('zPort').value),
     music_assistant_player_id: $('zMaId').value.trim() || null,
     audio_backend: z.audio_backend, audio_device: z.audio_device, snapclient_policy: $('zPolicy').value,
@@ -495,6 +511,15 @@ async function deleteZone() {
   toast(t('zone.deleted'));
 }
 
+function haEntitiesState() {
+  const ha = (S.services || {}).ha_mqtt || {};
+  if ((S.settings || {}).ha_entities === false) return '';
+  if (ha.state === 'connected') return `<span class="good">${esc(t('settings.ha_connected'))}</span>`;
+  if (ha.state === 'no_broker') return esc(t('settings.ha_no_broker'));
+  if (ha.state === 'error') return `<span class="bad">✕ ${esc(t('settings.ha_error', { error: ha.error }))}</span>`;
+  return '';
+}
+
 function openSettings() {
   const s = S.settings || {};
   renderLanguageSelect();
@@ -511,6 +536,8 @@ function openSettings() {
   $('sSignal').value = s.signal_unit || 'percent';
   $('sSingle').checked = s.single_device_per_adapter !== false;
   $('sAllowLan').checked = !!s.allow_lan_api;
+  $('sHaEntities').checked = s.ha_entities !== false;
+  $('sHaState').innerHTML = haEntitiesState();
   // GitHub issue forms fill a field from the query parameter with its id (bug_report.yml: version).
   $('sReport').href = `https://github.com/jtk-works/ha-bt-audio/issues/new?template=bug_report.yml&version=${encodeURIComponent(S.version || '')}`;
   const ma = (S.services || {}).music_assistant || {};
@@ -533,7 +560,8 @@ async function saveSettings(extra = {}) {
     player_name_suffix: $('sSuffix').value.trim(),
     reconnect_interval: numOrNull($('sReconnect').value), scan_seconds: numOrNull($('sScan').value),
     resume_after_ma_restart: $('sResume').checked, allow_lan_api: $('sAllowLan').checked,
-    signal_unit: $('sSignal').value, single_device_per_adapter: $('sSingle').checked, ...extra,
+    signal_unit: $('sSignal').value, single_device_per_adapter: $('sSingle').checked,
+    ha_entities: $('sHaEntities').checked, ...extra,
   };
   if ($('sMaToken').value.trim()) body.music_assistant_token = $('sMaToken').value.trim();
   await api('/api/v1/settings', json('PUT', body));

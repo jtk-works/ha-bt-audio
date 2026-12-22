@@ -2,6 +2,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 from .models import Adapter, Device, DiscoveryStatus, EventItem, Settings, Zone
+from .numbering import assign_numbers
 
 
 class StateStore:
@@ -13,6 +14,7 @@ class StateStore:
         self.devices = {}
         self.discovered = {}
         self.zones = {}
+        self.mqtt_numbers = []  # zone numbers with entities published to Home Assistant (ha_mqtt.py)
         self.discovery = DiscoveryStatus()
         self.events = []
         self.remove_armed = {}
@@ -33,6 +35,8 @@ class StateStore:
             for x in d.get('zones', []):
                 z = Zone(**x)
                 self.zones[z.id] = z
+            assign_numbers(self.zones.values())  # zones from versions before 4.6.1 have none
+            self.mqtt_numbers = [int(n) for n in d.get('mqtt_numbers', [])]
         except Exception as exc:
             self.events.append(
                 EventItem(
@@ -52,6 +56,7 @@ class StateStore:
             'adapters': [x.model_dump() for x in self.adapters.values()],
             'devices': [x.model_dump() for x in self.devices.values()],
             'zones': [x.model_dump() for x in self.zones.values()],
+            'mqtt_numbers': self.mqtt_numbers,
         }
         tmp.write_text(json.dumps(d, ensure_ascii=False, indent=2, default=str), 'utf-8')
         tmp.replace(self.path)

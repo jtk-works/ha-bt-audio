@@ -51,6 +51,12 @@
     <div class="modal">
       <div class="modal-head"><h3 id="zoneTitle" data-i18n="zone.title">Speaker settings</h3><button class="icon-btn" data-action="close" data-i18n-title="common.close">✕</button></div>
       <input type="hidden" id="zId">
+      <label for="zNumber" data-i18n="zone.number">Zone number</label>
+      <input id="zNumber" type="number" min="1" max="99">
+      <div class="hint" data-i18n="zone.number_hint"></div>
+      <label for="zSpeaker" data-i18n="zone.speaker">Speaker</label>
+      <select id="zSpeaker"></select>
+      <div class="hint" data-i18n="zone.speaker_hint"></div>
       <label for="zName" data-i18n="zone.name">Zone name</label>
       <input id="zName" data-i18n-placeholder="zone.name_placeholder">
       <label for="zMaName" data-i18n="zone.ma_name">Name in Music Assistant</label>
@@ -144,6 +150,11 @@
       <label class="check"><input type="checkbox" id="sResume"> <span data-i18n="settings.resume">Resume playback</span></label>
       <label class="check"><input type="checkbox" id="sSingle"> <span data-i18n="settings.single_device">One audio device per adapter (recommended)</span></label>
       <div class="hint" data-i18n="settings.single_device_hint"></div>
+
+      <h4>Home Assistant</h4>
+      <label class="check"><input type="checkbox" id="sHaEntities"> <span data-i18n="settings.ha_entities">Zones as Home Assistant entities (MQTT)</span></label>
+      <div class="hint" data-i18n="settings.ha_entities_hint"></div>
+      <div id="sHaState" class="hint"></div>
 
       <h4 data-i18n="settings.security">Security</h4>
       <label class="check"><input type="checkbox" id="sAllowLan"> <span data-i18n="settings.allow_lan">API access from the local network</span></label>

@@ -1,5 +1,17 @@
 # Changelog
 
+## 4.6.1
+
+- **Zones in Home Assistant.** Every zone now has a number and is a device in Home Assistant: play/pause, next track,
+  volume, battery, speaker connected and speaker released. Automations use the number
+  (`switch.bt_audio_zone_1_playback`), so renaming the zone or replacing its speaker does not break them. It needs the
+  Mosquitto broker add-on and the MQTT integration; BT Audio finds the broker by itself. The battery appears only for
+  speakers that report it. Examples are in the Documentation tab.
+- **Zone number** in the speaker settings: change it by hand, for example after a reinstall. A number another zone has
+  is swapped with it. **Export settings** saves it.
+- **Replace a zone's speaker.** Speaker settings → **Speaker** switches the zone to another paired speaker and keeps
+  its number, name and Music Assistant player.
+
 ## 4.6.0
 
 - **Give the speaker to a phone.** **⋮ → Release for an hour** or **Release until I take it back** disconnects the

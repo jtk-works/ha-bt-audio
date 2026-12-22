@@ -22,7 +22,7 @@ the WebSocket `/ws` (`{"type": "status", "data": …}` every ~3 s and after ever
 | GET | `/snapserver/test?host=&port=` | TCP test |
 | GET | `/music-assistant/test` | Music Assistant connection and player matching |
 | GET/POST | `/zones` | zones; POST needs a paired speaker, `name` is optional; 409 `adapter_busy` when the adapter already has an enabled zone and `single_device_per_adapter` is on; 409 `name_taken` when another zone has the same player name |
-| PUT/DELETE | `/zones/{id}` | edit (`name`, `ma_name`, `enabled`, `idle_mode`: `keep_awake`/`sleep_after`/`sleep`, `idle_minutes`: 1–480 for `sleep_after`, `latency_ms`: 0–1000 or `null`, …) / delete the zone (the pairing stays) |
+| PUT/DELETE | `/zones/{id}` | edit (`number`: 1–99, swapped when taken, omitted = unchanged; `adapter_id` + `device_mac`: replace the speaker, 409 `speaker_in_use`; `name`, `ma_name`, `enabled`, `idle_mode`: `keep_awake`/`sleep_after`/`sleep`, `idle_minutes`: 1–480 for `sleep_after`, `latency_ms`: 0–1000 or `null`, …) / delete the zone (the pairing stays) |
 | POST | `/zones/{id}/repair` | restart the zone |
 | POST | `/zones/{id}/release[?minutes=60]` | give the speaker away: disconnect it and do not reconnect for `minutes` (1–1440), or until `take-back`; 409 `zone_disabled` |
 | POST | `/zones/{id}/take-back` | end the release and connect the speaker (`/repair` and `/devices/{mac}/connect` do that too) |
@@ -48,6 +48,13 @@ placeholders. Request validation errors keep FastAPI's usual format (`detail` is
 
 Entries in `status.events` and the event log carry `level`, `type`, an English `message`, an optional `zone_id`,
 `data`, and `code` (translated by the panel as `events.<code>`). Entries written by older versions have no `code`.
+
+## Home Assistant entities (MQTT)
+
+With `ha_entities` on (the default) and an MQTT broker from the Supervisor, every zone is published by its `number`:
+`bt_audio/zone/<n>/state` (retained JSON), commands on `bt_audio/zone/<n>/{playback,next,volume,released}/set`
+(`ON`/`OFF`, `PRESS`, `0`–`100`, `ON`/`OFF`), and `bt_audio/status` (`online`/`offline`). `status.services.ha_mqtt.state`
+is `off`, `connecting`, `connected`, `no_broker` or `error`. `status.zones[].number` is the zone number.
 
 ## Player name
 

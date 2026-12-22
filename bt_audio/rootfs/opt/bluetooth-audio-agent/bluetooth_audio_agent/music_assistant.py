@@ -90,6 +90,7 @@ class MusicAssistantClient:
         self.on_connected: list = []  # async callbacks()
         self.on_disconnected: list = []  # async callbacks()
         self.on_core_state: list = []  # async callbacks(status)
+        self.on_player_changed: list = []  # callbacks()
         self._ws = None
         self._pending: dict[str, asyncio.Future] = {}
         self._partial: dict[str, list] = {}
@@ -223,6 +224,8 @@ class MusicAssistantClient:
     async def _handle_event(self, event, object_id, data):
         if event in ('player_added', 'player_updated') and isinstance(data, dict) and data.get('player_id'):
             self.players[data['player_id']] = data
+            for changed in self.on_player_changed:
+                changed()
         elif event == 'player_removed' and object_id:
             self.players.pop(object_id, None)
         elif event == 'core_state_updated':

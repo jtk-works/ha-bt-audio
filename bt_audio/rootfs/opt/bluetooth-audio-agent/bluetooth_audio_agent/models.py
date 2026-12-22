@@ -114,6 +114,7 @@ class Zone(BaseModel):
     id: str = Field(default_factory=lambda: str(uuid4()))
     name: str = ''  # empty = unnamed zone; the MA player is then "BT Audio", "BT Audio 2"… (naming.py)
     ma_name: Optional[str] = None  # player name in Music Assistant; None/empty = automatic
+    number: Optional[int] = None  # 1, 2…: Home Assistant entities belong to it (numbering.py); set for every zone
     created_at: str = Field(default_factory=now_iso)  # order of the automatic names "BT Audio N"
     enabled: bool = True
     adapter_id: str
@@ -137,6 +138,7 @@ class Zone(BaseModel):
     streaming: bool = False
     playback_state: str = 'idle'
     volume: Optional[int] = None
+    battery_seen: bool = False  # a speaker of this zone reported its battery: the zone has a battery entity
     music_assistant_available: bool = False
     retry_count: int = 0
     # Released ("give the speaker away"): not connected until taken back, or until released_until (epoch seconds).
@@ -171,6 +173,7 @@ class Settings(BaseModel):
     player_name_suffix: str = 'BT'  # "Kitchen BT"; empty = zone name only
     allow_lan_api: bool = False  # API/panel from the LAN without a login (access.py); default: HA Ingress only
     signal_unit: Literal['percent', 'db', 'label'] = 'percent'  # how the panel shows signal strength
+    ha_entities: bool = True  # zones as Home Assistant entities over MQTT (ha_mqtt.py)
     single_device_per_adapter: bool = True  # a second audio device on an adapter is refused / disconnected
 
     def public(self) -> dict:
@@ -195,6 +198,7 @@ class SettingsUpdate(BaseModel):
     allow_lan_api: Optional[bool] = None
     signal_unit: Optional[Literal['percent', 'db', 'label']] = None
     single_device_per_adapter: Optional[bool] = None
+    ha_entities: Optional[bool] = None
 
 
 class DiscoveryStatus(BaseModel):
@@ -222,6 +226,7 @@ class EventItem(BaseModel):
 
 class ZoneCreate(BaseModel):
     name: str = ''
+    number: Optional[int] = Field(None, ge=1, le=99)  # None = the lowest free one (new zone) / unchanged (edit)
     ma_name: Optional[str] = None
     enabled: bool = True
     adapter_id: str

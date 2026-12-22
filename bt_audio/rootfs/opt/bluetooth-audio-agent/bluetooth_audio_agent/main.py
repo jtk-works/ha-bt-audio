@@ -35,7 +35,9 @@ from .snapcast_control import SnapcastControl
 from .volume_sync import VolumeSync
 from .access import IngressOnly
 from .avrcp_player import decide
+from .ha_mqtt import HaMqtt
 from .keep_awake import KeepAwake
+from .numbering import assign_numbers, set_number
 from .chime import Chime, ChimeError
 
 app = FastAPI(title='BT Audio', version=__version__)
@@ -88,6 +90,7 @@ chime = Chime(audio)
 
 
 async def broadcast():
+    ha_mqtt.changed()
     data = status()
     for ws in list(clients):
         try:
@@ -212,6 +215,68 @@ async def avrcp_to_zone(adapter, z, p, command):
         player = bluez.media_players.get(adapter)
         if player:
             player.set_playing(adapter_playing(adapter))
+
+
+def ha_zones():
+    """What Home Assistant shows, by zone number (ha_mqtt.HaMqtt)."""
+    out = {}
+    for z in store.zones.values():
+        d = store.get(z.adapter_id, z.device_mac)
+        p = ma.match(z)
+        connected = bool(d and d.connected)
+        battery = d.battery if connected else None
+        out[z.number] = {
+            'name': z.name,
+            'battery': z.battery_seen,
+            'state': {
+                'playing': bool(p) and player_state(p) == 'playing',
+                'volume': z.volume,
+                'battery': battery,
+                'connected': connected,
+                'released': z.manual_disconnect,
+                'available': {
+                    'playback': z.enabled and bool(p),
+                    'next': z.enabled and bool(p),
+                    'volume': z.enabled and (bool(p) or snapcast.connected),
+                    'battery': z.enabled and battery is not None,
+                    'connected': z.enabled,
+                    'released': z.enabled,
+                },
+            },
+        }
+    return out
+
+
+async def on_ha_command(number, command, payload):
+    """A command from a Home Assistant entity of zone `number`."""
+    z = next((z for z in store.zones.values() if z.number == number), None)
+    if not z:
+        return
+    try:
+        if command == 'playback':
+            await playback(z.id, 'play' if payload == 'ON' else 'pause')
+        elif command == 'next':
+            await playback(z.id, 'next')
+        elif command == 'volume':
+            await volume(z.id, round(float(payload)))
+        elif command == 'released':
+            await (release_zone(z.id) if payload == 'ON' else take_back_zone(z.id))
+    except Exception as e:  # nobody sees the exception of an MQTT command, so it goes to the events
+        detail = e.detail if isinstance(e, HTTPException) and isinstance(e.detail, dict) else {}
+        store.event(
+            'warning',
+            'mqtt',
+            'A command from Home Assistant failed',
+            code='mqtt.command_failed',
+            zone_id=z.id,
+            command=command,
+            error=detail.get('message') or str(e) or type(e).__name__,
+        )
+    await broadcast()  # also after a failure: the entity goes back to the real state
+
+
+ha_mqtt = HaMqtt(store, ha_zones, on_ha_command)
+ma.on_player_changed.append(ha_mqtt.changed)  # play/pause shows in Home Assistant at once, not at the next tick
 
 
 bluez.on_connection.append(_track_connection)
@@ -462,6 +527,7 @@ def status():
                 'server_version': ma.server_info.get('server_version'),
             },
             'snapcast_control': {'connected': snapcast.connected, 'error': snapcast.last_error},
+            'ha_mqtt': ha_mqtt.public(),
         },
     }
 
@@ -543,7 +609,14 @@ async def discovery_loop(seconds, adapter_id):
             await broadcast()
 
 
-MONITOR_FIELDS = ('streaming', 'playback_state', 'music_assistant_available', 'music_assistant_player_id', 'volume')
+MONITOR_FIELDS = (
+    'battery_seen',
+    'streaming',
+    'playback_state',
+    'music_assistant_available',
+    'music_assistant_player_id',
+    'volume',
+)
 monitor_errors = {}
 
 
@@ -645,6 +718,9 @@ async def monitor():
                     z.volume = int(p['volume_level']) if p.get('volume_level') is not None else z.volume
                 else:
                     z.music_assistant_available = False
+                d = store.get(z.adapter_id, z.device_mac)
+                if d and d.connected and d.battery is not None:
+                    z.battery_seen = True
                 resume.observe(z, p)
                 monitor_errors.pop(z.id, None)
                 player = bluez.media_players.get(z.adapter_id)
@@ -706,9 +782,15 @@ async def startup():
     store.save()
     ma.start()
     snapcast.start()
+    ha_mqtt.start()
     for z in store.zones.values():
         supervisors.start(z.id)
     monitor_task = asyncio.create_task(monitor())
+
+
+@app.on_event('shutdown')
+async def shutdown():
+    await ha_mqtt.stop()  # marks the entities as unavailable
 
 
 @app.get('/api/v1/health')
@@ -809,6 +891,7 @@ async def import_config(cfg: ConfigFile):
         if not z.enabled:
             z.state, z.state_reason = ZoneState.DISABLED, 'disabled_by_user'
         store.zones[z.id] = z
+    assign_numbers(store.zones.values())  # files from versions before 4.6.1 have no numbers
     store.save()
     store.event('info', 'settings', 'Settings imported', code='config.imported', zones=len(cfg.zones))
     await refresh_adapters()
@@ -1019,6 +1102,20 @@ async def zones():
     return [x.model_dump() for x in store.zones.values()]
 
 
+def check_speaker(p: ZoneCreate, zid=None):
+    """The zone's speaker: a paired audio device that no other zone uses."""
+    d = store.get(p.adapter_id, p.device_mac)
+    if not d or not is_audio(d):
+        raise api_error(400, 'not_audio', 'No confirmed audio speaker found')
+    if not d.paired:
+        raise api_error(400, 'pair_first', 'Pair the speaker first (＋ Add speaker)')
+    zones = store.zones.values()
+    for z in zones:
+        if z.id != zid and z.adapter_id == p.adapter_id and z.device_mac.upper() == p.device_mac:
+            name = player_name(z, zones, store.settings.player_name_suffix)
+            raise api_error(409, 'speaker_in_use', f'The zone "{name}" already uses this speaker', name=name)
+
+
 @app.post('/api/v1/zones')
 async def create_zone(p: ZoneCreate):
     if p.adapter_id not in store.adapters:
@@ -1026,20 +1123,37 @@ async def create_zone(p: ZoneCreate):
     if p.enabled and adapter_taken(p.adapter_id):
         raise api_error(409, 'adapter_busy', 'The adapter is used by another zone')
     check_name_free(p)
-    d = store.get(p.adapter_id, p.device_mac)
-    if not d or not is_audio(d):
-        raise api_error(400, 'not_audio', 'No confirmed audio speaker found')
-    if not d.paired:
-        raise api_error(400, 'pair_first', 'Pair the speaker first (＋ Add speaker)')
+    check_speaker(p)
     # No connect() here: the zone supervisor connects, so a switched-off speaker does not block creating the zone.
     z = Zone(**p.model_dump(), snapclient_id=new_snapclient_id(p.name))
     store.zones[z.id] = z
+    assign_numbers(store.zones.values())
     store.save()
     await sync_snapcast_clients()
     await refresh_adapters()
     supervisors.start(z.id)
     await broadcast()
     return z
+
+
+async def disconnect_replaced(z):
+    """The zone got another speaker: let the old one go, so it does not take the adapter's bandwidth."""
+    d = store.get(z.adapter_id, z.device_mac)
+    if not d or not d.connected:
+        return
+    try:
+        await bluez.disconnect(z.adapter_id, z.device_mac)
+    except (DBusError, asyncio.TimeoutError, RuntimeError) as e:
+        name = d.alias or d.name
+        store.event(
+            'warning',
+            'adapter',
+            f'Could not disconnect {name} from {z.adapter_id}',
+            code='adapter.extra_disconnect_failed',
+            adapter=z.adapter_id,
+            device=name,
+            error=str(e) or type(e).__name__,
+        )
 
 
 @app.put('/api/v1/zones/{zid}')
@@ -1051,22 +1165,43 @@ async def update_zone(zid: str, p: ZoneCreate):
     if moved_in and adapter_taken(p.adapter_id, exclude_zone=zid):
         raise api_error(409, 'adapter_busy', 'The adapter is used by another zone')
     check_name_free(p, zid)
+    replaced = (p.adapter_id, p.device_mac) != (old.adapter_id, old.device_mac.upper())
+    if replaced:
+        check_speaker(p, zid)
     await supervisors.stop(zid)
+    if replaced:
+        await keep_awake.stop(zid)
+        await disconnect_replaced(old)
+    released = p.enabled and not replaced and old.manual_disconnect
     z = Zone(
-        **p.model_dump(),
+        **p.model_dump(exclude={'number'}),
         id=zid,
         snapclient_id=old.snapclient_id,
         ma_was_playing=old.ma_was_playing,
         ma_snapshot_at=old.ma_snapshot_at,
         created_at=old.created_at,
-        effective_volume_mode=old.effective_volume_mode if old.volume_mode == p.volume_mode else None,
-        manual_disconnect=p.enabled and old.manual_disconnect,
-        released_until=old.released_until if p.enabled else None,
+        effective_volume_mode=old.effective_volume_mode if old.volume_mode == p.volume_mode and not replaced else None,
+        manual_disconnect=released,
+        released_until=old.released_until if released else None,
+        number=old.number,
+        battery_seen=old.battery_seen,
     )
     if not z.enabled:
         z.state, z.state_reason = ZoneState.DISABLED, 'disabled_by_user'
     store.zones[zid] = z
+    if p.number:
+        set_number(store.zones.values(), z, p.number)
     store.save()
+    if replaced:
+        d = store.get(z.adapter_id, z.device_mac)
+        store.event(
+            'info',
+            'zone',
+            'The zone has another speaker',
+            code='zone.speaker_replaced',
+            zone_id=zid,
+            name=d.alias or d.name,
+        )
     await sync_snapcast_clients()
     supervisors.start(zid)
     await refresh_adapters()
