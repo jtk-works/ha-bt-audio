@@ -17,6 +17,7 @@ the WebSocket `/ws` (`{"type": "status", "data": …}` every ~3 s and after ever
 | DELETE | `/discovery/sessions/{session_id}` | stop the scan |
 | POST | `/devices/{mac}/pair?adapter_id=hci1` | pair, trust and try to connect (`connected: false` when the adapter already serves another audio device) |
 | POST | `/devices/{mac}/connect`, `/disconnect` `?adapter_id=` | connect / disconnect (connect: 409 `adapter_in_use` while `single_device_per_adapter` is on) |
+| POST | `/devices/{mac}/test-sound?adapter_id=` | play three notes on a connected speaker, without Music Assistant (409 `speaker_not_connected`, 502 `test_sound_failed`) |
 | POST | `/devices/{mac}/forget/arm`, `/forget/confirm?remove_zone=true` | forget (two steps; 409 when the speaker has a zone) |
 | GET | `/snapserver/test?host=&port=` | TCP test |
 | GET | `/music-assistant/test` | Music Assistant connection and player matching |

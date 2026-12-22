@@ -18,6 +18,7 @@ from .models import (
     ConfigFile,
     DiscoveryStatus,
     SettingsUpdate,
+    VolumeMode,
     Zone,
     ZoneConfig,
     ZoneCreate,
@@ -35,6 +36,7 @@ from .volume_sync import VolumeSync
 from .access import IngressOnly
 from .avrcp_player import decide
 from .keep_awake import KeepAwake
+from .chime import Chime, ChimeError
 
 app = FastAPI(title='BT Audio', version=__version__)
 STATIC_DIR = Path(__file__).resolve().parent.parent / 'static'
@@ -82,6 +84,7 @@ snapcast = SnapcastControl(store, snapcast_control_address, _snapcast_volume)
 volume_sync = VolumeSync(store, audio, snapcast)
 resume = PlaybackResume(store, ma)
 keep_awake = KeepAwake(store, audio)
+chime = Chime(audio)
 
 
 async def broadcast():
@@ -943,6 +946,36 @@ async def connect_device(mac: str, adapter_id: str):
 async def disconnect_device(mac: str, adapter_id: str):
     await bluez.disconnect(adapter_id, mac)
     await broadcast()
+    return {'ok': True}
+
+
+@app.post('/api/v1/devices/{mac}/test-sound')
+async def play_test_sound(mac: str, adapter_id: str):
+    """Three notes straight on the speaker, without Music Assistant and Snapcast; it needs no zone."""
+    d = store.get(adapter_id, mac)
+    sink = None
+    if d and d.connected:
+        sink = 'mock' if bluez.mock else await audio.sink_for(mac)
+    if not sink:
+        raise api_error(409, 'speaker_not_connected', 'The speaker is not connected')
+    z = next((z for z in store.zones.values() if z.adapter_id == adapter_id and z.device_mac == mac.upper()), None)
+    # Software volume scales only snapclient's stream (the sink stays at 100%), so apply the zone's volume here too.
+    percent = z.volume if z and z.effective_volume_mode == VolumeMode.SOFTWARE else None
+    if bluez.mock:
+        return {'ok': True}
+    try:
+        await chime.play(sink, percent)
+    except ChimeError as e:
+        store.event(
+            'warning',
+            'audio',
+            'Test sound failed',
+            code='audio.test_sound_failed',
+            zone_id=z.id if z else None,
+            sink=sink,
+            error=str(e),
+        )
+        raise api_error(502, 'test_sound_failed', f'Test sound failed: {e}', error=str(e)) from e
     return {'ok': True}
 
 

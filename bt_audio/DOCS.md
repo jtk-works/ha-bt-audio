@@ -129,6 +129,18 @@ the music stops, and then the speaker's own timer may switch it off, usually ano
 starts again whenever music plays and when the speaker is switched on. **Let the speaker sleep** skips the wait. If a
 speaker still switches itself off, report it with the **Events** log: some speakers may ignore such a low tone.
 
+## Test sound
+
+**🔔 Test sound** on the card of a connected speaker plays three short notes straight on that speaker, without Music
+Assistant and Snapcast. Use it to see which speaker a card belongs to, for example after replacing one, and to find
+where a problem is:
+
+- You hear the notes, but no music: Bluetooth and Home Assistant's audio work; check Music Assistant and Snapserver.
+- You hear nothing: check the volume on the speaker itself, then the **Events** log.
+
+With hardware volume the notes play at the speaker's current volume, with software volume at the zone's volume but not
+below 30%.
+
 ## Giving the speaker to a phone
 
 BT Audio connects to a zone's speaker again whenever it disconnects, so a phone cannot take it over. To play on the

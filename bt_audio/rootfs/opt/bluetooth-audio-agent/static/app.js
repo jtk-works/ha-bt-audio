@@ -375,6 +375,7 @@ function speakerCard(item) {
     <div class="badges">${deviceBadges(d)}</div>
     ${d && d.connected && adapterShared(adapterId) ? `<div class="note">${esc(t('card.adapter_shared'))}</div>` : ''}
     ${player}
+    ${d && d.connected ? `<div class="row"><button class="secondary" data-action="test-sound" title="${esc(t('card.test_sound_hint'))}">🔔 ${esc(t('card.test_sound'))}</button></div>` : ''}
   </div>`;
 }
 
@@ -624,6 +625,10 @@ const actions = {
   connect: (el, card) => api(`/api/v1/devices/${encodeURIComponent(card.dataset.mac)}/connect?adapter_id=${card.dataset.adapter}`, { method: 'POST' }),
   disconnect: (el, card) => api(`/api/v1/devices/${encodeURIComponent(card.dataset.mac)}/disconnect?adapter_id=${card.dataset.adapter}`, { method: 'POST' }),
   repair: async (el, card) => { await api(`/api/v1/zones/${card.dataset.zone}/repair`, { method: 'POST' }); toast(t('repair.done')); },
+  'test-sound': async (el, card) => {
+    toast(t('card.test_sound_playing'));
+    await api(`/api/v1/devices/${encodeURIComponent(card.dataset.mac)}/test-sound?adapter_id=${card.dataset.adapter}`, { method: 'POST' });
+  },
   release: async (el, card) => { await api(`/api/v1/zones/${card.dataset.zone}/release`, { method: 'POST' }); toast(t('release.done')); },
   'release-hour': async (el, card) => { await api(`/api/v1/zones/${card.dataset.zone}/release?minutes=60`, { method: 'POST' }); toast(t('release.done')); },
   'take-back': (el, card) => api(`/api/v1/zones/${card.dataset.zone}/take-back`, { method: 'POST' }),
