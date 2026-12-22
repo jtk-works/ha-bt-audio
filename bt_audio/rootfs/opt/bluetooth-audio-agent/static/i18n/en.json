@@ -108,6 +108,8 @@
   "zone.policy_available": "Only while the speaker is connected",
   "zone.idle": "When playback stops",
   "zone.idle_keep": "Keep the speaker on (recommended)",
+  "zone.idle_after": "Let the speaker sleep after a set time",
+  "zone.idle_minutes": "Keep on after the music (minutes)",
   "zone.idle_sleep": "Let the speaker sleep",
   "zone.idle_hint": "Keep on: BT Audio plays an inaudible tone, so the speaker does not switch itself off between songs. Sleep: the speaker’s own timer switches it off after a while without music.",
   "zone.advanced": "Advanced",

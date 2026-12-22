@@ -69,7 +69,7 @@ Open them from the speaker card: **⋮ → ⚙ Settings**.
 | Zone enabled | Off = no snapclient and no automatic connection; the speaker stays paired. |
 | Volume | See [Volume modes](#volume-modes). |
 | Snapclient | **Always** (default): the player stays in Music Assistant and plays as soon as the speaker is switched on. **Only while the speaker is connected**: the player is unavailable in Music Assistant while the speaker is off. |
-| When playback stops | **Keep the speaker on** (default) or **Let the speaker sleep**. See [Keeping the speaker on](#keeping-the-speaker-on). |
+| When playback stops | **Keep the speaker on** (default), **Let the speaker sleep after a set time** (20 minutes unless you change it) or **Let the speaker sleep**. See [Keeping the speaker on](#keeping-the-speaker-on). |
 | Advanced | A different Snapserver for this zone, a manual Music Assistant player id (for example a group), and the latency offset (see [Two speakers playing the same](#two-speakers-playing-the-same)). |
 
 **Delete zone** removes only the player; the speaker stays paired. **Forget speaker** removes the pairing.
@@ -122,8 +122,12 @@ next song is not cut off.
 
 The card shows the stream state next to the codec: **stream active** the whole time with the speaker kept on, and
 **stream idle** a few seconds after the music stops with **Let the speaker sleep**. A battery speaker kept on uses its
-battery as if it were playing quietly; choose **Let the speaker sleep** when battery life matters more. If a speaker
-still switches itself off, report it with the **Events** log: some speakers may ignore such a low tone.
+battery as if it were playing quietly.
+
+For a battery speaker choose **Let the speaker sleep after a set time**: BT Audio keeps it on for 20 minutes (1–480) after
+the music stops, and then the speaker's own timer may switch it off, usually another 5–20 minutes later. The countdown
+starts again whenever music plays and when the speaker is switched on. **Let the speaker sleep** skips the wait. If a
+speaker still switches itself off, report it with the **Events** log: some speakers may ignore such a low tone.
 
 ## Giving the speaker to a phone
 

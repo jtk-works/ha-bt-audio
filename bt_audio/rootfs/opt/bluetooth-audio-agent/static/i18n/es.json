@@ -108,6 +108,8 @@
   "zone.policy_available": "Solo cuando el altavoz está conectado",
   "zone.idle": "Cuando termina la reproducción",
   "zone.idle_keep": "Mantener el altavoz encendido (recomendado)",
+  "zone.idle_after": "Dejar que el altavoz se suspenda tras un tiempo",
+  "zone.idle_minutes": "Mantener encendido después de la música (minutos)",
   "zone.idle_sleep": "Dejar que el altavoz se suspenda",
   "zone.idle_hint": "Encendido: BT Audio reproduce un tono inaudible para que el altavoz no se apague solo entre canciones. Suspender: el temporizador del propio altavoz lo apaga tras un rato sin música.",
   "zone.advanced": "Avanzado",

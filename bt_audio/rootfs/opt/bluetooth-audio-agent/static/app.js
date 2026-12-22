@@ -445,7 +445,9 @@ function openZoneSettings(zoneId) {
   $('zEnabled').checked = z.enabled;
   $('zVolume').value = z.volume_mode || 'auto';
   $('zPolicy').value = z.snapclient_policy === 'when_speaker_available' ? 'when_speaker_available' : 'always';
-  $('zIdle').value = z.idle_mode === 'sleep' ? 'sleep' : 'keep_awake';
+  $('zIdle').value = ['sleep', 'sleep_after'].includes(z.idle_mode) ? z.idle_mode : 'keep_awake';
+  $('zIdleMinutes').value = z.idle_minutes ?? 20;
+  updateIdleMinutes();
   $('zHost').value = z.snapserver_host || '';
   $('zHost').placeholder = s.snapserver_host || '';
   $('zPort').value = z.snapserver_port || '';
@@ -454,6 +456,10 @@ function openZoneSettings(zoneId) {
   $('zLatency').value = z.latency_ms ?? '';
   $('zTest').textContent = '';
   show('zoneModal');
+}
+
+function updateIdleMinutes() {
+  $('zIdleAfter').hidden = $('zIdle').value !== 'sleep_after';
 }
 
 function updateMaNamePlaceholder() {
@@ -473,7 +479,7 @@ async function saveZone() {
     music_assistant_player_id: $('zMaId').value.trim() || null,
     audio_backend: z.audio_backend, audio_device: z.audio_device, snapclient_policy: $('zPolicy').value,
     loss_mode: z.loss_mode, pause_group: z.pause_group, volume_mode: $('zVolume').value,
-    idle_mode: $('zIdle').value, latency_ms: numOrNull($('zLatency').value),
+    idle_mode: $('zIdle').value, idle_minutes: numOrNull($('zIdleMinutes').value) ?? 20, latency_ms: numOrNull($('zLatency').value),
   };
   await api('/api/v1/zones/' + z.id, json('PUT', body));
   closeModals();
@@ -671,6 +677,7 @@ document.addEventListener('input', (e) => {
 });
 document.addEventListener('change', async (e) => {
   if (e.target.id === 'addAdapter') { addAdapter = e.target.value; renderAddModal(); return; }
+  if (e.target.id === 'zIdle') { updateIdleMinutes(); return; }
   if (e.target.id === 'evFilter') { renderEvents(); return; }
   if (e.target.id === 'sLang') { await changeLanguage(e.target.value); return; }
   if (e.target.id === 'sImportFile') { await importConfig(e.target); return; }

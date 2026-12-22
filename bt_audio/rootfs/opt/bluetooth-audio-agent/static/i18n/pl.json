@@ -108,6 +108,8 @@
   "zone.policy_available": "Tylko gdy głośnik jest połączony",
   "zone.idle": "Po zakończeniu odtwarzania",
   "zone.idle_keep": "Utrzymuj głośnik włączony (zalecane)",
+  "zone.idle_after": "Pozwól głośnikowi się uśpić po ustawionym czasie",
+  "zone.idle_minutes": "Zostaw włączony po muzyce (minuty)",
   "zone.idle_sleep": "Pozwól głośnikowi się uśpić",
   "zone.idle_hint": "Włączony: BT Audio odtwarza niesłyszalny ton, więc głośnik nie wyłącza się sam między utworami. Uśpienie: własny wyłącznik czasowy głośnika wyłącza go po chwili bez muzyki.",
   "zone.advanced": "Zaawansowane",

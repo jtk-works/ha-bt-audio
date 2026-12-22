@@ -108,6 +108,8 @@
   "zone.policy_available": "Solo quando l’altoparlante è connesso",
   "zone.idle": "Quando la riproduzione si ferma",
   "zone.idle_keep": "Mantieni acceso l’altoparlante (consigliato)",
+  "zone.idle_after": "Lascia andare l’altoparlante in standby dopo un tempo impostato",
+  "zone.idle_minutes": "Mantieni acceso dopo la musica (minuti)",
   "zone.idle_sleep": "Lascia andare l’altoparlante in standby",
   "zone.idle_hint": "Acceso: BT Audio riproduce un tono non udibile, così l’altoparlante non si spegne da solo tra un brano e l’altro. Standby: il timer dell’altoparlante lo spegne dopo un po’ senza musica.",
   "zone.advanced": "Avanzate",

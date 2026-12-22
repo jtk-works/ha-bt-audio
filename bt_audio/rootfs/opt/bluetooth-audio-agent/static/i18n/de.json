@@ -108,6 +108,8 @@
   "zone.policy_available": "Nur wenn der Lautsprecher verbunden ist",
   "zone.idle": "Wenn die Wiedergabe endet",
   "zone.idle_keep": "Lautsprecher eingeschaltet lassen (empfohlen)",
+  "zone.idle_after": "Lautsprecher nach einer festgelegten Zeit schlafen lassen",
+  "zone.idle_minutes": "Nach der Musik eingeschaltet lassen (Minuten)",
   "zone.idle_sleep": "Lautsprecher schlafen lassen",
   "zone.idle_hint": "Eingeschaltet: BT Audio spielt einen unhörbaren Ton, damit sich der Lautsprecher zwischen den Titeln nicht selbst ausschaltet. Schlafen: Der eigene Timer des Lautsprechers schaltet ihn nach einer Weile ohne Musik aus.",
   "zone.advanced": "Erweitert",

@@ -108,6 +108,8 @@
   "zone.policy_available": "Doar când boxa este conectată",
   "zone.idle": "Când redarea se oprește",
   "zone.idle_keep": "Păstrează boxa pornită (recomandat)",
+  "zone.idle_after": "Lasă boxa să intre în repaus după un timp setat",
+  "zone.idle_minutes": "Păstrează pornită după muzică (minute)",
   "zone.idle_sleep": "Lasă boxa să intre în repaus",
   "zone.idle_hint": "Pornită: BT Audio redă un ton inaudibil, astfel încât boxa nu se oprește singură între melodii. Repaus: temporizatorul propriu al boxei o oprește după un timp fără muzică.",
   "zone.advanced": "Avansat",

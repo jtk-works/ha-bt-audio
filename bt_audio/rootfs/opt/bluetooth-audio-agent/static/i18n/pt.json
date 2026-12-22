@@ -108,6 +108,8 @@
   "zone.policy_available": "Só quando a coluna está ligada",
   "zone.idle": "Quando a reprodução para",
   "zone.idle_keep": "Manter a coluna ligada (recomendado)",
+  "zone.idle_after": "Deixar a coluna adormecer após um tempo definido",
+  "zone.idle_minutes": "Manter ligada depois da música (minutos)",
   "zone.idle_sleep": "Deixar a coluna adormecer",
   "zone.idle_hint": "Ligada: o BT Audio reproduz um tom inaudível, para que a coluna não se desligue sozinha entre músicas. Adormecer: o temporizador da própria coluna desliga-a após algum tempo sem música.",
   "zone.advanced": "Avançado",

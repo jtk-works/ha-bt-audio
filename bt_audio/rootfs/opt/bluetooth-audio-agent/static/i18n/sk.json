@@ -108,6 +108,8 @@
   "zone.policy_available": "Len keď je reproduktor pripojený",
   "zone.idle": "Po skončení prehrávania",
   "zone.idle_keep": "Nechať reproduktor zapnutý (odporúčané)",
+  "zone.idle_after": "Nechať reproduktor zaspať po nastavenom čase",
+  "zone.idle_minutes": "Nechať zapnutý po hudbe (minúty)",
   "zone.idle_sleep": "Nechať reproduktor zaspať",
   "zone.idle_hint": "Zapnutý: BT Audio prehráva nepočuteľný tón, takže sa reproduktor medzi skladbami sám nevypne. Zaspať: vlastný časovač reproduktora ho po chvíli bez hudby vypne.",
   "zone.advanced": "Pokročilé",

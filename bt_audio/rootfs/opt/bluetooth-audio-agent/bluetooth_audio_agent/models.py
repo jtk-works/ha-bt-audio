@@ -57,6 +57,7 @@ class VolumeMode(str, Enum):
 
 class IdleMode(str, Enum):
     KEEP_AWAKE = 'keep_awake'  # inaudible stream keeps the sink and the speaker on (keep_awake.py)
+    SLEEP_AFTER = 'sleep_after'  # like KEEP_AWAKE for `idle_minutes` after the music, then like SLEEP
     SLEEP = 'sleep'  # the sink suspends when idle and the speaker's own timer switches it off
 
 
@@ -144,6 +145,7 @@ class Zone(BaseModel):
     updated_at: str = Field(default_factory=now_iso)
     volume_mode: VolumeMode = VolumeMode.AUTO
     idle_mode: IdleMode = IdleMode.KEEP_AWAKE
+    idle_minutes: int = 20  # for SLEEP_AFTER
     # Snapcast client latency (ms): the client plays this much earlier. None = leave the value in Snapserver alone.
     latency_ms: Optional[int] = None
     effective_volume_mode: Optional[VolumeMode] = None
@@ -234,6 +236,7 @@ class ZoneCreate(BaseModel):
     pause_group: bool = False
     volume_mode: VolumeMode = VolumeMode.AUTO
     idle_mode: IdleMode = IdleMode.KEEP_AWAKE
+    idle_minutes: int = Field(20, ge=1, le=480)
     latency_ms: Optional[int] = Field(None, ge=0, le=1000)
 
     @field_validator('name')

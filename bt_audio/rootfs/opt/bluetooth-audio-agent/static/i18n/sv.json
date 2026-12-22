@@ -108,6 +108,8 @@
   "zone.policy_available": "Bara när högtalaren är ansluten",
   "zone.idle": "När uppspelningen slutar",
   "zone.idle_keep": "Håll högtalaren på (rekommenderas)",
+  "zone.idle_after": "Låt högtalaren somna efter en vald tid",
+  "zone.idle_minutes": "Håll på efter musiken (minuter)",
   "zone.idle_sleep": "Låt högtalaren somna",
   "zone.idle_hint": "På: BT Audio spelar en ohörbar ton så att högtalaren inte stänger av sig själv mellan låtarna. Somna: högtalarens egen timer stänger av den efter en stund utan musik.",
   "zone.advanced": "Avancerat",

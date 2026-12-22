@@ -159,6 +159,44 @@ async def test_missing_pacat_is_reported_not_raised(store):
     assert not keep.procs
 
 
+async def test_sleep_after_keeps_the_speaker_on_for_the_set_time_after_music(store):
+    keep = make(store)
+    now = [1000.0]
+    keep.clock = lambda: now[0]
+    z = ready_zone(store, idle_mode=IdleMode.SLEEP_AFTER, idle_minutes=20, streaming=True)
+    for _ in range(3):  # a long album: the countdown does not run while music plays
+        now[0] += 3600
+        await keep.reconcile([z])
+        assert keep.procs
+    z.streaming = False
+    now[0] += 20 * 60 - 1
+    await keep.reconcile([z])
+    assert keep.procs
+    now[0] += 1
+    await keep.reconcile([z])
+    assert not keep.procs
+    z.streaming = True  # music again: the tone is back
+    await keep.reconcile([z])
+    assert keep.procs
+
+
+async def test_sleep_after_counts_from_the_moment_the_speaker_connects(store):
+    keep = make(store)
+    now = [1000.0]
+    keep.clock = lambda: now[0]
+    z = ready_zone(store, idle_mode=IdleMode.SLEEP_AFTER, idle_minutes=2)
+    await keep.reconcile([z])
+    assert keep.procs
+    now[0] += 121
+    await keep.reconcile([z])
+    assert not keep.procs
+    z.state = ZoneState.UNAVAILABLE  # the speaker switched itself off…
+    await keep.reconcile([z])
+    z.state = ZoneState.READY  # …and was switched on again
+    await keep.reconcile([z])
+    assert keep.procs
+
+
 def test_tone_is_one_second_of_a_quiet_whole_period_sine():
     samples = array('h', tone_buffer())
     assert len(samples) == RATE

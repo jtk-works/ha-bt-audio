@@ -108,6 +108,8 @@
   "zone.policy_available": "Alleen als de speaker verbonden is",
   "zone.idle": "Als het afspelen stopt",
   "zone.idle_keep": "Luidspreker aan houden (aanbevolen)",
+  "zone.idle_after": "Luidspreker na een ingestelde tijd laten slapen",
+  "zone.idle_minutes": "Aan houden na de muziek (minuten)",
   "zone.idle_sleep": "Luidspreker laten slapen",
   "zone.idle_hint": "Aan: BT Audio speelt een onhoorbare toon, zodat de luidspreker zichzelf tussen nummers niet uitschakelt. Slapen: de eigen timer van de luidspreker schakelt hem na een tijdje zonder muziek uit.",
   "zone.advanced": "Geavanceerd",

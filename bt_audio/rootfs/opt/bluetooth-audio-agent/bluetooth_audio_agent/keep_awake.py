@@ -4,6 +4,7 @@ When nothing plays, HA's PulseAudio suspends the idle Bluetooth sink (module-sus
 released and the speaker's own auto-off timer switches it off. One `pacat` stream per zone with an inaudible 2 Hz
 tone keeps the sink running and gives the speaker's silence detection a signal. It also runs during playback (mixed
 in, inaudible), so a sink that has to wake up never cuts off the start of a song.
+With IdleMode.SLEEP_AFTER the tone stops `idle_minutes` after the music (or after the speaker connected).
 """
 
 from __future__ import annotations
@@ -12,6 +13,7 @@ import asyncio
 import math
 import os
 import sys
+import time
 from array import array
 
 from .models import AudioBackend, IdleMode, ZoneState
@@ -40,13 +42,28 @@ class KeepAwake:
         self.sinks: dict[str, str] = {}  # zone_id -> sink the running stream plays to
         self.writers: dict[str, asyncio.Task] = {}
         self.errors: dict[str, str] = {}  # zone_id -> last reported error, so a failing stream is logged once
+        self.last_active: dict[str, float] = {}  # zone_id -> time.monotonic() when it last played or connected
+        self.clock = time.monotonic
         self.spawn = asyncio.create_subprocess_exec
         self.buffer = tone_buffer()
+
+    def _track(self, zones) -> None:
+        """Restarts the SLEEP_AFTER countdown while a zone plays and when its speaker connects."""
+        ready = {z.id: z for z in zones if z.state == ZoneState.READY}
+        self.last_active = {zid: t for zid, t in self.last_active.items() if zid in ready}
+        for zone in ready.values():
+            if zone.streaming or zone.id not in self.last_active:
+                self.last_active[zone.id] = self.clock()
+
+    def _awake_now(self, zone) -> bool:
+        if zone.idle_mode == IdleMode.SLEEP_AFTER:
+            return self.clock() - self.last_active.get(zone.id, self.clock()) < zone.idle_minutes * 60
+        return zone.idle_mode == IdleMode.KEEP_AWAKE
 
     def wanted(self, zone) -> bool:
         return (
             zone.enabled
-            and zone.idle_mode == IdleMode.KEEP_AWAKE
+            and self._awake_now(zone)
             and zone.state == ZoneState.READY
             and bool(zone.sink_name)
             and self.audio.backend_for(zone) == AudioBackend.PULSE
@@ -66,6 +83,7 @@ class KeepAwake:
 
     async def reconcile(self, zones) -> None:
         """Called every monitor tick: start missing or dead streams, follow sink changes, stop unwanted ones."""
+        self._track(zones)
         wanted = {z.id: z for z in zones if self.wanted(z)}
         for zone_id in [zid for zid in self.procs if zid not in wanted]:
             await self.stop(zone_id)

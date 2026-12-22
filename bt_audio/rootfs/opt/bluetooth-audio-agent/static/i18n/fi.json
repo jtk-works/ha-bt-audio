@@ -108,6 +108,8 @@
   "zone.policy_available": "Vain kun kaiutin on yhdistetty",
   "zone.idle": "Kun toisto loppuu",
   "zone.idle_keep": "Pidä kaiutin päällä (suositus)",
+  "zone.idle_after": "Anna kaiuttimen nukahtaa asetetun ajan jälkeen",
+  "zone.idle_minutes": "Pidä päällä musiikin jälkeen (minuuttia)",
   "zone.idle_sleep": "Anna kaiuttimen nukahtaa",
   "zone.idle_hint": "Päällä: BT Audio soittaa kuulumatonta ääntä, joten kaiutin ei sammu itsestään kappaleiden välissä. Nukahda: kaiuttimen oma ajastin sammuttaa sen, kun musiikkia ei ole hetkeen soinut.",
   "zone.advanced": "Lisäasetukset",

@@ -108,6 +108,8 @@
   "zone.policy_available": "Csak ha a hangszóró csatlakozik",
   "zone.idle": "Amikor a lejátszás leáll",
   "zone.idle_keep": "Hangszóró bekapcsolva tartása (ajánlott)",
+  "zone.idle_after": "Hangszóró alvó állapotba engedése a beállított idő után",
+  "zone.idle_minutes": "Bekapcsolva tartás a zene után (perc)",
   "zone.idle_sleep": "Hangszóró alvó állapotba engedése",
   "zone.idle_hint": "Bekapcsolva: a BT Audio nem hallható hangot játszik, így a hangszóró nem kapcsol ki magától a számok között. Alvás: a hangszóró saját időzítője kikapcsolja egy idő után, ha nem szól zene.",
   "zone.advanced": "Speciális",

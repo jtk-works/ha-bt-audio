@@ -108,6 +108,8 @@
   "zone.policy_available": "Seulement quand l’enceinte est connectée",
   "zone.idle": "Quand la lecture s’arrête",
   "zone.idle_keep": "Garder l’enceinte allumée (recommandé)",
+  "zone.idle_after": "Laisser l’enceinte se mettre en veille après un délai",
+  "zone.idle_minutes": "Garder allumée après la musique (minutes)",
   "zone.idle_sleep": "Laisser l’enceinte se mettre en veille",
   "zone.idle_hint": "Allumée : BT Audio diffuse un son inaudible pour que l’enceinte ne s’éteigne pas d’elle-même entre les morceaux. Veille : la minuterie de l’enceinte l’éteint après un moment sans musique.",
   "zone.advanced": "Avancé",

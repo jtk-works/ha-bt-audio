@@ -71,8 +71,13 @@
       <label for="zIdle" data-i18n="zone.idle">When playback stops</label>
       <select id="zIdle">
         <option value="keep_awake" data-i18n="zone.idle_keep">Keep the speaker on (recommended)</option>
+        <option value="sleep_after" data-i18n="zone.idle_after">Let the speaker sleep after a set time</option>
         <option value="sleep" data-i18n="zone.idle_sleep">Let the speaker sleep</option>
       </select>
+      <div id="zIdleAfter" hidden>
+        <label for="zIdleMinutes" data-i18n="zone.idle_minutes">Keep on after the music (minutes)</label>
+        <input id="zIdleMinutes" type="number" min="1" max="480">
+      </div>
       <div class="hint" data-i18n="zone.idle_hint"></div>
       <details>
         <summary data-i18n="zone.advanced">Advanced</summary>

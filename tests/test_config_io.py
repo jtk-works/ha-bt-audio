@@ -34,14 +34,16 @@ def add_zone(adapter='hci0', mac='AA:BB:CC:DD:EE:01', **kw):
 
 
 async def test_export_has_zone_identity_but_no_secrets_or_runtime_state(api):
-    z = add_zone(name='Kuchnia', idle_mode=IdleMode.SLEEP, latency_ms=80, state=ZoneState.READY, volume=40)
+    z = add_zone(
+        name='Kuchnia', idle_mode=IdleMode.SLEEP_AFTER, idle_minutes=45, latency_ms=80, state=ZoneState.READY, volume=40
+    )
     out = await main.export_config()
     assert out['format'] == 'bt-audio-config' and out['format_version'] == 1
     assert 'music_assistant_token' not in out['settings'] and 'allow_lan_api' not in out['settings']
     assert out['settings']['player_name_suffix'] == 'Głośnik'
     [zone] = out['zones']
     assert zone['id'] == z.id and zone['snapclient_id'] == 'bam-hci0'
-    assert zone['idle_mode'] == 'sleep' and zone['latency_ms'] == 80
+    assert zone['idle_mode'] == 'sleep_after' and zone['idle_minutes'] == 45 and zone['latency_ms'] == 80
     assert not {'state', 'volume', 'sink_name', 'snapclient_pid'} & set(zone)
 
 

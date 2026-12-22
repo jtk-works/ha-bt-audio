@@ -21,7 +21,7 @@ the WebSocket `/ws` (`{"type": "status", "data": …}` every ~3 s and after ever
 | GET | `/snapserver/test?host=&port=` | TCP test |
 | GET | `/music-assistant/test` | Music Assistant connection and player matching |
 | GET/POST | `/zones` | zones; POST needs a paired speaker, `name` is optional; 409 `adapter_busy` when the adapter already has an enabled zone and `single_device_per_adapter` is on; 409 `name_taken` when another zone has the same player name |
-| PUT/DELETE | `/zones/{id}` | edit (`name`, `ma_name`, `enabled`, `idle_mode`: `keep_awake`/`sleep`, `latency_ms`: 0–1000 or `null`, …) / delete the zone (the pairing stays) |
+| PUT/DELETE | `/zones/{id}` | edit (`name`, `ma_name`, `enabled`, `idle_mode`: `keep_awake`/`sleep_after`/`sleep`, `idle_minutes`: 1–480 for `sleep_after`, `latency_ms`: 0–1000 or `null`, …) / delete the zone (the pairing stays) |
 | POST | `/zones/{id}/repair` | restart the zone |
 | POST | `/zones/{id}/release[?minutes=60]` | give the speaker away: disconnect it and do not reconnect for `minutes` (1–1440), or until `take-back`; 409 `zone_disabled` |
 | POST | `/zones/{id}/take-back` | end the release and connect the speaker (`/repair` and `/devices/{mac}/connect` do that too) |

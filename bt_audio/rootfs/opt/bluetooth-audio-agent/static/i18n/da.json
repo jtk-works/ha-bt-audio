@@ -108,6 +108,8 @@
   "zone.policy_available": "Kun når højttaleren er forbundet",
   "zone.idle": "Når afspilningen stopper",
   "zone.idle_keep": "Hold højttaleren tændt (anbefalet)",
+  "zone.idle_after": "Lad højttaleren gå i dvale efter et valgt tidsrum",
+  "zone.idle_minutes": "Hold tændt efter musikken (minutter)",
   "zone.idle_sleep": "Lad højttaleren gå i dvale",
   "zone.idle_hint": "Tændt: BT Audio afspiller en uhørlig tone, så højttaleren ikke slukker sig selv mellem numrene. Dvale: højttalerens egen timer slukker den efter et stykke tid uden musik.",
   "zone.advanced": "Avanceret",
