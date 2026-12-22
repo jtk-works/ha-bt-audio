@@ -99,6 +99,14 @@ absolute dBm instead (-55 dBm or stronger = 100 %, -100 dBm = 0 %); BT Audio det
 scan list the signal comes from the scan itself, in dBm. If an adapter cannot be read, a `signal` event says why
 and the card shows no badge.
 
+## Adapter names
+
+The panel shows adapters by name instead of `hci0` and `hci1`: a USB dongle by what it calls itself (for example
+"TP-Link UB500 Adapter"), an adapter inside the computer as "Built-in Bluetooth". Give them your own names, such as
+"Dongle by the window", in ⚙ Settings → **Adapters**; an empty name is automatic again. A name belongs to the adapter's
+address, so it stays right when `hci0` and `hci1` change places. The id is still shown in ⚙ Settings, in diagnostics
+and when you point at the name on a card.
+
 ## One audio device per adapter
 
 A Bluetooth adapter has one radio. A second speaker, headphones or a phone connected to the same adapter share its
@@ -294,7 +302,7 @@ that ends every scan and pairing it started.
 **The scan finds nothing.** The list shows only devices confirmed as audio speakers. Put the speaker in pairing
 mode, disconnect it from your phone and wait for the whole scan.
 
-**The speaker is paired with the wrong adapter.** The card shows the adapter (e.g. `hci1`). Use **⋮ → Forget
+**The speaker is paired with the wrong adapter.** The card shows the adapter's name. Use **⋮ → Forget
 speaker**, then **＋ Add speaker** on the right adapter.
 
 **"A2DP sink unavailable" (the speaker is connected, but there is no sound).** Home Assistant's audio system

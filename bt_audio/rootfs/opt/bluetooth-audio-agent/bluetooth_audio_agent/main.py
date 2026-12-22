@@ -34,6 +34,7 @@ from .playback_resume import PlaybackResume
 from .snapcast_control import SnapcastControl
 from .volume_sync import VolumeSync
 from .access import IngressOnly
+from .adapter_info import adapter_info
 from .avrcp_player import decide
 from .ha_mqtt import HaMqtt
 from .keep_awake import KeepAwake
@@ -535,13 +536,21 @@ def status():
 async def refresh_adapters():
     current = {}
     if bluez.mock:  # two adapters, like a typical test HAOS: click through the UI locally without hardware
-        for i, addr in (('hci0', '00:11:22:33:44:55'), ('hci1', '00:11:22:33:44:66')):
-            current[i] = Adapter(id=i, path='/mock/' + i, address=addr, name='Mock ' + i, powered=True)
+        for i, addr, hw in (
+            ('hci0', '00:11:22:33:44:55', None),
+            ('hci1', '00:11:22:33:44:66', 'TP-Link UB500 Adapter'),
+        ):
+            current[i] = Adapter(
+                id=i, path='/mock/' + i, address=addr, name='Mock ' + i, hardware=hw, builtin=not hw, powered=True
+            )
     for path, ifs in ({} if bluez.mock else await bluez.objects()).items():
         p = unwrap(ifs.get('org.bluez.Adapter1', {})) if isinstance(ifs, dict) else {}
         if p:
             i = path.rsplit('/', 1)[-1]
+            hardware, builtin = adapter_info(i)
             current[i] = Adapter(
+                hardware=hardware,
+                builtin=builtin,
                 id=i,
                 path=path,
                 address=p.get('Address'),

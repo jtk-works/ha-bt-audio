@@ -1,5 +1,11 @@
 # Changelog
 
+## 4.6.2
+
+- **Adapter names instead of `hci0` and `hci1`.** The panel shows a USB dongle by its own name and an internal adapter
+  as "Built-in Bluetooth". Give them your own names in ⚙ Settings → **Adapters**; a name stays with its adapter even
+  when `hci0` and `hci1` change places after a restart.
+
 ## 4.6.1
 
 - **Zones in Home Assistant.** Every zone now has a number and is a device in Home Assistant: play/pause, next track,

@@ -113,7 +113,7 @@ function esc(value) {
 function errorText(detail, fallback) {
   if (Array.isArray(detail)) return detail.map((d) => d.msg).join('; ');  // pydantic validation errors
   if (detail && typeof detail === 'object') {
-    return detail.code && hasKey('errors.' + detail.code) ? t('errors.' + detail.code, detail.params || {}) : detail.message;
+    return detail.code && hasKey('errors.' + detail.code) ? t('errors.' + detail.code, withAdapterName(detail.params || {})) : detail.message;
   }
   return detail || fallback;
 }
@@ -176,6 +176,23 @@ function title(item) {
   const d = item.device;
   return (item.zone && item.zone.name) || (d && (d.alias || d.name)) || (item.zone && item.zone.device_mac) || '?';
 }
+
+// An adapter's automatic name: what the hardware calls itself, otherwise "Built-in Bluetooth" / "Bluetooth adapter".
+const autoAdapterName = (a) => a.hardware || t(a.builtin ? 'adapter.builtin' : 'adapter.generic');
+const givenAdapterName = (a) => ((S.settings || {}).adapter_names || {})[String(a.address || '').toUpperCase()];
+
+/** Name for people instead of "hci1"; two adapters with the same name keep the id in brackets. */
+function adapterName(adapterId) {
+  const name = (a) => givenAdapterName(a) || autoAdapterName(a);
+  const adapters = S.adapters || [];
+  const adapter = adapters.find((a) => a.id === adapterId);
+  if (!adapter) return adapterId || '';
+  const twins = adapters.filter((a) => name(a) === name(adapter)).length > 1;
+  return twins ? `${name(adapter)} (${adapterId})` : name(adapter);
+}
+
+// Events and API errors carry the adapter id.
+const withAdapterName = (params) => (params.adapter ? { ...params, adapter: adapterName(params.adapter) } : params);
 
 const adapterZones = (adapterId) => (S.zones || []).filter((z) => z.adapter_id === adapterId && z.enabled);
 const adapterZone = (adapterId) => adapterZones(adapterId)[0];
@@ -264,7 +281,7 @@ function renderServices() {
     banners.push(t('banner.ma_error', { error: ma.error }));
   }
   for (const s of S.shared_adapters || []) {
-    banners.push(t('banner.adapter_shared', { adapter: s.adapter, count: s.devices.length, devices: s.devices.map((d) => d.name).join(', ') }));
+    banners.push(t('banner.adapter_shared', { adapter: adapterName(s.adapter), count: s.devices.length, devices: s.devices.map((d) => d.name).join(', ') }));
   }
   $('banners').innerHTML = banners.map((b) => `<div class="banner">⚠ ${esc(b)}</div>`).join('');
 }
@@ -325,7 +342,7 @@ function speakerCard(item) {
   const mac = z ? z.device_mac : d.mac;
   const alias = d && z && z.name ? `<span>${esc(d.alias || d.name)}</span> · ` : '';
   const number = z && z.number ? `<span class="badge" title="${esc(t('zone.number_hint'))}">${esc(t('badge.zone', { number: z.number }))}</span>` : '';
-  const sub = `${alias}<span class="mono">${esc(mac)} · ${esc(adapterId)}</span>`;
+  const sub = `${alias}<span class="mono">${esc(mac)}</span> · <span title="${esc(adapterId)}">${esc(adapterName(adapterId))}</span>`;
   const menu = [];
   if (z) menu.push(`<button data-action="zone-settings">${esc(t('menu.settings'))}</button>`);
   if (z && z.enabled && !z.manual_disconnect) {
@@ -361,7 +378,7 @@ function speakerCard(item) {
   } else {
     const busy = adapterBlocked(adapterId);
     player = busy
-      ? `<div class="player"><div class="note">${esc(t('card.adapter_busy', { adapter: adapterId, name: busy.player_name }))}</div></div>`
+      ? `<div class="player"><div class="note">${esc(t('card.adapter_busy', { adapter: adapterName(adapterId), name: busy.player_name }))}</div></div>`
       : `<div class="player"><button data-action="enable">${esc(t('card.enable'))}</button></div>`;
   }
 
@@ -395,7 +412,7 @@ function renderAddModal() {
   const options = adapters.map((a) => {
     const zone = adapterZone(a.id);
     const extra = !a.powered ? ' – ' + t('add.adapter_off') : zone ? ' – ' + t('add.adapter_used_by', { name: zone.player_name }) : '';
-    return `<option value="${esc(a.id)}" ${a.id === addAdapter ? 'selected' : ''}>${esc(a.id)} · ${esc(a.address || '')}${esc(extra)}</option>`;
+    return `<option value="${esc(a.id)}" ${a.id === addAdapter ? 'selected' : ''}>${esc(adapterName(a.id))}${esc(extra)}</option>`;
   }).join('');
   if (select.dataset.html !== options) { select.innerHTML = options; select.dataset.html = options; }
   $('addAdapterNote').textContent = adapterBlocked(addAdapter) ? t('add.adapter_busy_note') : '';
@@ -406,7 +423,7 @@ function renderAddModal() {
   $('scanBtn').dataset.action = scanning ? 'stop-scan' : 'scan';
   $('scanBtn').disabled = !addAdapter || (disc.running && !scanning);
   $('scanState').textContent = scanning ? t('add.scanning', { seconds: disc.remaining_seconds })
-    : disc.running ? t('add.scan_running_on', { adapter: disc.adapter_id }) : disc.error ? t('add.scan_error', { error: disc.error }) : '';
+    : disc.running ? t('add.scan_running_on', { adapter: adapterName(disc.adapter_id) }) : disc.error ? t('add.scan_error', { error: disc.error }) : '';
 
   const fresh = (S.new_audio_devices || []).filter((d) => d.adapter_id === addAdapter);
   $('newDevices').innerHTML = fresh.map((d) => `<div class="device" data-mac="${esc(d.mac)}" data-adapter="${esc(d.adapter_id)}">
@@ -419,7 +436,7 @@ function renderAddModal() {
 // Events from the backend carry an English message and (since 4.1) a code; translate the code when we know it.
 function eventText(e) {
   const k = 'events.' + e.code;
-  return e.code && hasKey(k) ? t(k, e.data || {}) : e.message;
+  return e.code && hasKey(k) ? t(k, withAdapterName(e.data || {})) : e.message;
 }
 
 function renderEvents() {
@@ -442,7 +459,7 @@ function fillSpeakerSelect(z) {
   $('zSpeaker').innerHTML = free.map((item) => {
     const d = item.device;
     const [adapterId, mac] = item.key.split('|');
-    return `<option value="${esc(item.key)}">${esc(d ? d.alias || d.name : mac)} · ${esc(mac)} · ${esc(adapterId)}</option>`;
+    return `<option value="${esc(item.key)}">${esc(d ? d.alias || d.name : mac)} · ${esc(mac)} · ${esc(adapterName(adapterId))}</option>`;
   }).join('');
   $('zSpeaker').value = current;
 }
@@ -546,7 +563,9 @@ function openSettings() {
   $('sTest').textContent = '';
   $('sAdapters').innerHTML = (S.adapters || []).map((a) => {
     const names = adapterZones(a.id).map((z) => z.player_name).join(', ');
-    return `<div class="adapter"><div><b class="mono">${esc(a.id)}</b> <span class="sub"><span class="mono">${esc(a.address || '')}</span> · ${esc(a.alias || a.name)}</span>
+    return `<div class="adapter"><div class="grow"><input data-adapter-address="${esc(a.address || '')}" maxlength="40" value="${esc(givenAdapterName(a) || '')}"
+        placeholder="${esc(autoAdapterName(a))}" aria-label="${esc(t('settings.adapter_name'))}">
+      <div class="sub"><span class="mono">${esc(a.id)} · ${esc(a.address || '')}</span>${a.hardware ? ' · ' + esc(a.hardware) : ''}</div>
       <div class="sub">${esc(names ? t('settings.adapter_zone', { name: names }) : t('settings.adapter_free'))}</div></div>
       <span class="badge ${a.powered ? 'ok' : ''}">${esc(a.powered ? t('settings.adapter_on') : t('settings.adapter_off'))}</span></div>`;
   }).join('') || `<div class="empty">${esc(t('settings.no_adapters'))}</div>`;
@@ -554,6 +573,10 @@ function openSettings() {
 }
 
 async function saveSettings(extra = {}) {
+  const adapterNames = { ...(S.settings || {}).adapter_names };  // keeps the names of unplugged adapters
+  document.querySelectorAll('[data-adapter-address]').forEach((el) => {
+    if (el.dataset.adapterAddress) adapterNames[el.dataset.adapterAddress.toUpperCase()] = el.value;
+  });
   const body = {
     snapserver_host: $('sHost').value.trim(), snapserver_port: numOrNull($('sPort').value),
     snapserver_control_port: numOrNull($('sCtrl').value), music_assistant_url: $('sMaUrl').value.trim(),
@@ -561,7 +584,7 @@ async function saveSettings(extra = {}) {
     reconnect_interval: numOrNull($('sReconnect').value), scan_seconds: numOrNull($('sScan').value),
     resume_after_ma_restart: $('sResume').checked, allow_lan_api: $('sAllowLan').checked,
     signal_unit: $('sSignal').value, single_device_per_adapter: $('sSingle').checked,
-    ha_entities: $('sHaEntities').checked, ...extra,
+    ha_entities: $('sHaEntities').checked, adapter_names: adapterNames, ...extra,
   };
   if ($('sMaToken').value.trim()) body.music_assistant_token = $('sMaToken').value.trim();
   await api('/api/v1/settings', json('PUT', body));
@@ -583,7 +606,7 @@ async function testSnapserver(prefix) {
 // ------------------------------------------------------------------ actions
 
 async function forget(mac, adapterId, label) {
-  if (!confirm(t('forget.confirm', { name: label, adapter: adapterId }))) return;
+  if (!confirm(t('forget.confirm', { name: label, adapter: adapterName(adapterId) }))) return;
   const q = `/api/v1/devices/${encodeURIComponent(mac)}`;
   await api(`${q}/forget/arm?adapter_id=${adapterId}`, { method: 'POST' });
   try {

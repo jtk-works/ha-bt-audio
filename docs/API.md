@@ -11,7 +11,7 @@ the WebSocket `/ws` (`{"type": "status", "data": …}` every ~3 s and after ever
 |---|---|---|
 | GET | `/health` | health check (the Docker `HEALTHCHECK` uses it) |
 | GET | `/status` | full state (settings without the Music Assistant token) |
-| GET/PUT | `/settings` | BT Audio settings; PUT: omitted fields are unchanged, `music_assistant_token: ""` removes the token; 409 `adapter_has_zones` when `single_device_per_adapter: true` while an adapter serves two enabled zones |
+| GET/PUT | `/settings` | BT Audio settings; PUT: omitted fields are unchanged, `music_assistant_token: ""` removes the token; `adapter_names`: `{"<adapter address>": "<name>"}`, replaces all names; 409 `adapter_has_zones` when `single_device_per_adapter: true` while an adapter serves two enabled zones |
 | GET | `/devices/audio?adapter_id=hci1` | paired and new audio speakers |
 | POST | `/discovery/sessions?adapter_id=hci1[&seconds=30]` | BR/EDR scan (default: `scan_seconds` from the settings) |
 | DELETE | `/discovery/sessions/{session_id}` | stop the scan |

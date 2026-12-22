@@ -146,6 +146,7 @@ main { max-width: 1200px; margin: 0 auto; padding: 16px; }
 .modal.wide { max-width: 900px; }
 .modal-head { display: flex; justify-content: space-between; align-items: center; }
 .modal-head h3 { margin: 4px 0; }
+.adapter .grow { flex: 1; min-width: 0; }
 .device, .adapter {
   border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 12px; margin: 8px 0;
   display: flex; justify-content: space-between; align-items: center; gap: 10px;

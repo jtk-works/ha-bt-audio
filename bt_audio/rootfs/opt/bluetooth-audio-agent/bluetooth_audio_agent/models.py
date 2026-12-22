@@ -67,6 +67,8 @@ class Adapter(BaseModel):
     address: Optional[str] = None
     name: str = 'Bluetooth adapter'
     alias: Optional[str] = None
+    hardware: Optional[str] = None  # USB product name (adapter_info.py)
+    builtin: bool = False  # not on USB
     powered: bool = False
     discovering: bool = False
     pairable: bool = False
@@ -173,6 +175,8 @@ class Settings(BaseModel):
     player_name_suffix: str = 'BT'  # "Kitchen BT"; empty = zone name only
     allow_lan_api: bool = False  # API/panel from the LAN without a login (access.py); default: HA Ingress only
     signal_unit: Literal['percent', 'db', 'label'] = 'percent'  # how the panel shows signal strength
+    # Adapter address -> name given in ⚙. By address, because hci0/hci1 may change places after a restart.
+    adapter_names: dict[str, str] = Field(default_factory=dict)
     ha_entities: bool = True  # zones as Home Assistant entities over MQTT (ha_mqtt.py)
     single_device_per_adapter: bool = True  # a second audio device on an adapter is refused / disconnected
 
@@ -199,6 +203,12 @@ class SettingsUpdate(BaseModel):
     signal_unit: Optional[Literal['percent', 'db', 'label']] = None
     single_device_per_adapter: Optional[bool] = None
     ha_entities: Optional[bool] = None
+    adapter_names: Optional[dict[str, str]] = None  # replaces all names; an empty name = automatic
+
+    @field_validator('adapter_names')
+    @classmethod
+    def clean_adapter_names(cls, v):
+        return None if v is None else {a.upper(): n.strip()[:40] for a, n in v.items() if n.strip()}
 
 
 class DiscoveryStatus(BaseModel):
