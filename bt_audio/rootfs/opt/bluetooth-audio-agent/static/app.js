@@ -342,7 +342,7 @@ function speakerCard(item) {
   const mac = z ? z.device_mac : d.mac;
   const alias = d && z && z.name ? `<span>${esc(d.alias || d.name)}</span> · ` : '';
   const number = z && z.number ? `<span class="badge" title="${esc(t('zone.number_hint'))}">${esc(t('badge.zone', { number: z.number }))}</span>` : '';
-  const sub = `${alias}<span class="mono">${esc(mac)}</span> · <span title="${esc(adapterId)}">${esc(adapterName(adapterId))}</span>`;
+  const sub = `${alias}<span title="${esc(adapterId)}">${esc(adapterName(adapterId))}</span>`;
   const menu = [];
   if (z) menu.push(`<button data-action="zone-settings">${esc(t('menu.settings'))}</button>`);
   if (z && z.enabled && !z.manual_disconnect) {

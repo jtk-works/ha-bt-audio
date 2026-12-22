@@ -1,5 +1,10 @@
 # Changelog
 
+## 4.6.3
+
+- The speaker cards no longer show the speaker's Bluetooth address. It is still in the speaker settings (**Speaker**)
+  and in the list of found devices.
+
 ## 4.6.2
 
 - **Adapter names instead of `hci0` and `hci1`.** The panel shows a USB dongle by its own name and an internal adapter
