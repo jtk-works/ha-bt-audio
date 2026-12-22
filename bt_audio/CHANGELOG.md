@@ -1,5 +1,15 @@
 # Changelog
 
+## 4.6.0
+
+- **Give the speaker to a phone.** **⋮ → Release for an hour** or **Release until I take it back** disconnects the
+  speaker and stops BT Audio from connecting to it, so you can play on it from a phone without disabling the zone.
+  **Take the speaker back** on the card ends it early.
+- **Sleep after a set time.** Speaker settings → **When playback stops** has a third choice: keep the speaker on for
+  20 minutes after the music (or 1–480), then let it switch itself off. It saves the battery of portable speakers.
+- **Test sound.** The 🔔 button on a connected speaker's card plays three short notes straight on that speaker,
+  without Music Assistant: you see at once which speaker it is and whether its sound works.
+
 ## 4.5.6
 
 - **Connecting a second speaker no longer takes the first one's music.** Home Assistant's audio system moves every
