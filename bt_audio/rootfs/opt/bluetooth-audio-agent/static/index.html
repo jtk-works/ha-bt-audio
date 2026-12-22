@@ -6,12 +6,13 @@
   <title>BT Audio</title>
   <!-- Relative paths: the panel runs under the Ingress prefix. main.ui() fills in ?v= (version). -->
   <!-- Texts: data-i18n* keys from static/i18n/<lang>.json; the English text here is only the fallback. -->
+  <link rel="icon" type="image/svg+xml" href="static/icon.svg?v={{VERSION}}">
   <link rel="stylesheet" href="static/app.css?v={{VERSION}}">
 </head>
 <body>
   <header class="topbar">
     <div class="brand">
-      <span class="logo" aria-hidden="true">🔊</span>
+      <img class="logo" src="static/icon.svg?v={{VERSION}}" alt="" width="28" height="28">
       <b>BT Audio</b>
       <span class="pill" id="version">…</span>
     </div>

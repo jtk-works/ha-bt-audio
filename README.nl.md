@@ -76,7 +76,14 @@ machine, vul dan het adres van die machine in als Snapserver-host.
 4. Kies in Music Assistant de speler **Keuken BT** en speel iets af. Afspelen/Pauze op de speaker en de volumeknop
    werken nu in beide richtingen.
 
+![Luidsprekerinstellingen in BT Audio](docs/images/zone-en.png)
+
 ![BT Audio-instellingen](docs/images/settings-en.png)
+
+Elke zone is ook een genummerd apparaat in Home Assistant, zodat je automatiseringen haar kunnen bedienen. Hiervoor zijn
+de add-on **Mosquitto broker** en de integratie **MQTT** nodig.
+
+![Entiteiten van een zone in Home Assistant](docs/images/entities.png)
 
 Volumemodi, signaalsterkte, hervatten, toegang vanaf het lokale netwerk en probleemoplossing staan op het tabblad
 **Documentatie** van de add-on ([bt_audio/DOCS.md](bt_audio/DOCS.md), in het Engels).
@@ -139,4 +146,4 @@ De REST-API staat beschreven in [docs/API.md](docs/API.md).
 [GPL-3.0](LICENSE). Je mag BT Audio gratis gebruiken, bestuderen, aanpassen en delen. Verspreid je een aangepaste
 versie, dan moet die onder de GPL-3.0 blijven met de broncode beschikbaar.
 
-<!-- source: README.md 7964062f7ec6 -->
+<!-- source: README.md c5ad9d67c9c9 -->

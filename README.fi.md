@@ -76,7 +76,14 @@ koneen osoite Snapserverin isännäksi.
 4. Valitse Music Assistantissa soitin **Keittiö BT** ja toista jotain. Toista/Tauko kaiuttimesta ja äänenvoimakkuuden
    säädin toimivat nyt molempiin suuntiin.
 
+![Kaiuttimen asetukset BT Audiossa](docs/images/zone-en.png)
+
 ![BT Audion asetukset](docs/images/settings-en.png)
+
+Jokainen vyöhyke on myös numeroitu laite Home Assistantissa, joten voit ohjata sitä automaatioilla. Tähän tarvitaan
+**Mosquitto broker** -lisäosa ja **MQTT**-integraatio.
+
+![Vyöhykkeen entiteetit Home Assistantissa](docs/images/entities.png)
 
 Äänenvoimakkuustilat, signaalin voimakkuus, toiston jatkaminen, käyttö lähiverkosta ja vianmääritys on kuvattu
 lisäosan **Dokumentaatio**-välilehdellä ([bt_audio/DOCS.md](bt_audio/DOCS.md), englanniksi).
@@ -141,4 +148,4 @@ julkaisut ja käännökset. REST-API on kuvattu tiedostossa [docs/API.md](docs/A
 [GPL-3.0](LICENSE). Saat käyttää, tutkia, muuttaa ja jakaa BT Audiota maksutta. Jos levität muutettua versiota, sen on
 pysyttävä GPL-3.0-lisenssin alla ja sen lähdekoodin on oltava saatavilla.
 
-<!-- source: README.md 7964062f7ec6 -->
+<!-- source: README.md c5ad9d67c9c9 -->

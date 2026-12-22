@@ -82,7 +82,14 @@ Assistant tourne sur une autre machine, saisissez l’adresse de celle-ci comme 
 4. Dans Music Assistant, choisissez le lecteur **Cuisine BT** et lancez la lecture. Lecture/Pause sur l’enceinte et
    le bouton de volume fonctionnent désormais dans les deux sens.
 
+![Paramètres de l’enceinte dans BT Audio](docs/images/zone-en.png)
+
 ![Paramètres de BT Audio](docs/images/settings-en.png)
+
+Chaque zone est aussi un appareil numéroté dans Home Assistant : vos automatisations peuvent donc la piloter. Il faut
+pour cela le module **Mosquitto broker** et l’intégration **MQTT**.
+
+![Entités d’une zone dans Home Assistant](docs/images/entities.png)
 
 Les modes de volume, la force du signal, la reprise, l’accès depuis le réseau local et le dépannage sont décrits dans
 l’onglet **Documentation** du module ([bt_audio/DOCS.md](bt_audio/DOCS.md), en anglais).
@@ -148,4 +155,4 @@ traductions. L’API REST est décrite dans [docs/API.md](docs/API.md).
 [GPL-3.0](LICENSE). Vous pouvez utiliser, étudier, modifier et partager BT Audio gratuitement. Si vous distribuez une
 version modifiée, elle doit rester sous GPL-3.0 avec son code source disponible.
 
-<!-- source: README.md 7964062f7ec6 -->
+<!-- source: README.md c5ad9d67c9c9 -->

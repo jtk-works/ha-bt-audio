@@ -78,7 +78,14 @@ funcionar noutra máquina, introduza o endereço dessa máquina como anfitrião 
 4. No Music Assistant escolha o leitor **Cozinha BT** e reproduza algo. Reproduzir/Pausa na coluna e o controlo de
    volume funcionam agora nos dois sentidos.
 
+![Definições da coluna no BT Audio](docs/images/zone-en.png)
+
 ![Definições do BT Audio](docs/images/settings-en.png)
+
+Cada zona é também um dispositivo numerado no Home Assistant, por isso pode controlá-la com automatizações. São
+necessários o add-on **Mosquitto broker** e a integração **MQTT**.
+
+![Entidades de uma zona no Home Assistant](docs/images/entities.png)
 
 Os modos de volume, a intensidade do sinal, a retoma, o acesso a partir da rede local e a resolução de problemas
 estão descritos no separador **Documentação** do add-on ([bt_audio/DOCS.md](bt_audio/DOCS.md), em inglês).
@@ -142,4 +149,4 @@ traduções. A API REST está descrita em [docs/API.md](docs/API.md).
 [GPL-3.0](LICENSE). Pode usar, estudar, alterar e partilhar o BT Audio gratuitamente. Se distribuir uma versão
 modificada, ela tem de continuar sob a GPL-3.0 e com o código-fonte disponível.
 
-<!-- source: README.md 7964062f7ec6 -->
+<!-- source: README.md c5ad9d67c9c9 -->

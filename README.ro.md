@@ -76,7 +76,14 @@ alt calculator, introduceți adresa acestuia ca gazdă a Snapserverului.
 4. În Music Assistant alegeți playerul **Bucătărie BT** și porniți ceva. Redare/Pauză de pe boxă și butonul de volum
    funcționează acum în ambele sensuri.
 
+![Setările boxei în BT Audio](docs/images/zone-en.png)
+
 ![Setările BT Audio](docs/images/settings-en.png)
+
+Fiecare zonă este și un dispozitiv numerotat în Home Assistant, așa că o poți controla din automatizări. Ai nevoie de
+suplimentul **Mosquitto broker** și de integrarea **MQTT**.
+
+![Entitățile unei zone în Home Assistant](docs/images/entities.png)
 
 Modurile de volum, puterea semnalului, reluarea, accesul din rețeaua locală și depanarea sunt descrise în fila
 **Documentație** a suplimentului ([bt_audio/DOCS.md](bt_audio/DOCS.md), în engleză).
@@ -141,4 +148,4 @@ traduceri. API-ul REST este descris în [docs/API.md](docs/API.md).
 [GPL-3.0](LICENSE). Puteți folosi, studia, modifica și distribui BT Audio gratuit. Dacă distribuiți o versiune
 modificată, aceasta trebuie să rămână sub GPL-3.0, cu codul sursă disponibil.
 
-<!-- source: README.md 7964062f7ec6 -->
+<!-- source: README.md c5ad9d67c9c9 -->

@@ -78,7 +78,14 @@ Rechner, trage dessen Adresse als Snapserver-Host ein.
 4. Wähle in Music Assistant den Player **Küche BT** und spiele etwas ab. Play/Pause am Lautsprecher und der
    Lautstärkeregler funktionieren jetzt in beide Richtungen.
 
+![Lautsprecher-Einstellungen in BT Audio](docs/images/zone-en.png)
+
 ![BT Audio Einstellungen](docs/images/settings-en.png)
+
+Jede Zone ist auch ein nummeriertes Gerät in Home Assistant, sodass Automationen sie steuern können. Dafür braucht es
+das Add-on **Mosquitto broker** und die Integration **MQTT**.
+
+![Entitäten einer Zone in Home Assistant](docs/images/entities.png)
 
 Lautstärkemodi, Signalstärke, Fortsetzen, Zugriff aus dem lokalen Netzwerk und Fehlerbehebung stehen im Tab
 **Dokumentation** des Add-ons ([bt_audio/DOCS.md](bt_audio/DOCS.md), auf Englisch).
@@ -143,4 +150,4 @@ Siehe [CONTRIBUTING.md](CONTRIBUTING.md): lokaler Mock-Server ohne Bluetooth-Har
 [GPL-3.0](LICENSE). Du darfst BT Audio kostenlos nutzen, untersuchen, ändern und weitergeben. Wenn du eine geänderte
 Version verbreitest, muss sie unter der GPL-3.0 bleiben und ihr Quellcode verfügbar sein.
 
-<!-- source: README.md 7964062f7ec6 -->
+<!-- source: README.md c5ad9d67c9c9 -->

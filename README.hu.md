@@ -79,7 +79,14 @@ adja meg annak a gépnek a címét Snapserver-gazdagépként.
 4. A Music Assistantban válassza a **Konyha BT** lejátszót, és indítson el valamit. A hangszóró Lejátszás/Szünet
    gombja és a hangerőszabályzó mostantól mindkét irányban működik.
 
+![A hangszóró beállításai a BT Audióban](docs/images/zone-en.png)
+
 ![BT Audio beállítások](docs/images/settings-en.png)
+
+Minden zóna egyben számozott eszköz is a Home Assistantban, így automatizálásokból is vezérelhető. Ehhez a
+**Mosquitto broker** bővítmény és az **MQTT** integráció szükséges.
+
+![Egy zóna entitásai a Home Assistantban](docs/images/entities.png)
 
 A hangerőmódokat, a jelerősséget, a folytatást, a helyi hálózatról való elérést és a hibaelhárítást a bővítmény
 **Dokumentáció** lapja írja le ([bt_audio/DOCS.md](bt_audio/DOCS.md), angolul).
@@ -143,4 +150,4 @@ fordítások. A REST API leírása: [docs/API.md](docs/API.md).
 [GPL-3.0](LICENSE). A BT Audio-t ingyen használhatja, tanulmányozhatja, módosíthatja és megoszthatja. Ha módosított
 változatot terjeszt, annak a GPL-3.0 alatt kell maradnia, elérhető forráskóddal.
 
-<!-- source: README.md 7964062f7ec6 -->
+<!-- source: README.md c5ad9d67c9c9 -->

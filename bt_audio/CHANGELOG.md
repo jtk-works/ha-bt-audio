@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.6.4
+
+- New icon and logo, also in the panel header.
+
 ## 4.6.3
 
 - The speaker cards no longer show the speaker's Bluetooth address. It is still in the speaker settings (**Speaker**)

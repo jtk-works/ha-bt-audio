@@ -70,7 +70,14 @@ machine's address as the Snapserver host.
 4. In Music Assistant pick the player **Kitchen BT** and play something. Play/Pause on the speaker and the volume
    knob now work both ways.
 
+![BT Audio speaker settings](docs/images/zone-en.png)
+
 ![BT Audio settings](docs/images/settings-en.png)
+
+Every zone is also a numbered device in Home Assistant, so your automations can control it. This needs the
+**Mosquitto broker** add-on and the **MQTT** integration.
+
+![Zone entities in Home Assistant](docs/images/entities.png)
 
 Volume modes, signal strength, resume, local network access and troubleshooting are described in the add-on's
 **Documentation** tab ([bt_audio/DOCS.md](bt_audio/DOCS.md)).

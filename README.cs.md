@@ -75,7 +75,14 @@ počítači, zadejte jeho adresu jako hostitele Snapserveru.
 4. V Music Assistant zvolte přehrávač **Kuchyně BT** a pusťte hudbu. Přehrát/Pozastavit na reproduktoru a ovladač
    hlasitosti teď fungují oběma směry.
 
+![Nastavení reproduktoru v BT Audio](docs/images/zone-en.png)
+
 ![Nastavení BT Audio](docs/images/settings-en.png)
+
+Každá zóna je také očíslované zařízení v Home Assistant, takže ji můžete ovládat v automatizacích. Je k tomu potřeba
+doplněk **Mosquitto broker** a integrace **MQTT**.
+
+![Entity zóny v Home Assistant](docs/images/entities.png)
 
 Režimy hlasitosti, síla signálu, obnovení přehrávání, přístup z místní sítě a řešení potíží jsou popsány na kartě
 **Dokumentace** doplňku ([bt_audio/DOCS.md](bt_audio/DOCS.md), anglicky).
@@ -138,4 +145,4 @@ REST API popisuje [docs/API.md](docs/API.md).
 [GPL-3.0](LICENSE). BT Audio můžete zdarma používat, zkoumat, měnit a sdílet. Pokud šíříte upravenou verzi, musí
 zůstat pod licencí GPL-3.0 a s dostupným zdrojovým kódem.
 
-<!-- source: README.md 7964062f7ec6 -->
+<!-- source: README.md c5ad9d67c9c9 -->

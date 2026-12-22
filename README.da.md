@@ -74,7 +74,14 @@ angiv den maskines adresse som Snapserver-vært.
 4. Vælg afspilleren **Køkken BT** i Music Assistant, og afspil noget. Afspil/Pause på højttaleren og lydstyrkeknappen
    virker nu begge veje.
 
+![Højttalerindstillinger i BT Audio](docs/images/zone-en.png)
+
 ![BT Audio-indstillinger](docs/images/settings-en.png)
+
+Hver zone er også en nummereret enhed i Home Assistant, så dine automatiseringer kan styre den. Det kræver tilføjelsen
+**Mosquitto broker** og integrationen **MQTT**.
+
+![Zonens entiteter i Home Assistant](docs/images/entities.png)
 
 Lydstyrketilstande, signalstyrke, genoptagelse, adgang fra det lokale netværk og fejlfinding er beskrevet på
 fanen **Dokumentation** i tilføjelsen ([bt_audio/DOCS.md](bt_audio/DOCS.md), på engelsk).
@@ -137,4 +144,4 @@ oversættelser. REST-API'et er beskrevet i [docs/API.md](docs/API.md).
 [GPL-3.0](LICENSE). Du må bruge, studere, ændre og dele BT Audio gratis. Hvis du distribuerer en ændret version, skal
 den forblive under GPL-3.0 med kildekoden tilgængelig.
 
-<!-- source: README.md 7964062f7ec6 -->
+<!-- source: README.md c5ad9d67c9c9 -->

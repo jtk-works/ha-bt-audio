@@ -80,7 +80,14 @@ Assistant gira su un'altra macchina, inserisci l'indirizzo di quella macchina co
 4. In Music Assistant scegli il lettore **Cucina BT** e avvia la riproduzione. Riproduci/Pausa sull'altoparlante e la
    manopola del volume ora funzionano in entrambe le direzioni.
 
+![Impostazioni dell’altoparlante in BT Audio](docs/images/zone-en.png)
+
 ![Impostazioni di BT Audio](docs/images/settings-en.png)
+
+Ogni zona è anche un dispositivo numerato in Home Assistant, quindi puoi controllarla con le automazioni. Servono il
+componente aggiuntivo **Mosquitto broker** e l’integrazione **MQTT**.
+
+![Entità di una zona in Home Assistant](docs/images/entities.png)
 
 Le modalità del volume, la potenza del segnale, la ripresa, l'accesso dalla rete locale e la risoluzione dei problemi
 sono descritti nella scheda **Documentazione** del componente aggiuntivo ([bt_audio/DOCS.md](bt_audio/DOCS.md), in
@@ -147,4 +154,4 @@ L'API REST è descritta in [docs/API.md](docs/API.md).
 [GPL-3.0](LICENSE). Puoi usare, studiare, modificare e condividere BT Audio gratuitamente. Se distribuisci una
 versione modificata, deve restare sotto GPL-3.0 con il codice sorgente disponibile.
 
-<!-- source: README.md 7964062f7ec6 -->
+<!-- source: README.md c5ad9d67c9c9 -->

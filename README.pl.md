@@ -70,7 +70,14 @@ komputerze, wpisz jego adres jako host Snapservera.
 4. W Music Assistant wybierz player **Kuchnia BT** i włącz muzykę. Play/Pause na głośniku i gałka głośności
    działają teraz w obie strony.
 
+![Ustawienia głośnika w BT Audio](docs/images/zone-pl.png)
+
 ![Ustawienia BT Audio](docs/images/settings-pl.png)
+
+Każda strefa jest też urządzeniem z numerem w Home Assistant, więc możesz nią sterować w automatyzacjach. Potrzebny jest
+dodatek **Mosquitto broker** i integracja **MQTT**.
+
+![Encje strefy w Home Assistant](docs/images/entities.png)
 
 Tryby głośności, siła sygnału, wznawianie, dostęp z sieci lokalnej i diagnostyka są opisane w karcie
 **Dokumentacja** dodatku ([bt_audio/DOCS.md](bt_audio/DOCS.md), po angielsku).
@@ -133,4 +140,4 @@ REST API opisuje [docs/API.md](docs/API.md).
 [GPL-3.0](LICENSE). BT Audio możesz za darmo używać, poznawać, zmieniać i udostępniać. Jeśli rozpowszechniasz
 zmienioną wersję, musi pozostać na licencji GPL-3.0 z dostępnym kodem źródłowym.
 
-<!-- source: README.md 7964062f7ec6 -->
+<!-- source: README.md c5ad9d67c9c9 -->

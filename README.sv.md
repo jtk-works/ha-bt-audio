@@ -73,7 +73,14 @@ den datorns adress som Snapserver-värd.
 4. Välj spelaren **Kök BT** i Music Assistant och spela något. Spela/Paus på högtalaren och volymratten fungerar nu åt
    båda hållen.
 
+![Högtalarinställningar i BT Audio](docs/images/zone-en.png)
+
 ![BT Audio-inställningar](docs/images/settings-en.png)
+
+Varje zon är också en numrerad enhet i Home Assistant, så dina automationer kan styra den. Det kräver tillägget
+**Mosquitto broker** och integrationen **MQTT**.
+
+![En zons entiteter i Home Assistant](docs/images/entities.png)
 
 Volymlägen, signalstyrka, återupptagning, åtkomst från det lokala nätverket och felsökning beskrivs på fliken
 **Dokumentation** i tillägget ([bt_audio/DOCS.md](bt_audio/DOCS.md), på engelska).
@@ -137,4 +144,4 @@ Se [CONTRIBUTING.md](CONTRIBUTING.md): lokal simulerad server utan Bluetooth-hå
 [GPL-3.0](LICENSE). Du får använda, studera, ändra och dela BT Audio gratis. Om du sprider en ändrad version måste
 den förbli under GPL-3.0 med källkoden tillgänglig.
 
-<!-- source: README.md 7964062f7ec6 -->
+<!-- source: README.md c5ad9d67c9c9 -->
