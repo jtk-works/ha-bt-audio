@@ -1,7 +1,7 @@
 from __future__ import annotations
 import json
 from pathlib import Path
-from .models import Adapter, Device, DiscoveryStatus, EventItem, Settings, Zone
+from .models import Adapter, Device, DiscoveryStatus, EventItem, Phone, Settings, Zone
 from .numbering import assign_numbers
 
 
@@ -14,7 +14,10 @@ class StateStore:
         self.devices = {}
         self.discovered = {}
         self.zones = {}
+        self.phones = {}  # key(adapter, MAC) -> Phone
         self.mqtt_numbers = []  # zone numbers with entities published to Home Assistant (ha_mqtt.py)
+        self.adapter_aliases = {}  # adapter address -> the name we gave it (adapters.name_adapters)
+        self.mqtt_hub = False  # the phone pairing switch is published to Home Assistant
         self.discovery = DiscoveryStatus()
         self.events = []
         self.remove_armed = {}
@@ -34,9 +37,15 @@ class StateStore:
             }
             for x in d.get('zones', []):
                 z = Zone(**x)
+                z.phone = None
                 self.zones[z.id] = z
             assign_numbers(self.zones.values())  # zones from versions before 4.6.1 have none
             self.mqtt_numbers = [int(n) for n in d.get('mqtt_numbers', [])]
+            self.mqtt_hub = bool(d.get('mqtt_hub'))
+            self.adapter_aliases = dict(d.get('adapter_aliases') or {})
+            for x in d.get('phones', []):
+                p = Phone(**x)
+                self.phones[self.key(p.adapter_id, p.mac)] = p
         except Exception as exc:
             self.events.append(
                 EventItem(
@@ -57,6 +66,9 @@ class StateStore:
             'devices': [x.model_dump() for x in self.devices.values()],
             'zones': [x.model_dump() for x in self.zones.values()],
             'mqtt_numbers': self.mqtt_numbers,
+            'mqtt_hub': self.mqtt_hub,
+            'adapter_aliases': self.adapter_aliases,
+            'phones': [x.model_dump() for x in self.phones.values()],
         }
         tmp.write_text(json.dumps(d, ensure_ascii=False, indent=2, default=str), 'utf-8')
         tmp.replace(self.path)

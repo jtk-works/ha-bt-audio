@@ -2,6 +2,10 @@
 
 [![Repository toevoegen aan Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fjtk-works%2Fha-bt-audio)
 [![Licentie: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/jtk-works/ha-bt-audio)](https://github.com/jtk-works/ha-bt-audio/releases/latest)
+[![CI](https://img.shields.io/github/actions/workflow/status/jtk-works/ha-bt-audio/ci.yml?branch=main&label=CI)](https://github.com/jtk-works/ha-bt-audio/actions/workflows/ci.yml)
+
+📖 [Documentatie](bt_audio/DOCS.md) · [Wijzigingen](bt_audio/CHANGELOG.md) · [Probleem melden](https://github.com/jtk-works/ha-bt-audio/issues/new/choose)
 
 🌐 [English](README.md) · [Čeština](README.cs.md) · [Dansk](README.da.md) · [Deutsch](README.de.md) · [Español](README.es.md) ·
 [Français](README.fr.md) · [Italiano](README.it.md) · [Magyar](README.hu.md) · **Nederlands** ·
@@ -24,15 +28,30 @@ in de zijbalk.
 - **Eén volumeknop**: de schuifregelaar in Music Assistant en de knoppen op de speaker blijven gelijk
   (AVRCP Absolute Volume).
 - **Speakerknoppen bedienen Music Assistant**: Afspelen/Pauze, Volgende, Vorige.
+- **Muziek van je telefoon**: koppel een telefoon en zijn muziek speelt op de speaker in plaats van Music Assistant,
+  dat verdergaat als de telefoon stopt. Gesprekken blijven op de telefoon.
 - **Automatisch opnieuw verbinden** zodra de speaker aangaat, en **hervatten** na een herstart of update van Music
   Assistant.
 - **De speaker blijft aan tussen nummers**, en **twee speakers spelen synchroon** als hun spelers in Music Assistant
   gegroepeerd zijn (met vertragingscorrectie per speaker).
 - **Signaalsterkte** van elke verbonden speaker, als percentage, in dB of als omschrijving.
-- **Eén audioapparaat per adapter**: een tweede speaker of een telefoon op dezelfde adapter zou de bandbreedte delen
+- **Eén audioapparaat per adapter**: een tweede speaker of een koptelefoon op dezelfde adapter zou de bandbreedte delen
   en haperingen veroorzaken, dus BT Audio weigert dat en waarschuwt je (uit te zetten).
 - **Paneel in jouw taal**: volgt de taal van je Home Assistant-profiel (15 Europese talen, anders Engels).
 - **Standaard veilig**: paneel en API zijn alleen bereikbaar via Home Assistant (Ingress, achter de HA-login).
+
+## Zo werkt het
+
+```mermaid
+flowchart LR
+  MA["Music Assistant<br>(Snapserver)"] -- Snapcast --> BT["BT Audio"]
+  PHONE["Telefoon"] -- Bluetooth --> BT
+  BT -- Bluetooth --> S1["Speaker 1"]
+  BT -- Bluetooth --> S2["Speaker 2"]
+```
+
+Elke speaker heeft zijn eigen Bluetooth-adapter en zijn eigen speler in Music Assistant. Volume en knoppen werken in
+beide richtingen. Een telefoon neemt een speaker alleen over zolang hij speelt.
 
 ## Vereisten
 
@@ -42,6 +61,15 @@ in de zijbalk.
 | Music Assistant | met de spelerprovider **Snapcast** (de ingebouwde Snapserver volstaat) |
 | Bluetooth-adapter | één adapter per speaker die tegelijk speelt (ingebouwd of USB, ondersteund door de HAOS-kernel) |
 | Speaker | elke Bluetooth-speaker met A2DP; AVRCP Absolute Volume voor de gedeelde volumeknop |
+
+### Getest op
+
+| | |
+|---|---|
+| Computer | Dell OptiPlex 3000 met Proxmox: Home Assistant OS in een virtuele machine waaraan de Bluetooth-adapters zijn doorgegeven |
+| Bluetooth-adapter | UGREEN BT5.4 Adapter |
+| Speaker | JBL Go 3, JBL GO |
+| Telefoon | HONOR Magic6 Pro |
 
 ## Installatie
 
@@ -67,8 +95,8 @@ machine, vul dan het adres van die machine in als Snapserver-host.
 
 ## Eerste configuratie
 
-1. **⚙ Instellingen**: controleer de Snapserver (die van Music Assistant: host `127.0.0.1`, audiopoort `1704`,
-   besturingspoort `1705`) en vul een **Music Assistant-token** in (Music Assistant → je gebruikersprofiel →
+1. **⚙ Instellingen → Verbinding**: controleer de Snapserver (die van Music Assistant: host `127.0.0.1`, audiopoort
+   `1704`, besturingspoort `1705`) en vul een **Music Assistant-token** in (Music Assistant → je gebruikersprofiel →
    langlevend toegangstoken).
 2. **＋ Speaker toevoegen**: kies een vrije adapter, zet de speaker in koppelmodus, **Zoeken**, **Koppelen**.
 3. Op de speakerkaart: **Inschakelen in Snapcast / Music Assistant** en geef een zonenaam op, bijvoorbeeld "Keuken".
@@ -88,9 +116,26 @@ de add-on **Mosquitto broker** en de integratie **MQTT** nodig.
 Volumemodi, signaalsterkte, hervatten, toegang vanaf het lokale netwerk en probleemoplossing staan op het tabblad
 **Documentatie** van de add-on ([bt_audio/DOCS.md](bt_audio/DOCS.md), in het Engels).
 
+## Muziek van je telefoon
+
+![Een speaker die muziek van een telefoon speelt](docs/images/phone-en.png)
+
+1. Klik in het paneel op **＋ Telefoon toevoegen** en daarna op **Zichtbaar maken (60 s)**. Geen toegang tot het
+   paneel? Zet dan `switch.bt_audio_phone_pairing` aan in Home Assistant.
+2. Open de Bluetooth-instellingen op de telefoon en kies de naam die het paneel toont.
+3. Speel iets af. De telefoon neemt de speaker over die het laatst speelde; op de kaart van de telefoon kun je een
+   vaste speaker kiezen.
+
+Music Assistant is ondertussen gedempt. 2 seconden nadat de telefoon stopt, komt de muziek van Music Assistant
+geleidelijk terug. ⚙ Instellingen → **Telefoons** wijzigt deze tijden of pauzeert Music Assistant in plaats van het te
+dempen. De volumeknoppen van de telefoon bewegen dezelfde schuifregelaar, en gesprekken blijven op de telefoon.
+
+Meer: [Muziek van je telefoon](bt_audio/DOCS.md#playing-from-a-phone) in de documentatie (in het Engels).
+
 ## Talen
 
-Het paneel gebruikt de taal van je Home Assistant-profiel. Je kunt die wijzigen in ⚙ Instellingen → **Taal**.
+Het paneel gebruikt de taal van je Home Assistant-profiel. Je kunt die wijzigen in ⚙ Instellingen → **Algemeen** →
+**Taal**.
 Beschikbaar: Čeština, Dansk, Deutsch, English, Español, Français, Italiano, Magyar, Nederlands, Polski, Português,
 Română, Slovenčina, Suomi, Svenska. Ontbreekt een taal, dan wordt Engels gebruikt.
 
@@ -146,4 +191,4 @@ De REST-API staat beschreven in [docs/API.md](docs/API.md).
 [GPL-3.0](LICENSE). Je mag BT Audio gratis gebruiken, bestuderen, aanpassen en delen. Verspreid je een aangepaste
 versie, dan moet die onder de GPL-3.0 blijven met de broncode beschikbaar.
 
-<!-- source: README.md c5ad9d67c9c9 -->
+<!-- source: README.md 87c54f25e72f -->

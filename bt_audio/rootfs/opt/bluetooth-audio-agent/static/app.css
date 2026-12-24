@@ -113,7 +113,7 @@ main { max-width: 1200px; margin: 0 auto; padding: 16px; }
 .good { color: var(--ok); }
 .bad { color: var(--bad); }
 .test { margin-left: 8px; font-size: 13px; }
-.two { display: grid; grid-template-columns: 2fr 1fr; gap: 10px; }
+.two { display: grid; grid-template-columns: 2fr 1fr; gap: 10px; align-items: end; }
 
 .add-tile {
   border: 1px dashed var(--muted); border-radius: var(--radius); background: transparent; color: var(--muted);
@@ -179,3 +179,23 @@ main { max-width: 1200px; margin: 0 auto; padding: 16px; }
 /* .hint pulls itself up under an input (margin -6px); under a row of buttons it would overlap them. */
 .row + .hint { margin-top: 6px; }
 .hint + .row { margin-top: 4px; }
+
+/* Settings: a list of categories; drawSettings() in app.js opens one. */
+[hidden] { display: none !important; }
+.set-head {
+  position: relative; display: block; width: 100%; padding: 10px 28px 10px 0; text-align: left;
+  background: none; border: 0; border-bottom: 1px solid var(--border); color: var(--text);
+}
+.set-head::after { content: "›"; position: absolute; right: 8px; top: 50%; transform: translateY(-50%); font-size: 20px; color: var(--muted); }
+.set:last-of-type .set-head { border-bottom: 0; }  /* the bar with Save has its own line */
+.set-head:hover .set-name { color: var(--accent); }
+.set-sum {
+  display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: 13px; font-weight: 400; color: var(--muted);
+}
+.set-sum .note { margin: 0; }
+#sBack { font-size: 28px; line-height: 1; padding: 2px 14px 6px 0; }
+.set-body { padding-top: 10px; }
+.set-body > h4:first-child { margin-top: 0; }
+/* -24px: the padding of .overlay, which would leave a gap under the bar. */
+.save-bar { position: sticky; bottom: -24px; margin: 12px -20px -20px; padding: 12px 20px; background: var(--card); border-top: 1px solid var(--border); }

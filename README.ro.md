@@ -2,6 +2,10 @@
 
 [![Adaugă depozitul în Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fjtk-works%2Fha-bt-audio)
 [![Licență: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/jtk-works/ha-bt-audio)](https://github.com/jtk-works/ha-bt-audio/releases/latest)
+[![CI](https://img.shields.io/github/actions/workflow/status/jtk-works/ha-bt-audio/ci.yml?branch=main&label=CI)](https://github.com/jtk-works/ha-bt-audio/actions/workflows/ci.yml)
+
+📖 [Documentație](bt_audio/DOCS.md) · [Modificări](bt_audio/CHANGELOG.md) · [Raportați o problemă](https://github.com/jtk-works/ha-bt-audio/issues/new/choose)
 
 🌐 [English](README.md) · [Čeština](README.cs.md) · [Dansk](README.da.md) · [Deutsch](README.de.md) · [Español](README.es.md) ·
 [Français](README.fr.md) · [Italiano](README.it.md) · [Magyar](README.hu.md) · [Nederlands](README.nl.md) ·
@@ -23,15 +27,30 @@ Asociați o boxă din panou, dați-i un nume de zonă și va apărea în Music A
 - **Un singur buton de volum**: glisorul din Music Assistant și butoanele boxei rămân sincronizate
   (AVRCP Absolute Volume).
 - **Butoanele boxei controlează Music Assistant**: Redare/Pauză, Următorul, Anteriorul.
+- **Muzică de pe telefon**: asociați un telefon și muzica lui se aude în boxă în loc de Music Assistant, care continuă
+  când telefonul se oprește. Apelurile rămân pe telefon.
 - **Reconectare automată** când boxa este pornită și **reluare** după o repornire sau o actualizare a Music Assistant.
 - **Boxa rămâne pornită între melodii**, iar **două boxe cântă sincronizat** când playerele lor sunt grupate în Music
   Assistant (cu corecție de latență pentru fiecare boxă).
 - **Puterea semnalului** pentru fiecare boxă conectată, în procente, în dB sau ca descriere.
-- **Un singur dispozitiv audio pe adaptor**: o a doua boxă sau un telefon pe același adaptor i-ar împărți lățimea de
+- **Un singur dispozitiv audio pe adaptor**: o a doua boxă sau niște căști pe același adaptor i-ar împărți lățimea de
   bandă și ar produce întreruperi, așa că BT Audio refuză acest lucru și vă avertizează (se poate dezactiva).
 - **Panou în limba dumneavoastră**: urmează limba profilului Home Assistant (15 limbi europene, altfel engleza).
 - **Sigur în mod implicit**: panoul și API-ul sunt servite doar prin Home Assistant (Ingress, în spatele autentificării
   HA).
+
+## Cum funcționează
+
+```mermaid
+flowchart LR
+  MA["Music Assistant<br>(Snapserver)"] -- Snapcast --> BT["BT Audio"]
+  PHONE["Telefon"] -- Bluetooth --> BT
+  BT -- Bluetooth --> S1["Boxă 1"]
+  BT -- Bluetooth --> S2["Boxă 2"]
+```
+
+Fiecare boxă are propriul adaptor Bluetooth și propriul player în Music Assistant. Volumul și butoanele funcționează
+în ambele sensuri. Un telefon preia o boxă doar cât timp redă.
 
 ## Cerințe
 
@@ -41,6 +60,15 @@ Asociați o boxă din panou, dați-i un nume de zonă și va apărea în Music A
 | Music Assistant | cu furnizorul de playere **Snapcast** (Snapserverul integrat este suficient) |
 | Adaptor Bluetooth | câte un adaptor pentru fiecare boxă care cântă simultan (integrat sau USB, suportat de nucleul HAOS) |
 | Boxă | orice boxă Bluetooth cu A2DP; AVRCP Absolute Volume pentru butonul de volum comun |
+
+### Testat pe
+
+| | |
+|---|---|
+| Calculator | Dell OptiPlex 3000 cu Proxmox: Home Assistant OS într-o mașină virtuală căreia îi sunt transmise adaptoarele Bluetooth |
+| Adaptor Bluetooth | UGREEN BT5.4 Adapter |
+| Boxă | JBL Go 3, JBL GO |
+| Telefon | HONOR Magic6 Pro |
 
 ## Instalare
 
@@ -67,8 +95,8 @@ alt calculator, introduceți adresa acestuia ca gazdă a Snapserverului.
 
 ## Prima configurare
 
-1. **⚙ Setări**: verificați Snapserverul (cel al Music Assistant: gazdă `127.0.0.1`, port audio `1704`, port de
-   control `1705`) și introduceți un **token Music Assistant** (Music Assistant → profilul de utilizator → token de
+1. **⚙ Setări → Conexiune**: verificați Snapserverul (cel al Music Assistant: gazdă `127.0.0.1`, port audio `1704`, port
+   de control `1705`) și introduceți un **token Music Assistant** (Music Assistant → profilul de utilizator → token de
    acces de lungă durată).
 2. **＋ Adaugă boxă**: alegeți un adaptor liber, puneți boxa în modul de asociere, **Caută**, **Asociază**.
 3. Pe cardul boxei: **Activează în Snapcast / Music Assistant** și indicați un nume de zonă, de exemplu „Bucătărie”.
@@ -88,9 +116,24 @@ suplimentul **Mosquitto broker** și de integrarea **MQTT**.
 Modurile de volum, puterea semnalului, reluarea, accesul din rețeaua locală și depanarea sunt descrise în fila
 **Documentație** a suplimentului ([bt_audio/DOCS.md](bt_audio/DOCS.md), în engleză).
 
+## Muzică de pe telefon
+
+![O boxă care redă muzică de pe un telefon](docs/images/phone-en.png)
+
+1. Apăsați **＋ Adaugă telefon** în panou, apoi **Fă vizibil (60 s)**. Fără acces la panou, porniți în schimb
+   `switch.bt_audio_phone_pairing` în Home Assistant.
+2. Deschideți setările Bluetooth ale telefonului și alegeți numele afișat în panou.
+3. Porniți muzica. Telefonul preia boxa care a cântat ultima; pe cardul telefonului puteți alege una fixă.
+
+Între timp, sunetul din Music Assistant este oprit. La 2 secunde după ce telefonul se oprește, muzica din Music
+Assistant revine treptat. ⚙ Setări → **Telefoane** schimbă acești timpi sau pune Music Assistant pe pauză în loc să îi
+oprească sunetul. Butoanele de volum ale telefonului mișcă același cursor, iar apelurile rămân pe telefon.
+
+Mai multe: [Muzică de pe telefon](bt_audio/DOCS.md#playing-from-a-phone) în documentație (în engleză).
+
 ## Limbi
 
-Panoul folosește limba profilului dumneavoastră Home Assistant. O puteți schimba în ⚙ Setări → **Limbă**.
+Panoul folosește limba profilului dumneavoastră Home Assistant. O puteți schimba în ⚙ Setări → **General** → **Limbă**.
 Disponibile: Čeština, Dansk, Deutsch, English, Español, Français, Italiano, Magyar, Nederlands, Polski, Português,
 Română, Slovenčina, Suomi, Svenska. Dacă o limbă lipsește, se folosește engleza.
 
@@ -148,4 +191,4 @@ traduceri. API-ul REST este descris în [docs/API.md](docs/API.md).
 [GPL-3.0](LICENSE). Puteți folosi, studia, modifica și distribui BT Audio gratuit. Dacă distribuiți o versiune
 modificată, aceasta trebuie să rămână sub GPL-3.0, cu codul sursă disponibil.
 
-<!-- source: README.md c5ad9d67c9c9 -->
+<!-- source: README.md 87c54f25e72f -->

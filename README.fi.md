@@ -2,6 +2,10 @@
 
 [![Lisää repositorio Home Assistantiin](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fjtk-works%2Fha-bt-audio)
 [![Lisenssi: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/jtk-works/ha-bt-audio)](https://github.com/jtk-works/ha-bt-audio/releases/latest)
+[![CI](https://img.shields.io/github/actions/workflow/status/jtk-works/ha-bt-audio/ci.yml?branch=main&label=CI)](https://github.com/jtk-works/ha-bt-audio/actions/workflows/ci.yml)
+
+📖 [Dokumentaatio](bt_audio/DOCS.md) · [Muutokset](bt_audio/CHANGELOG.md) · [Ilmoita ongelmasta](https://github.com/jtk-works/ha-bt-audio/issues/new/choose)
 
 🌐 [English](README.md) · [Čeština](README.cs.md) · [Dansk](README.da.md) · [Deutsch](README.de.md) · [Español](README.es.md) ·
 [Français](README.fr.md) · [Italiano](README.it.md) · [Magyar](README.hu.md) · [Nederlands](README.nl.md) ·
@@ -23,17 +27,32 @@ Parita kaiutin paneelista, anna sille vyöhykkeen nimi, niin se näkyy Music Ass
 - **Yksi äänenvoimakkuuden säädin**: Music Assistantin liukusäädin ja kaiuttimen painikkeet pysyvät tahdissa
   (AVRCP Absolute Volume).
 - **Kaiuttimen painikkeet ohjaavat Music Assistantia**: Toista/Tauko, Seuraava, Edellinen.
+- **Musiikkia puhelimesta**: muodosta puhelimen kanssa laitepari, niin sen musiikki soi kaiuttimessa Music Assistantin
+  sijaan, ja Music Assistant jatkaa, kun puhelin lopettaa. Puhelut pysyvät puhelimessa.
 - **Automaattinen uudelleenyhdistys**, kun kaiutin kytketään päälle, ja **toiston jatkaminen** Music Assistantin
   uudelleenkäynnistyksen tai päivityksen jälkeen.
 - **Kaiutin pysyy päällä kappaleiden välissä**, ja **kaksi kaiutinta soi tahdissa**, kun niiden soittimet ryhmitetään
   Music Assistantissa (viiveen korjaus kaiutinkohtaisesti).
 - **Signaalin voimakkuus** jokaiselle yhdistetylle kaiuttimelle prosentteina, desibeleinä (dB) tai sanallisesti.
-- **Yksi äänilaite sovitinta kohden**: toinen kaiutin tai puhelin samassa sovittimessa jakaisi sen kaistan ja
+- **Yksi äänilaite sovitinta kohden**: toinen kaiutin tai kuulokkeet samassa sovittimessa jakaisi sen kaistan ja
   aiheuttaisi katkoja, joten BT Audio estää sen ja varoittaa (voidaan poistaa käytöstä).
 - **Paneeli omalla kielelläsi**: seuraa Home Assistant -profiilisi kieltä (15 eurooppalaista kieltä, muuten
   englanti).
 - **Oletuksena turvallinen**: paneeli ja API ovat käytettävissä vain Home Assistantin kautta (Ingress, HA-kirjautumisen
   takana).
+
+## Näin se toimii
+
+```mermaid
+flowchart LR
+  MA["Music Assistant<br>(Snapserver)"] -- Snapcast --> BT["BT Audio"]
+  PHONE["Puhelin"] -- Bluetooth --> BT
+  BT -- Bluetooth --> S1["Kaiutin 1"]
+  BT -- Bluetooth --> S2["Kaiutin 2"]
+```
+
+Jokaisella kaiuttimella on oma Bluetooth-sovitin ja oma soitin Music Assistantissa. Äänenvoimakkuus ja painikkeet
+toimivat molempiin suuntiin. Puhelin ottaa kaiuttimen käyttöönsä vain soittaessaan.
 
 ## Vaatimukset
 
@@ -43,6 +62,15 @@ Parita kaiutin paneelista, anna sille vyöhykkeen nimi, niin se näkyy Music Ass
 | Music Assistant | **Snapcast**-soitintarjoajan kanssa (sisäänrakennettu Snapserver riittää) |
 | Bluetooth-sovitin | yksi sovitin jokaista samanaikaisesti soivaa kaiutinta kohden (sisäinen tai USB, HAOS-ytimen tukema) |
 | Kaiutin | mikä tahansa Bluetooth-kaiutin, jossa on A2DP; yhteiseen äänenvoimakkuuden säätimeen AVRCP Absolute Volume |
+
+### Testattu laitteilla
+
+| | |
+|---|---|
+| Tietokone | Dell OptiPlex 3000 ja Proxmox: Home Assistant OS virtuaalikoneessa, johon Bluetooth-sovittimet on liitetty |
+| Bluetooth-sovitin | UGREEN BT5.4 Adapter |
+| Kaiutin | JBL Go 3, JBL GO |
+| Puhelin | HONOR Magic6 Pro |
 
 ## Asennus
 
@@ -68,8 +96,9 @@ koneen osoite Snapserverin isännäksi.
 
 ## Ensimmäinen määritys
 
-1. **⚙ Asetukset**: tarkista Snapserver (Music Assistantin oma: isäntä `127.0.0.1`, ääniportti `1704`, ohjausportti
-   `1705`) ja anna **Music Assistant -tunnus** (Music Assistant → käyttäjäprofiilisi → pitkäikäinen käyttötunnus).
+1. **⚙ Asetukset → Yhteys**: tarkista Snapserver (Music Assistantin oma: isäntä `127.0.0.1`, ääniportti `1704`,
+   ohjausportti `1705`) ja anna **Music Assistant -tunnus** (Music Assistant → käyttäjäprofiilisi → pitkäikäinen
+   käyttötunnus).
 2. **＋ Lisää kaiutin**: valitse vapaa sovitin, aseta kaiutin paritustilaan, **Etsi**, **Parita**.
 3. Kaiuttimen kortilla: **Ota käyttöön Snapcastissa / Music Assistantissa** ja anna vyöhykkeen nimi, esimerkiksi
    "Keittiö". Soitin "Keittiö BT" ilmestyy Music Assistantiin.
@@ -88,9 +117,25 @@ Jokainen vyöhyke on myös numeroitu laite Home Assistantissa, joten voit ohjata
 Äänenvoimakkuustilat, signaalin voimakkuus, toiston jatkaminen, käyttö lähiverkosta ja vianmääritys on kuvattu
 lisäosan **Dokumentaatio**-välilehdellä ([bt_audio/DOCS.md](bt_audio/DOCS.md), englanniksi).
 
+## Musiikkia puhelimesta
+
+![Kaiutin soittaa musiikkia puhelimesta](docs/images/phone-en.png)
+
+1. Napsauta paneelissa **＋ Lisää puhelin** ja sitten **Tee näkyväksi (60 s)**. Jos paneeliin ei ole pääsyä, kytke sen
+   sijaan `switch.bt_audio_phone_pairing` päälle Home Assistantissa.
+2. Avaa puhelimen Bluetooth-asetukset ja valitse paneelissa näkyvä nimi.
+3. Soita jotain. Puhelin ottaa käyttöönsä viimeksi soineen kaiuttimen; puhelimen kortilta voi valita kiinteän
+   kaiuttimen.
+
+Music Assistant on sillä välin mykistetty. 2 sekuntia sen jälkeen, kun puhelin lopettaa, Music Assistantin musiikki
+palaa pehmeästi voimistuen. ⚙ Asetukset → **Puhelimet** muuttaa aikoja tai keskeyttää Music Assistantin mykistämisen
+sijaan. Puhelimen äänenvoimakkuuspainikkeet liikuttavat samaa liukusäädintä, ja puhelut pysyvät puhelimessa.
+
+Lisää: [Musiikkia puhelimesta](bt_audio/DOCS.md#playing-from-a-phone) dokumentaatiossa (englanniksi).
+
 ## Kielet
 
-Paneeli käyttää Home Assistant -profiilisi kieltä. Voit vaihtaa sen kohdassa ⚙ Asetukset → **Kieli**.
+Paneeli käyttää Home Assistant -profiilisi kieltä. Voit vaihtaa sen kohdassa ⚙ Asetukset → **Yleiset** → **Kieli**.
 Saatavilla: Čeština, Dansk, Deutsch, English, Español, Français, Italiano, Magyar, Nederlands, Polski, Português,
 Română, Slovenčina, Suomi, Svenska. Jos kieli puuttuu, käytetään englantia.
 
@@ -148,4 +193,4 @@ julkaisut ja käännökset. REST-API on kuvattu tiedostossa [docs/API.md](docs/A
 [GPL-3.0](LICENSE). Saat käyttää, tutkia, muuttaa ja jakaa BT Audiota maksutta. Jos levität muutettua versiota, sen on
 pysyttävä GPL-3.0-lisenssin alla ja sen lähdekoodin on oltava saatavilla.
 
-<!-- source: README.md c5ad9d67c9c9 -->
+<!-- source: README.md 87c54f25e72f -->

@@ -25,6 +25,7 @@ class VolumeSync:
         self.audio = audio
         self.snapcast = snapcast
         self._sent_to_speaker: dict[str, tuple[int, float]] = {}
+        self.on_zone_volume = None  # async callback(zone, percent): a phone playing on the zone follows (phones.py)
 
     def _zones_for_device(self, adapter_id, mac):
         return [
@@ -40,9 +41,20 @@ class VolumeSync:
         if not zone:
             return
         zone.volume = percent
-        if zone.effective_volume_mode != VolumeMode.ABSOLUTE:
-            return  # SOFTWARE: snapclient attenuates by itself
         target = 0 if muted else percent
+        if zone.effective_volume_mode == VolumeMode.ABSOLUTE:  # SOFTWARE: snapclient attenuates by itself
+            await self._to_speaker(zone, target)
+        if self.on_zone_volume:
+            await self.on_zone_volume(zone, target)
+
+    async def set_zone(self, zone, percent: int) -> None:
+        """Set a zone's volume ourselves (a phone's buttons, or its end): the speaker and the MA slider."""
+        zone.volume = percent
+        if zone.effective_volume_mode == VolumeMode.ABSOLUTE:
+            await self._to_speaker(zone, percent)
+        await self._to_ma(zone, percent)
+
+    async def _to_speaker(self, zone, target: int) -> None:
         ok = await self.audio.set_sink_volume(zone, target)
         self._sent_to_speaker[zone.id] = (target, time.monotonic())
         self.store.event(
@@ -63,28 +75,33 @@ class VolumeSync:
             if sent and time.monotonic() - sent[1] < self.ECHO_WINDOW and abs(percent - sent[0]) <= self.ECHO_TOLERANCE:
                 continue  # echo of our own change
             zone.volume = percent
-            if not self.snapcast.connected:
-                self.store.event(
-                    "warning",
-                    "volume",
-                    "Speaker button: no Snapserver connection, MA will not be updated",
-                    code="volume.no_snapserver",
-                    zone_id=zone.id,
-                )
-                continue
-            try:
-                await self.snapcast.set_volume(zone.snapclient_id, percent)
-            except (ConnectionError, RuntimeError, OSError, TimeoutError) as exc:
-                self.store.event(
-                    "warning",
-                    "volume",
-                    "Could not pass the volume to Snapserver",
-                    code="volume.snapserver_failed",
-                    zone_id=zone.id,
-                    error=str(exc),
-                )
-                continue
-            self.store.event("debug", "volume", "Speaker -> MA", code="volume.to_ma", zone_id=zone.id, percent=percent)
+            await self._to_ma(zone, percent)
+            if self.on_zone_volume:
+                await self.on_zone_volume(zone, percent)
+
+    async def _to_ma(self, zone, percent: int) -> None:
+        if not self.snapcast.connected:
+            self.store.event(
+                "warning",
+                "volume",
+                "Speaker button: no Snapserver connection, MA will not be updated",
+                code="volume.no_snapserver",
+                zone_id=zone.id,
+            )
+            return
+        try:
+            await self.snapcast.set_volume(zone.snapclient_id, percent)
+        except (ConnectionError, RuntimeError, OSError, TimeoutError) as exc:
+            self.store.event(
+                "warning",
+                "volume",
+                "Could not pass the volume to Snapserver",
+                code="volume.snapserver_failed",
+                zone_id=zone.id,
+                error=str(exc),
+            )
+            return
+        self.store.event("debug", "volume", "Speaker -> MA", code="volume.to_ma", zone_id=zone.id, percent=percent)
 
     async def apply_on_connect(self, zone, device) -> None:
         """Once the sink exists: pick the mode and set the start volume."""

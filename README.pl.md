@@ -2,6 +2,10 @@
 
 [![Dodaj repozytorium do Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fjtk-works%2Fha-bt-audio)
 [![Licencja: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/jtk-works/ha-bt-audio)](https://github.com/jtk-works/ha-bt-audio/releases/latest)
+[![CI](https://img.shields.io/github/actions/workflow/status/jtk-works/ha-bt-audio/ci.yml?branch=main&label=CI)](https://github.com/jtk-works/ha-bt-audio/actions/workflows/ci.yml)
+
+📖 [Dokumentacja](bt_audio/DOCS.md) · [Lista zmian](bt_audio/CHANGELOG.md) · [Zgłoś problem](https://github.com/jtk-works/ha-bt-audio/issues/new/choose)
 
 🌐 [English](README.md) · [Čeština](README.cs.md) · [Dansk](README.da.md) · [Deutsch](README.de.md) · [Español](README.es.md) ·
 [Français](README.fr.md) · [Italiano](README.it.md) · [Magyar](README.hu.md) · [Nederlands](README.nl.md) ·
@@ -20,14 +24,29 @@ Nie trzeba instalować żadnej integracji: wszystko działa w dodatku i jego pan
 - **Jeden głośnik = jeden player** w Music Assistant (osobny snapclient na każdy adapter Bluetooth).
 - **Jedna gałka głośności**: suwak w Music Assistant i przyciski głośnika są zsynchronizowane (AVRCP Absolute Volume).
 - **Przyciski głośnika sterują Music Assistant**: Play/Pause, Następny, Poprzedni.
+- **Muzyka z telefonu**: sparuj telefon, a jego muzyka zagra na głośniku zamiast Music Assistant, który wraca, gdy
+  telefon przestaje grać. Rozmowy zostają w telefonie.
 - **Automatyczne łączenie** po włączeniu głośnika i **wznawianie** po restarcie lub aktualizacji Music Assistant.
 - **Głośnik nie wyłącza się między utworami**, a **dwa głośniki grają równo** po zgrupowaniu ich odtwarzaczy w Music
   Assistant (z korektą opóźnienia dla każdego głośnika).
 - **Siła sygnału** każdego połączonego głośnika: w procentach, w dB albo jako opis.
-- **Jedno urządzenie audio na adapter**: drugi głośnik albo telefon na tym samym adapterze dzieliłby jego pasmo
-  i powodował przycięcia, więc BT Audio na to nie pozwala i ostrzega (można to wyłączyć).
+- **Jedno urządzenie audio na adapter**: drugi głośnik albo słuchawki na tym samym adapterze dzieliłyby jego pasmo
+  i powodowały przycięcia, więc BT Audio na to nie pozwala i ostrzega (można to wyłączyć).
 - **Panel w Twoim języku**: według języka profilu Home Assistant (15 języków europejskich, awaryjnie angielski).
 - **Domyślnie bezpieczny**: panel i API działają tylko przez Home Assistant (Ingress, za logowaniem HA).
+
+## Jak to działa
+
+```mermaid
+flowchart LR
+  MA["Music Assistant<br>(Snapserver)"] -- Snapcast --> BT["BT Audio"]
+  PHONE["Telefon"] -- Bluetooth --> BT
+  BT -- Bluetooth --> S1["Głośnik 1"]
+  BT -- Bluetooth --> S2["Głośnik 2"]
+```
+
+Każdy głośnik ma swój adapter Bluetooth i swój player w Music Assistant. Głośność i przyciski działają w obie strony.
+Telefon przejmuje głośnik tylko na czas grania.
 
 ## Wymagania
 
@@ -37,6 +56,15 @@ Nie trzeba instalować żadnej integracji: wszystko działa w dodatku i jego pan
 | Music Assistant | z dostawcą playerów **Snapcast** (wbudowany Snapserver wystarczy) |
 | Adapter Bluetooth | jeden adapter na każdy głośnik grający w tym samym czasie (wbudowany lub USB, obsługiwany przez jądro HAOS) |
 | Głośnik | dowolny głośnik Bluetooth z A2DP; do wspólnej gałki głośności AVRCP Absolute Volume |
+
+### Sprawdzone na
+
+| | |
+|---|---|
+| Komputer | Dell OptiPlex 3000 z Proxmox: Home Assistant OS w maszynie wirtualnej, adaptery Bluetooth przekazane do niej |
+| Adapter Bluetooth | UGREEN BT5.4 Adapter |
+| Głośnik | JBL Go 3, JBL GO |
+| Telefon | HONOR Magic6 Pro |
 
 ## Instalacja
 
@@ -62,8 +90,9 @@ komputerze, wpisz jego adres jako host Snapservera.
 
 ## Pierwsza konfiguracja
 
-1. **⚙ Ustawienia**: sprawdź Snapserver (Snapserver z Music Assistant: host `127.0.0.1`, port audio `1704`, port
-   sterowania `1705`) i wpisz **token Music Assistant** (Music Assistant → profil użytkownika → token długoterminowy).
+1. **⚙ Ustawienia → Połączenie**: sprawdź Snapserver (Snapserver z Music Assistant: host `127.0.0.1`, port audio `1704`,
+   port sterowania `1705`) i wpisz **token Music Assistant** (Music Assistant → profil użytkownika → token
+   długoterminowy).
 2. **＋ Dodaj głośnik**: wybierz wolny adapter, włącz w głośniku tryb parowania, **Skanuj**, **Paruj**.
 3. Na karcie głośnika: **Włącz w Snapcast / Music Assistant** i podaj nazwę strefy, np. „Kuchnia”.
    W Music Assistant pojawi się player „Kuchnia BT”.
@@ -82,9 +111,24 @@ dodatek **Mosquitto broker** i integracja **MQTT**.
 Tryby głośności, siła sygnału, wznawianie, dostęp z sieci lokalnej i diagnostyka są opisane w karcie
 **Dokumentacja** dodatku ([bt_audio/DOCS.md](bt_audio/DOCS.md), po angielsku).
 
+## Muzyka z telefonu
+
+![Głośnik grający muzykę z telefonu](docs/images/phone-pl.png)
+
+1. Kliknij **＋ Dodaj telefon** w panelu, a potem **Włącz widoczność (60 s)**. Bez dostępu do panelu włącz zamiast tego
+   `switch.bt_audio_phone_pairing` w Home Assistant.
+2. Otwórz ustawienia Bluetooth w telefonie i wybierz nazwę pokazaną w panelu.
+3. Włącz muzykę. Telefon przejmuje głośnik, który grał ostatnio; na karcie telefonu możesz wybrać stały głośnik.
+
+Music Assistant jest w tym czasie wyciszony. 2 sekundy po tym, jak telefon przestanie grać, muzyka z Music Assistant
+płynnie wraca. ⚙ Ustawienia → **Telefony** zmienia te czasy albo wstrzymuje Music Assistant zamiast go wyciszać.
+Przyciski głośności telefonu przesuwają ten sam suwak, a rozmowy zostają w telefonie.
+
+Więcej: [Muzyka z telefonu](bt_audio/DOCS.md#playing-from-a-phone) w dokumentacji (po angielsku).
+
 ## Języki
 
-Panel używa języka Twojego profilu Home Assistant. Możesz go zmienić w ⚙ Ustawienia → **Język**.
+Panel używa języka Twojego profilu Home Assistant. Możesz go zmienić w ⚙ Ustawienia → **Ogólne** → **Język**.
 Dostępne: čeština, dansk, Deutsch, English, español, français, italiano, magyar, Nederlands, polski, português,
 română, slovenčina, suomi, svenska. Brakujący język zastępuje angielski.
 
@@ -140,4 +184,4 @@ REST API opisuje [docs/API.md](docs/API.md).
 [GPL-3.0](LICENSE). BT Audio możesz za darmo używać, poznawać, zmieniać i udostępniać. Jeśli rozpowszechniasz
 zmienioną wersję, musi pozostać na licencji GPL-3.0 z dostępnym kodem źródłowym.
 
-<!-- source: README.md c5ad9d67c9c9 -->
+<!-- source: README.md 87c54f25e72f -->

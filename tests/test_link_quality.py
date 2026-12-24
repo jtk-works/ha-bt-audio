@@ -6,7 +6,7 @@ import struct
 import pytest
 
 from bluetooth_audio_agent import link_quality as lq
-from bluetooth_audio_agent import main  # conftest.py sets mock mode and the state paths
+from bluetooth_audio_agent import adapters, context  # conftest.py sets mock mode and the state paths
 from bluetooth_audio_agent.models import AudioClassification, Device
 
 MAC = 'F8:5C:7D:BA:36:DE'
@@ -48,10 +48,10 @@ def test_parse_read_rssi():
 
 @pytest.fixture
 def speaker():
-    s = main.store
+    s = context.store
     s.devices.clear()
     s.events.clear()
-    main.link_errors.clear()
+    adapters.link_errors.clear()
     d = Device(
         mac=MAC,
         name='JBL Go 3',
@@ -64,19 +64,19 @@ def speaker():
     s.upsert(d, True)
     yield d
     s.devices.clear()
-    main.link_errors.clear()
+    adapters.link_errors.clear()
 
 
 async def test_mock_reading_and_disconnect_clears(speaker):
-    await main.refresh_link_quality()
+    await adapters.refresh_link_quality()
     assert speaker.link_rssi == -4 and speaker.link_updated_at
     speaker.connected = False
-    await main.refresh_link_quality()
+    await adapters.refresh_link_quality()
     assert speaker.link_rssi is None
 
 
 async def test_error_reported_once_per_adapter(speaker, monkeypatch):
-    monkeypatch.setattr(main.bluez, 'mock', False)
+    monkeypatch.setattr(context.bluez, 'mock', False)
 
     def no_access(adapter_id, mac):
         raise PermissionError(errno.EPERM, 'Operation not permitted')
@@ -84,14 +84,14 @@ async def test_error_reported_once_per_adapter(speaker, monkeypatch):
     monkeypatch.setattr(lq, 'read_link_rssi', no_access)
     speaker.link_rssi = -3
     for _ in range(3):
-        await main.refresh_link_quality()
-    events = [e for e in main.store.events if e.code == 'signal.unavailable']
+        await adapters.refresh_link_quality()
+    events = [e for e in context.store.events if e.code == 'signal.unavailable']
     assert len(events) == 1 and events[0].data['adapter'] == 'hci1' and 'PermissionError' in events[0].data['error']
     assert speaker.link_rssi is None
 
     monkeypatch.setattr(lq, 'read_link_rssi', lambda adapter_id, mac: -9)
-    await main.refresh_link_quality()
-    assert speaker.link_rssi == -9 and 'hci1' not in main.link_errors
+    await adapters.refresh_link_quality()
+    assert speaker.link_rssi == -9 and 'hci1' not in adapters.link_errors
 
 
 def test_percent_and_label_scales():
@@ -112,9 +112,9 @@ def test_percent_and_label_scales():
 
 
 async def test_reading_sets_percent_and_label(speaker, monkeypatch):
-    monkeypatch.setattr(main.bluez, 'mock', False)
+    monkeypatch.setattr(context.bluez, 'mock', False)
     monkeypatch.setattr(lq, 'read_link_rssi', lambda adapter_id, mac: -12)
-    await main.refresh_link_quality()
+    await adapters.refresh_link_quality()
     assert (speaker.link_rssi, speaker.link_percent, speaker.link_quality) == (-12, 52, 'fair')
 
 

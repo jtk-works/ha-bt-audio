@@ -2,6 +2,10 @@
 
 [![Lägg till förrådet i Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fjtk-works%2Fha-bt-audio)
 [![Licens: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/jtk-works/ha-bt-audio)](https://github.com/jtk-works/ha-bt-audio/releases/latest)
+[![CI](https://img.shields.io/github/actions/workflow/status/jtk-works/ha-bt-audio/ci.yml?branch=main&label=CI)](https://github.com/jtk-works/ha-bt-audio/actions/workflows/ci.yml)
+
+📖 [Dokumentation](bt_audio/DOCS.md) · [Ändringar](bt_audio/CHANGELOG.md) · [Rapportera ett problem](https://github.com/jtk-works/ha-bt-audio/issues/new/choose)
 
 🌐 [English](README.md) · [Čeština](README.cs.md) · [Dansk](README.da.md) · [Deutsch](README.de.md) · [Español](README.es.md) ·
 [Français](README.fr.md) · [Italiano](README.it.md) · [Magyar](README.hu.md) · [Nederlands](README.nl.md) ·
@@ -22,15 +26,30 @@ Parkoppla en högtalare i panelen, ge den ett zonnamn, så dyker den upp i Music
 - **En högtalare = en spelare** i Music Assistant (en egen snapclient per Bluetooth-adapter).
 - **En volymratt**: reglaget i Music Assistant och knapparna på högtalaren hålls i synk (AVRCP Absolute Volume).
 - **Högtalarknapparna styr Music Assistant**: Spela/Paus, Nästa, Föregående.
+- **Musik från telefonen**: parkoppla en telefon så spelas dess musik på högtalaren i stället för Music Assistant, som
+  fortsätter när telefonen slutar. Samtal stannar i telefonen.
 - **Automatisk återanslutning** när högtalaren slås på, och **återupptagning** efter en omstart eller uppdatering av
   Music Assistant.
 - **Högtalaren förblir på mellan låtarna**, och **två högtalare spelar synkront** när deras spelare grupperas i Music
   Assistant (med fördröjningskorrigering per högtalare).
 - **Signalstyrka** för varje ansluten högtalare, i procent, i dB eller som beskrivning.
-- **En ljudenhet per adapter**: en andra högtalare eller en telefon på samma adapter skulle dela på bandbredden och
+- **En ljudenhet per adapter**: en andra högtalare eller hörlurar på samma adapter skulle dela på bandbredden och
   ge avbrott, så BT Audio nekar det och varnar dig (kan stängas av).
 - **Panelen på ditt språk**: följer språket i din Home Assistant-profil (15 europeiska språk, annars engelska).
 - **Säkert som standard**: panelen och API:t nås bara via Home Assistant (Ingress, bakom HA-inloggningen).
+
+## Så fungerar det
+
+```mermaid
+flowchart LR
+  MA["Music Assistant<br>(Snapserver)"] -- Snapcast --> BT["BT Audio"]
+  PHONE["Telefon"] -- Bluetooth --> BT
+  BT -- Bluetooth --> S1["Högtalare 1"]
+  BT -- Bluetooth --> S2["Högtalare 2"]
+```
+
+Varje högtalare har sin egen Bluetooth-adapter och sin egen spelare i Music Assistant. Volym och knappar fungerar åt
+båda hållen. En telefon tar bara över en högtalare medan den spelar.
 
 ## Krav
 
@@ -40,6 +59,15 @@ Parkoppla en högtalare i panelen, ge den ett zonnamn, så dyker den upp i Music
 | Music Assistant | med spelarleverantören **Snapcast** (den inbyggda Snapservern räcker) |
 | Bluetooth-adapter | en adapter per högtalare som spelar samtidigt (inbyggd eller USB, som stöds av HAOS-kärnan) |
 | Högtalare | vilken Bluetooth-högtalare som helst med A2DP; AVRCP Absolute Volume för den gemensamma volymratten |
+
+### Testat på
+
+| | |
+|---|---|
+| Dator | Dell OptiPlex 3000 med Proxmox: Home Assistant OS i en virtuell maskin som Bluetooth-adaptrarna är vidarekopplade till |
+| Bluetooth-adapter | UGREEN BT5.4 Adapter |
+| Högtalare | JBL Go 3, JBL GO |
+| Telefon | HONOR Magic6 Pro |
 
 ## Installation
 
@@ -65,8 +93,9 @@ den datorns adress som Snapserver-värd.
 
 ## Första inställningen
 
-1. **⚙ Inställningar**: kontrollera Snapservern (Music Assistants: värd `127.0.0.1`, ljudport `1704`, styrport
-   `1705`) och ange en **Music Assistant-token** (Music Assistant → din användarprofil → långlivad åtkomsttoken).
+1. **⚙ Inställningar → Anslutning**: kontrollera Snapservern (Music Assistants: värd `127.0.0.1`, ljudport `1704`,
+   styrport `1705`) och ange en **Music Assistant-token** (Music Assistant → din användarprofil → långlivad
+   åtkomsttoken).
 2. **＋ Lägg till högtalare**: välj en ledig adapter, sätt högtalaren i parkopplingsläge, **Sök**, **Parkoppla**.
 3. På högtalarkortet: **Aktivera i Snapcast / Music Assistant** och ange ett zonnamn, till exempel "Kök".
    Spelaren "Kök BT" dyker upp i Music Assistant.
@@ -85,9 +114,25 @@ Varje zon är också en numrerad enhet i Home Assistant, så dina automationer k
 Volymlägen, signalstyrka, återupptagning, åtkomst från det lokala nätverket och felsökning beskrivs på fliken
 **Dokumentation** i tillägget ([bt_audio/DOCS.md](bt_audio/DOCS.md), på engelska).
 
+## Musik från telefonen
+
+![En högtalare som spelar musik från en telefon](docs/images/phone-en.png)
+
+1. Klicka på **＋ Lägg till telefon** i panelen och sedan på **Gör synlig (60 s)**. Utan tillgång till panelen slår du
+   i stället på `switch.bt_audio_phone_pairing` i Home Assistant.
+2. Öppna Bluetooth-inställningarna i telefonen och välj namnet som panelen visar.
+3. Spela något. Telefonen tar över den högtalare som spelade senast; på telefonens kort kan du välja en fast
+   högtalare.
+
+Music Assistant är tystad under tiden. 2 sekunder efter att telefonen slutar tonas musiken från Music Assistant mjukt
+in igen. ⚙ Inställningar → **Telefoner** ändrar tiderna eller pausar Music Assistant i stället för att tysta det.
+Telefonens volymknappar flyttar samma reglage, och samtal stannar i telefonen.
+
+Mer: [Musik från telefonen](bt_audio/DOCS.md#playing-from-a-phone) i dokumentationen (på engelska).
+
 ## Språk
 
-Panelen använder språket i din Home Assistant-profil. Du kan ändra det under ⚙ Inställningar → **Språk**.
+Panelen använder språket i din Home Assistant-profil. Du kan ändra det under ⚙ Inställningar → **Allmänt** → **Språk**.
 Tillgängliga: Čeština, Dansk, Deutsch, English, Español, Français, Italiano, Magyar, Nederlands, Polski, Português,
 Română, Slovenčina, Suomi, Svenska. Saknas ett språk används engelska.
 
@@ -144,4 +189,4 @@ Se [CONTRIBUTING.md](CONTRIBUTING.md): lokal simulerad server utan Bluetooth-hå
 [GPL-3.0](LICENSE). Du får använda, studera, ändra och dela BT Audio gratis. Om du sprider en ändrad version måste
 den förbli under GPL-3.0 med källkoden tillgänglig.
 
-<!-- source: README.md c5ad9d67c9c9 -->
+<!-- source: README.md 87c54f25e72f -->

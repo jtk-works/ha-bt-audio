@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from bluetooth_audio_agent import main
+from bluetooth_audio_agent import context, main
 
 INGRESS = '172.30.32.2'
 LAN = '192.168.1.50'
@@ -67,9 +67,9 @@ async def ws_connect(client_ip):
 
 @pytest.fixture(autouse=True)
 def lan_off():
-    main.store.settings.allow_lan_api = False
+    context.store.settings.allow_lan_api = False
     yield
-    main.store.settings.allow_lan_api = False
+    context.store.settings.allow_lan_api = False
 
 
 async def test_ingress_and_localhost_allowed():
@@ -83,7 +83,7 @@ async def test_lan_rejected_but_health_open():
     assert status == 403 and 'Home Assistant' in body.decode()
     assert (await http_get('/', LAN))[0] == 403
     assert (await http_get('/api/v1/health', LAN))[0] == 200
-    assert any(e.type == 'security' and e.data.get('ip') == LAN for e in main.store.events)
+    assert any(e.type == 'security' and e.data.get('ip') == LAN for e in context.store.events)
 
 
 async def test_forwarded_header_does_not_bypass():
@@ -96,6 +96,6 @@ async def test_websocket_from_lan_closed():
 
 
 async def test_lan_allowed_when_enabled_in_settings():
-    main.store.settings.allow_lan_api = True
+    context.store.settings.allow_lan_api = True
     assert (await http_get('/api/v1/status', LAN))[0] == 200
-    assert 'allow_lan_api' in main.store.settings.public()
+    assert 'allow_lan_api' in context.store.settings.public()

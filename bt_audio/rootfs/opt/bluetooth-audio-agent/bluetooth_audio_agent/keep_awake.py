@@ -52,7 +52,7 @@ class KeepAwake:
         ready = {z.id: z for z in zones if z.state == ZoneState.READY}
         self.last_active = {zid: t for zid, t in self.last_active.items() if zid in ready}
         for zone in ready.values():
-            if zone.streaming or zone.id not in self.last_active:
+            if zone.streaming or zone.phone or zone.id not in self.last_active:
                 self.last_active[zone.id] = self.clock()
 
     def _awake_now(self, zone) -> bool:

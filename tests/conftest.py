@@ -15,6 +15,7 @@ os.environ['BT_AUDIO_LOG'] = os.path.join(_tmp, 'events.jsonl')
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'bt_audio/rootfs/opt/bluetooth-audio-agent'))
 
+from bluetooth_audio_agent import main  # noqa: E402, F401  (connects the modules, e.g. the status to broadcast)
 from bluetooth_audio_agent.state import StateStore  # noqa: E402
 
 

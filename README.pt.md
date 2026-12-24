@@ -2,6 +2,10 @@
 
 [![Adicionar o repositório ao Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fjtk-works%2Fha-bt-audio)
 [![Licença: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/jtk-works/ha-bt-audio)](https://github.com/jtk-works/ha-bt-audio/releases/latest)
+[![CI](https://img.shields.io/github/actions/workflow/status/jtk-works/ha-bt-audio/ci.yml?branch=main&label=CI)](https://github.com/jtk-works/ha-bt-audio/actions/workflows/ci.yml)
+
+📖 [Documentação](bt_audio/DOCS.md) · [Alterações](bt_audio/CHANGELOG.md) · [Comunicar um problema](https://github.com/jtk-works/ha-bt-audio/issues/new/choose)
 
 🌐 [English](README.md) · [Čeština](README.cs.md) · [Dansk](README.da.md) · [Deutsch](README.de.md) · [Español](README.es.md) ·
 [Français](README.fr.md) · [Italiano](README.it.md) · [Magyar](README.hu.md) · [Nederlands](README.nl.md) ·
@@ -24,16 +28,31 @@ lateral.
 - **Um só controlo de volume**: o cursor do Music Assistant e os botões da coluna mantêm-se sincronizados
   (AVRCP Absolute Volume).
 - **Os botões da coluna controlam o Music Assistant**: Reproduzir/Pausa, Seguinte, Anterior.
+- **Música do telemóvel**: emparelhe um telemóvel e a sua música toca na coluna em vez do Music Assistant, que
+  continua quando o telemóvel para. As chamadas ficam no telemóvel.
 - **Ligação automática** quando a coluna é ligada e **retoma** após um reinício ou atualização do Music Assistant.
 - **A coluna mantém-se ligada entre músicas**, e **duas colunas tocam em sincronia** quando os seus leitores são
   agrupados no Music Assistant (com correção de latência por coluna).
 - **Intensidade do sinal** de cada coluna ligada, em percentagem, em dB ou como descrição.
-- **Um dispositivo de áudio por adaptador**: uma segunda coluna ou um telemóvel no mesmo adaptador partilharia a sua
+- **Um dispositivo de áudio por adaptador**: uma segunda coluna ou uns auscultadores no mesmo adaptador partilharia a sua
   largura de banda e causaria cortes, por isso o BT Audio impede-o e avisa (pode ser desativado).
 - **Painel no seu idioma**: segue o idioma do seu perfil do Home Assistant (15 idiomas europeus; caso contrário,
   inglês).
 - **Seguro por predefinição**: o painel e a API só são servidos através do Home Assistant (Ingress, atrás do início de
   sessão do HA).
+
+## Como funciona
+
+```mermaid
+flowchart LR
+  MA["Music Assistant<br>(Snapserver)"] -- Snapcast --> BT["BT Audio"]
+  PHONE["Telemóvel"] -- Bluetooth --> BT
+  BT -- Bluetooth --> S1["Coluna 1"]
+  BT -- Bluetooth --> S2["Coluna 2"]
+```
+
+Cada coluna tem o seu próprio adaptador Bluetooth e o seu próprio leitor no Music Assistant. O volume e os botões
+funcionam nos dois sentidos. Um telemóvel só ocupa uma coluna enquanto reproduz.
 
 ## Requisitos
 
@@ -43,6 +62,15 @@ lateral.
 | Music Assistant | com o fornecedor de leitores **Snapcast** (o Snapserver integrado chega) |
 | Adaptador Bluetooth | um adaptador por cada coluna que toque ao mesmo tempo (integrado ou USB, suportado pelo kernel do HAOS) |
 | Coluna | qualquer coluna Bluetooth com A2DP; AVRCP Absolute Volume para o controlo de volume partilhado |
+
+### Testado com
+
+| | |
+|---|---|
+| Computador | Dell OptiPlex 3000 com Proxmox: Home Assistant OS numa máquina virtual à qual os adaptadores Bluetooth são passados |
+| Adaptador Bluetooth | UGREEN BT5.4 Adapter |
+| Coluna | JBL Go 3, JBL GO |
+| Telemóvel | HONOR Magic6 Pro |
 
 ## Instalação
 
@@ -68,9 +96,9 @@ funcionar noutra máquina, introduza o endereço dessa máquina como anfitrião 
 
 ## Primeira configuração
 
-1. **⚙ Definições**: verifique o Snapserver (o do Music Assistant: anfitrião `127.0.0.1`, porta de áudio `1704`,
-   porta de controlo `1705`) e introduza um **token do Music Assistant** (Music Assistant → o seu perfil de utilizador
-   → token de acesso de longa duração).
+1. **⚙ Definições → Ligação**: verifique o Snapserver (o do Music Assistant: anfitrião `127.0.0.1`, porta de áudio
+   `1704`, porta de controlo `1705`) e introduza um **token do Music Assistant** (Music Assistant → o seu perfil de
+   utilizador → token de acesso de longa duração).
 2. **＋ Adicionar coluna**: escolha um adaptador livre, coloque a coluna em modo de emparelhamento, **Procurar**,
    **Emparelhar**.
 3. No cartão da coluna: **Ativar no Snapcast / Music Assistant** e indique um nome de zona, por exemplo "Cozinha".
@@ -90,9 +118,24 @@ necessários o add-on **Mosquitto broker** e a integração **MQTT**.
 Os modos de volume, a intensidade do sinal, a retoma, o acesso a partir da rede local e a resolução de problemas
 estão descritos no separador **Documentação** do add-on ([bt_audio/DOCS.md](bt_audio/DOCS.md), em inglês).
 
+## Música do telemóvel
+
+![Uma coluna a reproduzir música de um telemóvel](docs/images/phone-en.png)
+
+1. Clique em **＋ Adicionar telemóvel** no painel e depois em **Tornar visível (60 s)**. Sem acesso ao painel, ligue em
+   alternativa `switch.bt_audio_phone_pairing` no Home Assistant.
+2. Abra as definições de Bluetooth do telemóvel e escolha o nome mostrado no painel.
+3. Reproduza algo. O telemóvel ocupa a última coluna que tocou; no cartão do telemóvel pode escolher uma fixa.
+
+Entretanto, o Music Assistant fica sem som. 2 segundos depois de o telemóvel parar, a música do Music Assistant volta
+gradualmente. ⚙ Definições → **Telemóveis** altera estes tempos ou coloca o Music Assistant em pausa em vez de lhe
+tirar o som. Os botões de volume do telemóvel movem o mesmo controlo, e as chamadas ficam no telemóvel.
+
+Mais: [Música do telemóvel](bt_audio/DOCS.md#playing-from-a-phone) na documentação (em inglês).
+
 ## Idiomas
 
-O painel usa o idioma do seu perfil do Home Assistant. Pode alterá-lo em ⚙ Definições → **Idioma**.
+O painel usa o idioma do seu perfil do Home Assistant. Pode alterá-lo em ⚙ Definições → **Geral** → **Idioma**.
 Disponíveis: Čeština, Dansk, Deutsch, English, Español, Français, Italiano, Magyar, Nederlands, Polski, Português,
 Română, Slovenčina, Suomi, Svenska. Se faltar um idioma, é usado o inglês.
 
@@ -149,4 +192,4 @@ traduções. A API REST está descrita em [docs/API.md](docs/API.md).
 [GPL-3.0](LICENSE). Pode usar, estudar, alterar e partilhar o BT Audio gratuitamente. Se distribuir uma versão
 modificada, ela tem de continuar sob a GPL-3.0 e com o código-fonte disponível.
 
-<!-- source: README.md c5ad9d67c9c9 -->
+<!-- source: README.md 87c54f25e72f -->

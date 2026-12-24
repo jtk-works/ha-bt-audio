@@ -6,6 +6,7 @@ Bluetooth (A2DP) speakers as Snapcast / Music Assistant players.
 - Each speaker is its own snapclient and its own Music Assistant player, e.g. "Kitchen BT".
 - One volume knob: the Music Assistant slider ↔ the speaker buttons (AVRCP Absolute Volume).
 - Play/Pause/Next on the speaker control Music Assistant.
+- Pair a phone (**＋ Add phone**) and its music plays on the speaker in place of Music Assistant.
 - Automatic reconnect, and resume after a Music Assistant restart.
 - The panel follows your Home Assistant language (15 European languages).
 

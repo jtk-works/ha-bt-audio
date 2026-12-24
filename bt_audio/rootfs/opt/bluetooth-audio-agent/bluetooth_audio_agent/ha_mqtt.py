@@ -4,7 +4,8 @@ Entities belong to a zone *number* (`switch.bt_audio_zone_1_playback`), not to a
 The broker's address and password come from the Supervisor (`services: mqtt:want`), so there is nothing to set up.
 
 Topics: `bt_audio/status` (online/offline, last will), `bt_audio/zone/<n>/state` (one JSON per zone, retained),
-`bt_audio/zone/<n>/<command>/set` (commands), `homeassistant/<component>/bt_audio_zone_<n>_<entity>/config`.
+`bt_audio/zone/<n>/<command>/set` (commands), `homeassistant/<component>/bt_audio_zone_<n>_<entity>/config`. The phone pairing switch belongs to no zone:
+`bt_audio/phone_pairing/state` and `/set`, on a device of its own ("BT Audio").
 """
 
 from __future__ import annotations
@@ -35,6 +36,9 @@ ENTITIES = {
     'released': 'switch',
 }
 COMMANDS = ('playback', 'next', 'volume', 'released')
+PAIRING_STATE = f'{BASE}/phone_pairing/state'
+PAIRING_SET = f'{BASE}/phone_pairing/set'
+PAIRING_CONFIG = 'homeassistant/switch/bt_audio_phone_pairing/config'
 
 
 class NoBroker(RuntimeError):
@@ -126,6 +130,33 @@ def entity_config(number: int, zone_name: str, entity: str) -> dict:
     return config
 
 
+def pairing_config() -> dict:
+    return {
+        'unique_id': 'bt_audio_phone_pairing',
+        'default_entity_id': 'switch.bt_audio_phone_pairing',
+        'name': 'Phone pairing',
+        'icon': 'mdi:cellphone-link',
+        'availability_mode': 'all',
+        'availability': [
+            {'topic': STATUS_TOPIC},
+            {'topic': PAIRING_STATE, 'value_template': "{{ 'online' if value_json.available else 'offline' }}"},
+        ],
+        'state_topic': PAIRING_STATE,
+        'value_template': on_off('pairing'),
+        'command_topic': PAIRING_SET,
+        'json_attributes_topic': PAIRING_STATE,
+        'json_attributes_template': '{{ value_json.attributes | tojson }}',
+        'device': {
+            'identifiers': ['bt_audio'],
+            'name': 'BT Audio',
+            'manufacturer': 'BT Audio',
+            'model': 'Bluetooth audio add-on',
+            'sw_version': __version__,
+        },
+        'origin': {'name': 'BT Audio', 'sw_version': __version__, 'support_url': SUPPORT_URL},
+    }
+
+
 async def supervisor_broker() -> dict:
     """The MQTT service from the Supervisor: host, port, ssl, username, password."""
     token = os.getenv('SUPERVISOR_TOKEN')
@@ -170,11 +201,13 @@ class HaMqtt:
     RETRY = (5, 10, 30, 60)  # s
     NO_BROKER_RETRY = 60  # s
 
-    def __init__(self, store, zones, on_command, connect=broker_client):
+    def __init__(self, store, zones, on_command, connect=broker_client, pairing=None, on_pairing=None):
         self.store = store
         self.zones = zones  # () -> {number: {'name', 'battery', 'state'}}: what Home Assistant should show
         self.on_command = on_command  # async callback(number, command, payload)
         self.connect = connect
+        self.pairing = pairing  # () -> {'pairing', 'available', 'attributes'}: the phone pairing switch
+        self.on_pairing = on_pairing  # async callback(payload)
         self.state = 'connecting'  # off / connecting / connected / no_broker / error (for the panel)
         self.error: str | None = None
         self.sent: dict[str, str] = {}  # topic -> payload published in this session
@@ -204,7 +237,7 @@ class HaMqtt:
     async def _run(self) -> None:
         failures, reported = 0, None
         while True:
-            if not self.store.settings.ha_entities and not self.store.mqtt_numbers:
+            if not self.store.settings.ha_entities and not self.store.mqtt_numbers and not self.store.mqtt_hub:
                 self._set_state('off')
                 self._changed.clear()
                 await self._changed.wait()
@@ -236,6 +269,7 @@ class HaMqtt:
             reader = None
             try:
                 await client.subscribe(f'{BASE}/zone/+/+/set', qos=1)
+                await client.subscribe(PAIRING_SET, qos=1)
                 await client.subscribe(BIRTH_TOPIC)
                 await client.publish(STATUS_TOPIC, 'online', qos=1, retain=True)
                 reader = asyncio.create_task(self._read(client))
@@ -273,10 +307,15 @@ class HaMqtt:
                     self.sent = {}
                     self.changed()
                 continue
-            command = parse_command(topic)
-            if not command or message.retain:  # a retained command would run again on every connection
+            if message.retain:  # a retained command would run again on every connection
                 continue
-            task = asyncio.create_task(self.on_command(*command, payload))
+            command = parse_command(topic)
+            if command:
+                task = asyncio.create_task(self.on_command(*command, payload))
+            elif topic == PAIRING_SET and self.on_pairing:
+                task = asyncio.create_task(self.on_pairing(payload))
+            else:
+                continue
             self._commands.add(task)
             task.add_done_callback(self._commands.discard)
 
@@ -306,6 +345,23 @@ class HaMqtt:
         if gone:
             self.store.mqtt_numbers = sorted(zones)
             self.store.save()
+
+        await self._sync_pairing(client)
+
+    async def _sync_pairing(self, client) -> None:
+        wanted = bool(self.pairing) and self.store.settings.ha_entities
+        if wanted != self.store.mqtt_hub:
+            if wanted:
+                self.store.mqtt_hub = True  # before publishing, like mqtt_numbers
+                self.store.save()
+            else:
+                await self._publish(client, PAIRING_CONFIG, '')
+                await self._publish(client, PAIRING_STATE, '')
+                self.store.mqtt_hub = False
+                self.store.save()
+        if wanted:
+            await self._publish(client, PAIRING_STATE, json.dumps(self.pairing(), ensure_ascii=False))
+            await self._publish(client, PAIRING_CONFIG, json.dumps(pairing_config(), ensure_ascii=False))
 
     def public(self) -> dict:
         return {'state': self.state, 'error': self.error}

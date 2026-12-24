@@ -19,7 +19,7 @@
     <div class="topbar-right">
       <span class="svc" id="svcMa" title="Music Assistant">MA</span>
       <span class="svc" id="svcSnap" data-i18n-title="top.snap_title">Snapcast</span>
-      <span class="live" id="live" data-i18n="live.connecting">Connecting…</span>
+      <span class="live" id="live">Connecting…</span>
       <button class="icon-btn" data-action="open-events" data-i18n-title="top.events">☰</button>
       <button class="icon-btn" data-action="open-settings" data-i18n-title="top.settings">⚙</button>
     </div>
@@ -29,6 +29,8 @@
     <div id="banners"></div>
     <h2 class="section-title" data-i18n="main.speakers">Speakers</h2>
     <div id="speakers" class="grid"></div>
+    <h2 class="section-title" data-i18n="main.phones">Phones</h2>
+    <div id="phones" class="grid"></div>
   </main>
 
   <!-- Add speaker: scan and pair -->
@@ -44,6 +46,19 @@
         <span id="scanState" class="muted"></span>
       </div>
       <div id="newDevices"></div>
+    </div>
+  </div>
+
+  <!-- Add phone: make an adapter visible, the phone pairs by itself -->
+  <div class="overlay" id="phoneModal">
+    <div class="modal">
+      <div class="modal-head"><h3 data-i18n="phone.add">Add phone</h3><button class="icon-btn" data-action="close" data-i18n-title="common.close">✕</button></div>
+      <p class="muted" data-i18n="phone.instructions"></p>
+      <label for="phoneAdapter" data-i18n="add.adapter">Bluetooth adapter</label>
+      <select id="phoneAdapter"></select>
+      <div class="hint" data-i18n="phone.adapter_hint"></div>
+      <div class="row"><button id="phoneBtn" data-action="phone-pairing">Make visible</button></div>
+      <div id="phoneState"></div>
     </div>
   </div>
 
@@ -111,73 +126,126 @@
   <!-- BT Audio settings -->
   <div class="overlay" id="settingsModal">
     <div class="modal">
-      <div class="modal-head"><h3 data-i18n="settings.title">BT Audio settings</h3><button class="icon-btn" data-action="close" data-i18n-title="common.close">✕</button></div>
-      <label for="sLang" data-i18n="settings.language">Language</label>
-      <select id="sLang"></select>
-
-      <h4 data-i18n="common.snapserver">Snapserver</h4>
-      <div class="two">
-        <div><label for="sHost" data-i18n="settings.host">Host</label><input id="sHost"></div>
-        <div><label for="sPort" data-i18n="settings.audio_port">Audio port</label><input id="sPort" type="number" min="1" max="65535"></div>
-      </div>
-      <label for="sCtrl" data-i18n="settings.control_port">Control port (JSON-RPC)</label>
-      <input id="sCtrl" type="number" min="1" max="65535">
-      <button class="secondary" data-action="test-snap" data-prefix="s" data-i18n="common.test_connection">Test connection</button>
-      <span id="sTest" class="test"></span>
-
-      <h4>Music Assistant</h4>
-      <label for="sMaUrl" data-i18n="settings.ma_url">Address</label>
-      <input id="sMaUrl" placeholder="http://127.0.0.1:8095">
-      <div class="hint" data-i18n="settings.ma_url_hint"></div>
-      <label for="sMaToken" data-i18n="settings.ma_token">Token</label>
-      <input id="sMaToken" type="password" autocomplete="off">
-      <div class="row"><span id="sMaState" class="muted"></span>
-        <button class="link" data-action="clear-token" data-i18n="settings.clear_token">Remove token</button></div>
-      <label for="sSuffix" data-i18n="settings.suffix">Player name suffix</label>
-      <input id="sSuffix" maxlength="30" placeholder="BT">
-      <div class="hint" data-i18n="settings.suffix_hint"></div>
-
-      <h4 data-i18n="settings.behaviour">Behaviour</h4>
-      <div class="two">
-        <div><label for="sReconnect" data-i18n="settings.reconnect">Reconnect every (s)</label><input id="sReconnect" type="number" min="2" max="120"></div>
-        <div><label for="sScan" data-i18n="settings.scan">Scan duration (s)</label><input id="sScan" type="number" min="5" max="120"></div>
-      </div>
-      <label for="sSignal" data-i18n="settings.signal_unit">Show signal strength as</label>
-      <select id="sSignal">
-        <option value="percent" data-i18n="settings.signal_percent">Percent</option>
-        <option value="db" data-i18n="settings.signal_db">dB</option>
-        <option value="label" data-i18n="settings.signal_label">Description (good, weak…)</option>
-      </select>
-      <label class="check"><input type="checkbox" id="sResume"> <span data-i18n="settings.resume">Resume playback</span></label>
-      <label class="check"><input type="checkbox" id="sSingle"> <span data-i18n="settings.single_device">One audio device per adapter (recommended)</span></label>
-      <div class="hint" data-i18n="settings.single_device_hint"></div>
-
-      <h4>Home Assistant</h4>
-      <label class="check"><input type="checkbox" id="sHaEntities"> <span data-i18n="settings.ha_entities">Zones as Home Assistant entities (MQTT)</span></label>
-      <div class="hint" data-i18n="settings.ha_entities_hint"></div>
-      <div id="sHaState" class="hint"></div>
-
-      <h4 data-i18n="settings.security">Security</h4>
-      <label class="check"><input type="checkbox" id="sAllowLan"> <span data-i18n="settings.allow_lan">API access from the local network</span></label>
-      <div class="hint" data-i18n="settings.allow_lan_hint"></div>
-
-      <h4 data-i18n="settings.backup">Backup and diagnostics</h4>
-      <div class="row">
-        <button class="secondary" data-action="download-diagnostics" data-i18n="settings.download_diagnostics">Download diagnostics</button>
-        <a id="sReport" class="report" target="_blank" rel="noopener" data-i18n="settings.report_problem">Report a problem</a>
-      </div>
-      <div class="hint" data-i18n="settings.report_hint"></div>
-      <div class="row">
-        <button class="secondary" data-action="export-config" data-i18n="settings.export">Export settings</button>
-        <button class="secondary" data-action="import-config" data-i18n="settings.import">Import settings</button>
-        <input type="file" id="sImportFile" accept=".json,application/json" hidden>
-      </div>
-
-      <h4 data-i18n="settings.adapters">Adapters</h4>
-      <div class="hint" data-i18n="settings.adapter_name_hint"></div>
-      <div id="sAdapters"></div>
-
-      <div class="actions"><button data-action="save-settings" data-i18n="common.save">Save</button></div>
+      <div class="modal-head"><div class="row">
+        <button id="sBack" class="icon-btn" data-action="settings-back" data-i18n-title="common.back" hidden>‹</button>
+        <h3 id="sTitle">BT Audio settings</h3></div><button class="icon-btn" data-action="close" data-i18n-title="common.close">✕</button></div>
+      <!-- A list of categories; drawSettings() in app.js opens one. -->
+      <section class="set" data-section="general">
+        <button class="set-head" data-action="settings-category"><span class="set-name" data-i18n="settings.general">General</span><span class="set-sum"></span></button>
+        <div class="set-body">
+          <label for="sLang" data-i18n="settings.language">Language</label>
+          <select id="sLang"></select>
+          <label for="sSignal" data-i18n="settings.signal_unit">Show signal strength as</label>
+          <select id="sSignal">
+            <option value="percent" data-i18n="settings.signal_percent">Percent</option>
+            <option value="db" data-i18n="settings.signal_db">dB</option>
+            <option value="label" data-i18n="settings.signal_label">Description (good, weak…)</option>
+          </select>
+          <label class="check"><input type="checkbox" id="sResume"> <span data-i18n="settings.resume">Resume playback</span></label>
+        </div>
+      </section>
+      <section class="set" data-section="phones">
+        <button class="set-head" data-action="settings-category"><span class="set-name" data-i18n="main.phones">Phones</span><span class="set-sum"></span></button>
+        <div class="set-body">
+          <label for="sPhoneTarget" data-i18n="settings.phone_target">A phone plays on</label>
+          <select id="sPhoneTarget"></select>
+          <div class="hint" data-i18n="settings.phone_target_hint"></div>
+          <div class="two">
+            <div><label for="sPhoneMa" data-i18n="settings.phone_ma">Music Assistant while a phone plays</label>
+              <select id="sPhoneMa">
+                <option value="mute" data-i18n="settings.phone_ma_mute">Mute</option>
+                <option value="pause" data-i18n="settings.phone_ma_pause">Pause</option>
+              </select></div>
+            <div><label for="sPhoneReturn" data-i18n="settings.phone_return">Back after (s)</label><input id="sPhoneReturn" type="number" min="0" max="60"></div>
+          </div>
+          <div class="hint" data-i18n="settings.phone_ma_hint"></div>
+          <label for="sPhoneFade" data-i18n="settings.phone_fade">Fade in (s)</label>
+          <input id="sPhoneFade" type="number" min="0" max="30">
+          <div class="hint" data-i18n="settings.phone_fade_hint"></div>
+          <label for="sPhoneIdle" data-i18n="settings.phone_idle">Disconnect a phone that plays nothing here for (min)</label>
+          <input id="sPhoneIdle" type="number" min="0" max="240">
+          <div class="hint" data-i18n="settings.phone_idle_hint">0 = never. This way the music does not jump to the speaker by itself when headphones are switched off.</div>
+        </div>
+      </section>
+      <section class="set" data-section="adapters">
+        <button class="set-head" data-action="settings-category"><span class="set-name" data-i18n="settings.adapters">Adapters</span><span class="set-sum"></span></button>
+        <div class="set-body">
+          <div class="hint" data-i18n="settings.adapter_name_hint"></div>
+          <div id="sAdapters"></div>
+          <label class="check"><input type="checkbox" id="sSingle"> <span data-i18n="settings.single_device">One audio device per adapter (recommended)</span></label>
+          <div class="hint" data-i18n="settings.single_device_hint"></div>
+        </div>
+      </section>
+      <section class="set" data-section="ha">
+        <button class="set-head" data-action="settings-category"><span class="set-name">Home Assistant</span><span class="set-sum"></span></button>
+        <div class="set-body">
+          <label class="check"><input type="checkbox" id="sHaEntities"> <span data-i18n="settings.ha_entities">Zones as Home Assistant entities (MQTT)</span></label>
+          <div class="hint" data-i18n="settings.ha_entities_hint"></div>
+          <div id="sHaState" class="hint"></div>
+        </div>
+      </section>
+      <section class="set" data-section="connection">
+        <button class="set-head" data-action="settings-category"><span class="set-name" data-i18n="settings.connection">Connection</span><span class="set-sum"></span></button>
+        <div class="set-body">
+          <h4>Music Assistant</h4>
+          <label for="sMaUrl" data-i18n="settings.ma_url">Address</label>
+          <input id="sMaUrl" placeholder="http://127.0.0.1:8095">
+          <div class="hint" data-i18n="settings.ma_url_hint"></div>
+          <label for="sMaToken" data-i18n="settings.ma_token">Token</label>
+          <input id="sMaToken" type="password" autocomplete="off">
+          <div class="row"><span id="sMaState" class="muted"></span>
+            <button class="link" data-action="clear-token" data-i18n="settings.clear_token">Remove token</button></div>
+          <h4 data-i18n="common.snapserver">Snapserver</h4>
+          <div class="two">
+            <div><label for="sHost" data-i18n="settings.host">Host</label><input id="sHost"></div>
+            <div><label for="sPort" data-i18n="settings.audio_port">Audio port</label><input id="sPort" type="number" min="1" max="65535"></div>
+          </div>
+          <label for="sCtrl" data-i18n="settings.control_port">Control port (JSON-RPC)</label>
+          <input id="sCtrl" type="number" min="1" max="65535">
+          <button class="secondary" data-action="test-snap" data-prefix="s" data-i18n="common.test_connection">Test connection</button>
+          <span id="sTest" class="test"></span>
+        </div>
+      </section>
+      <section class="set" data-section="advanced">
+        <button class="set-head" data-action="settings-category"><span class="set-name" data-i18n="zone.advanced">Advanced</span><span class="set-sum"></span></button>
+        <div class="set-body">
+          <label for="sSuffix" data-i18n="settings.suffix">Player name suffix</label>
+          <input id="sSuffix" maxlength="30" placeholder="BT">
+          <div class="hint" data-i18n="settings.suffix_hint"></div>
+          <div class="two">
+            <div><label for="sReconnect" data-i18n="settings.reconnect">Reconnect every (s)</label><input id="sReconnect" type="number" min="2" max="120"></div>
+            <div><label for="sScan" data-i18n="settings.scan">Scan duration (s)</label><input id="sScan" type="number" min="5" max="120"></div>
+          </div>
+          <h4 data-i18n="main.phones">Phones</h4>
+          <div class="two">
+            <div><label for="sPhoneAdapter" data-i18n="settings.phone_adapter">Adapter for phones</label><select id="sPhoneAdapter"></select></div>
+            <div><label for="sPhoneSeconds" data-i18n="settings.phone_seconds">Visible for (s)</label><input id="sPhoneSeconds" type="number" min="30" max="300"></div>
+          </div>
+          <div class="hint" data-i18n="settings.phone_adapter_hint"></div>
+          <label for="sPhoneBuffer" data-i18n="settings.phone_buffer">Sound buffer (ms)</label>
+          <input id="sPhoneBuffer" type="number" min="100" max="2000" step="100">
+          <div class="hint" data-i18n="settings.phone_buffer_hint"></div>
+          <h4 data-i18n="settings.security">Security</h4>
+          <label class="check"><input type="checkbox" id="sAllowLan"> <span data-i18n="settings.allow_lan">API access from the local network</span></label>
+          <div class="hint" data-i18n="settings.allow_lan_hint"></div>
+        </div>
+      </section>
+      <section class="set" data-section="help">
+        <button class="set-head" data-action="settings-category"><span class="set-name" data-i18n="settings.backup">Backup and help</span><span class="set-sum"></span></button>
+        <div class="set-body">
+          <div class="row">
+            <button class="secondary" data-action="download-diagnostics" data-i18n="settings.download_diagnostics">Download diagnostics</button>
+            <a id="sReport" class="report" target="_blank" rel="noopener" data-i18n="settings.report_problem">Report a problem</a>
+          </div>
+          <div class="hint" data-i18n="settings.report_hint"></div>
+          <div class="row">
+            <button class="secondary" data-action="export-config" data-i18n="settings.export">Export settings</button>
+            <button class="secondary" data-action="import-config" data-i18n="settings.import">Import settings</button>
+            <input type="file" id="sImportFile" accept=".json,application/json" hidden>
+          </div>
+        </div>
+      </section>
+      <div class="actions save-bar"><button data-action="save-settings" data-i18n="common.save">Save</button></div>
     </div>
   </div>
 

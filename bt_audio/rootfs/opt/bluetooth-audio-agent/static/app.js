@@ -12,6 +12,10 @@ let openMenu = null;      // key of the card whose ⋮ menu is open (survives re
 let dragging = false;     // do not redraw the grid while the volume slider is being dragged
 let addAdapter = null;    // adapter chosen in "Add speaker"
 let pairing = null;       // MAC being paired
+let phoneAdapter = null;  // adapter chosen in "Add phone"
+let phoneCount = null;    // phones when "Add phone" opened: one more = paired
+let live = 'connecting';  // the WebSocket: connecting, connected or reconnecting
+let choosing = false;     // do not redraw the phone cards while a speaker is being chosen
 
 // ------------------------------------------------------------------ languages
 
@@ -86,10 +90,22 @@ function th(key, params = {}) {
 
 function applyI18n() {
   document.documentElement.lang = LANG;
-  document.querySelectorAll('[data-i18n]').forEach((el) => { el.textContent = t(el.dataset.i18n); });
-  document.querySelectorAll('[data-i18n-title]').forEach((el) => { el.title = t(el.dataset.i18nTitle); });
-  document.querySelectorAll('[data-i18n-placeholder]').forEach((el) => { el.placeholder = t(el.dataset.i18nPlaceholder); });
+  // A missing text leaves the English one from index.html: the user must never see a key.
+  const put = (attribute, property) => document.querySelectorAll(`[data-${attribute}]`).forEach((el) => {
+    const key = el.getAttribute(`data-${attribute}`);
+    if (hasKey(key)) el[property] = t(key);
+  });
+  put('i18n', 'textContent');
+  put('i18n-title', 'title');
+  put('i18n-placeholder', 'placeholder');
+  showLive();
   renderLanguageSelect();
+}
+
+// Not a data-i18n text: a language change must keep the current state.
+function showLive(state = live) {
+  live = state;
+  $('live').textContent = t('live.' + live);
 }
 
 function renderLanguageSelect() {
@@ -194,6 +210,9 @@ function adapterName(adapterId) {
 // Events and API errors carry the adapter id.
 const withAdapterName = (params) => (params.adapter ? { ...params, adapter: adapterName(params.adapter) } : params);
 
+// The name in the phone's Bluetooth list.
+const visibleName = (adapterId) => ((S.adapters || []).find((a) => a.id === adapterId) || {}).alias || adapterName(adapterId);
+
 const adapterZones = (adapterId) => (S.zones || []).filter((z) => z.adapter_id === adapterId && z.enabled);
 const adapterZone = (adapterId) => adapterZones(adapterId)[0];
 // With "One audio device per adapter" off, an adapter takes several zones (they share its bandwidth).
@@ -261,6 +280,8 @@ function render() {
   $('version').textContent = /^\d/.test(S.version || '') ? 'v' + S.version : S.version || '';
   renderServices();
   if (!dragging) renderSpeakers();
+  if (!choosing) renderPhones();
+  if ($('phoneModal').classList.contains('show')) renderPhoneModal();
   if ($('addModal').classList.contains('show')) renderAddModal();
   if ($('eventsModal').classList.contains('show')) renderEvents();
 }
@@ -362,10 +383,10 @@ function speakerCard(item) {
     const vol = z.volume ?? 50;
     player = `<div class="player">
       <div class="row"><span class="badge ${cls}" title="${esc(z.state)} ${esc(z.state_reason || '')}">${esc(label)}</span>
-        <span>${esc(playback(z))}</span>${z.ma_was_playing ? `<span class="sub">${esc(t('card.resume_pending'))}</span>` : ''}</div>
+        <span>${esc(z.phone ? t('playback.playing') : playback(z))}</span>${z.ma_was_playing ? `<span class="sub">${esc(t('card.resume_pending'))}</span>` : ''}</div>
       ${z.manual_disconnect ? `<div class="sub">${esc(t('card.released'))}</div>
         <div class="row"><button data-action="take-back">${esc(t('card.take_back'))}</button></div>` : ''}
-      ${nowPlaying(z)}
+      ${z.phone ? `<div class="sub now">${esc(t('card.from_phone', { name: z.phone }))}</div>` : ''}${nowPlaying(z)}
       <div class="sub">${th('card.in_ma', { name: `<b>${esc(z.player_name)}</b>` })}</div>
       ${maConnected() && !z.music_assistant_available ? `<div class="note">${th('card.ma_missing', { id: `<code>${esc(z.expected_ma_player_id)}</code>`, name: `<b>${esc(z.player_name)}</b>` })}</div>` : ''}
       <div class="vol"><input type="range" min="0" max="100" value="${esc(vol)}" data-action="volume" aria-label="${esc(t('card.volume'))}">
@@ -401,6 +422,121 @@ function renderSpeakers() {
   const cards = speakers().map(speakerCard);
   cards.push(`<button class="add-tile" data-action="open-add"><b>＋</b>${esc(t('card.add'))}</button>`);
   $('speakers').innerHTML = cards.join('');
+}
+
+// ------------------------------------------------------------------ phones
+
+const zoneName = (zoneId) => ((S.zones || []).find((z) => z.id === zoneId) || {}).player_name || '';
+
+function phoneCard(p) {
+  const k = 'phone|' + key(p.adapter_id, p.mac);
+  const playing = p.playing_on.map(zoneName).filter(Boolean).join(', ');
+  const zones = (S.zones || []).map((z) => `<option value="${esc(z.id)}" ${z.id === p.zone_id ? 'selected' : ''}>${esc(z.player_name)}</option>`).join('');
+  // The adapter's own speaker is on too: both streams go through one radio.
+  const shared = p.connected && (S.zones || []).some((z) => z.adapter_id === p.adapter_id && z.state === 'READY');
+  const menu = [
+    `<button data-action="${p.connected ? 'disconnect' : 'connect'}">${esc(t(p.connected ? 'menu.disconnect' : 'menu.connect'))}</button>`,
+    `<button class="danger" data-action="forget-phone">${esc(t('phone.forget'))}</button>`,
+  ];
+  return `<div class="card phone st-${p.connected ? 'ok' : 'none'}" data-key="${esc(k)}" data-mac="${esc(p.mac)}" data-adapter="${esc(p.adapter_id)}">
+    <div class="card-head">
+      <div><div class="card-title">📱 ${esc(p.name)}</div><div class="sub"><span title="${esc(p.adapter_id)}">${esc(visibleName(p.adapter_id))}</span></div></div>
+      <div class="menu-wrap"><button class="icon-btn" data-action="menu" title="${esc(t('menu.more'))}">⋮</button>
+        ${openMenu === k ? `<div class="menu">${menu.join('')}</div>` : ''}</div>
+    </div>
+    <div class="badges"><span class="badge ${p.connected ? 'ok' : ''}">${esc(t(p.connected ? 'badge.connected' : 'badge.paired'))}</span></div>
+    ${playing ? `<div class="sub now">${esc(t('phone.playing_on', { name: playing }))}</div>` : ''}
+    ${shared ? `<div class="note">${esc(t('phone.shared'))}</div>` : ''}
+    <label>${esc(t('phone.speaker'))}
+      <select data-phone-zone><option value="">${esc(t('phone.speaker_auto'))}</option>${zones}</select></label>
+    <div class="hint">${esc(t('phone.speaker_hint'))}</div>
+  </div>`;
+}
+
+function renderPhones() {
+  const cards = (S.phones || []).map(phoneCard);
+  cards.push(`<button class="add-tile" data-action="open-phone"><b>＋</b>${esc(t('phone.add'))}</button>`);
+  $('phones').innerHTML = cards.join('');
+}
+
+function renderPhoneModal() {
+  const p = S.phone_pairing || {};
+  const adapters = S.adapters || [];
+  if (p.running) phoneAdapter = p.adapter_id;
+  if (!adapters.some((a) => a.id === phoneAdapter)) phoneAdapter = p.adapter_id;
+  const select = $('phoneAdapter');
+  const options = adapters.map((a) => {
+    const zone = adapterZone(a.id);
+    const extra = !a.powered ? ' – ' + t('add.adapter_off') : zone ? ' – ' + t('add.adapter_used_by', { name: zone.player_name }) : '';
+    return `<option value="${esc(a.id)}">${esc(adapterName(a.id))}${esc(extra)}</option>`;
+  }).join('');
+  if (select.dataset.html !== options) { select.innerHTML = options; select.dataset.html = options; }
+  select.value = phoneAdapter || '';
+  select.disabled = !!p.running;
+  const seconds = (S.settings || {}).phone_pairing_seconds || 60;
+  $('phoneBtn').textContent = p.running ? t('add.stop') : t('phone.start', { seconds });
+  $('phoneBtn').disabled = !phoneAdapter;
+  $('phoneState').innerHTML = p.running
+    ? `<p>${th('phone.visible', { name: `<b>${esc(p.visible_as)}</b>`, seconds: esc(p.remaining_seconds) })}</p>` : '';
+  if ((S.phones || []).length > phoneCount) {
+    closeModals();
+    toast(t('phone.paired', { name: p.last_paired || '' }));
+  }
+}
+
+async function togglePhonePairing() {
+  const running = (S.phone_pairing || {}).running;
+  await api('/api/v1/phones/pairing' + (running ? '' : `?adapter_id=${encodeURIComponent(phoneAdapter)}`), { method: running ? 'DELETE' : 'POST' });
+}
+
+async function savePhoneZone(select) {
+  const { mac, adapter } = select.closest('.card').dataset;
+  try {
+    await api(`/api/v1/phones/${encodeURIComponent(mac)}?adapter_id=${adapter}`, json('PUT', { zone_id: select.value || null }));
+    toast(t('phone.saved'));
+  } catch (e) {
+    toast(e.message, true);
+  }
+  choosing = false;
+}
+
+async function forgetPhone(card) {
+  const { mac, adapter } = card.dataset;
+  const phone = S.phones.find((p) => p.mac === mac && p.adapter_id === adapter);
+  if (!confirm(t('forget.confirm', { name: phone.name, adapter: adapterName(adapter) }))) return;
+  const q = `/api/v1/devices/${encodeURIComponent(mac)}/forget`;
+  await api(`${q}/arm?adapter_id=${adapter}`, { method: 'POST' });
+  await api(`${q}/confirm?adapter_id=${adapter}`, { method: 'POST' });
+  toast(t('phone.forgotten'));
+}
+
+/** ⚙ "A phone plays on": 'last', 'all' or 'zone:<id>' in one list. */
+function fillPhoneSettings(s) {
+  const zones = (S.zones || []).map((z) => `<option value="zone:${esc(z.id)}">${esc(t('settings.phone_target_zone', { name: z.player_name }))}</option>`);
+  $('sPhoneTarget').innerHTML = `<option value="last">${esc(t('settings.phone_target_last'))}</option>
+    <option value="all">${esc(t('settings.phone_target_all'))}</option>${zones.join('')}`;
+  $('sPhoneTarget').value = s.phone_target === 'zone' ? 'zone:' + s.phone_zone_id : s.phone_target || 'last';
+  if (!$('sPhoneTarget').value) $('sPhoneTarget').value = 'last';  // the chosen zone was deleted
+  const adapters = (S.adapters || []).map((a) => `<option value="${esc(a.address || '')}">${esc(adapterName(a.id))}</option>`);
+  $('sPhoneAdapter').innerHTML = `<option value="">${esc(t('settings.phone_adapter_auto'))}</option>${adapters.join('')}`;
+  $('sPhoneAdapter').value = s.phone_adapter || '';
+  if (!$('sPhoneAdapter').value) $('sPhoneAdapter').value = '';
+  $('sPhoneSeconds').value = s.phone_pairing_seconds || 60;
+  $('sPhoneBuffer').value = s.phone_buffer_ms || 500;
+  $('sPhoneMa').value = s.phone_ma_mode || 'mute';
+  $('sPhoneReturn').value = s.phone_return_seconds ?? 2;
+  $('sPhoneFade').value = s.phone_fade_seconds ?? 1;
+  $('sPhoneIdle').value = s.phone_idle_minutes ?? 5;  // 0 = never
+}
+
+function phoneSettings() {
+  const [target, zoneId] = $('sPhoneTarget').value.split(':');
+  return {
+    phone_target: target, phone_zone_id: zoneId || '', phone_adapter: $('sPhoneAdapter').value,
+    phone_pairing_seconds: numOrNull($('sPhoneSeconds').value), phone_buffer_ms: numOrNull($('sPhoneBuffer').value),
+    phone_idle_minutes: numOrNull($('sPhoneIdle').value), phone_ma_mode: $('sPhoneMa').value,
+    phone_return_seconds: numOrNull($('sPhoneReturn').value), phone_fade_seconds: numOrNull($('sPhoneFade').value),
+  };
 }
 
 function renderAddModal() {
@@ -537,7 +673,70 @@ function haEntitiesState() {
   return '';
 }
 
+let category = null;          // the open category of ⚙ (null = the list)
+
+const categories = () => [...document.querySelectorAll('#settingsModal .set')];
+const categoryName = (el) => el.querySelector('.set-name').textContent;
+const servicesOk = () => maConnected() && !!((S.services || {}).snapcast_control || {}).connected;
+
+function connectionSummary() {
+  const ma = (S.services || {}).music_assistant || {};
+  if (servicesOk()) return `<span class="good">${esc(t('settings.ma_connected', { version: ma.server_version || '' }))}</span>`;
+  const key = maConnected() ? 'svc.snap_error' : 'svc.ma_error';
+  return `<span class="bad">✕ ${esc(t(key, { error: t('svc.not_connected') }))}</span>`;
+}
+
+function summaries() {
+  const target = $('sPhoneTarget').selectedOptions[0];
+  return {
+    general: esc(LANGUAGES[LANG]),
+    phones: esc(target ? `${t('settings.phone_target')}: ${target.textContent}` : ''),
+    adapters: esc((S.adapters || []).map((a) => adapterName(a.id)).join(', ') || t('settings.no_adapters')),
+    ha: (S.settings || {}).ha_entities === false ? esc(t('settings.ha_off')) : haEntitiesState(),
+    connection: connectionSummary(),
+    // An open API must not hide in a closed category.
+    advanced: $('sAllowLan').checked ? `<span class="note">⚠ ${esc(t('settings.lan_on'))}</span>` : esc(t('settings.advanced_sum')),
+    help: esc(t('settings.backup_sum')),
+  };
+}
+
+function drawSettings() {
+  const opened = categories().find((el) => el.dataset.section === category);
+  const sums = summaries();
+  $('sBack').hidden = !opened;
+  $('sTitle').textContent = opened ? categoryName(opened) : t('settings.title');
+  for (const el of categories()) {
+    el.hidden = !!opened && el !== opened;
+    el.querySelector('.set-head').hidden = el === opened;
+    el.querySelector('.set-body').hidden = el !== opened;
+    el.querySelector('.set-sum').innerHTML = sums[el.dataset.section];
+  }
+}
+
+function goToCategory(name) {
+  category = name;
+  drawSettings();
+  $('settingsModal').scrollTop = 0;
+}
+
+// The browser shows its message only at a visible field, so its category has to open first.
+function showBadNumber() {
+  const bad = [...$('settingsModal').querySelectorAll('input[type=number]')]
+    .find((el) => el.validity.badInput || el.validity.rangeUnderflow || el.validity.rangeOverflow);
+  if (!bad) return false;
+  goToCategory(bad.closest('.set').dataset.section);
+  bad.reportValidity();
+  return true;
+}
+
 function openSettings() {
+  category = null;
+  fillSettings();
+  show('settingsModal');
+  $('settingsModal').scrollTop = 0;
+}
+
+function fillSettings() {
   const s = S.settings || {};
   renderLanguageSelect();
   $('sHost').value = s.snapserver_host || '';
@@ -554,6 +753,7 @@ function openSettings() {
   $('sSingle').checked = s.single_device_per_adapter !== false;
   $('sAllowLan').checked = !!s.allow_lan_api;
   $('sHaEntities').checked = s.ha_entities !== false;
+  fillPhoneSettings(s);
   $('sHaState').innerHTML = haEntitiesState();
   // GitHub issue forms fill a field from the query parameter with its id (bug_report.yml: version).
   $('sReport').href = `https://github.com/jtk-works/ha-bt-audio/issues/new?template=bug_report.yml&version=${encodeURIComponent(S.version || '')}`;
@@ -566,13 +766,15 @@ function openSettings() {
     return `<div class="adapter"><div class="grow"><input data-adapter-address="${esc(a.address || '')}" maxlength="40" value="${esc(givenAdapterName(a) || '')}"
         placeholder="${esc(autoAdapterName(a))}" aria-label="${esc(t('settings.adapter_name'))}">
       <div class="sub"><span class="mono">${esc(a.id)} · ${esc(a.address || '')}</span>${a.hardware ? ' · ' + esc(a.hardware) : ''}</div>
-      <div class="sub">${esc(names ? t('settings.adapter_zone', { name: names }) : t('settings.adapter_free'))}</div></div>
+      <div class="sub">${esc(names ? t('settings.adapter_zone', { name: names }) : t('settings.adapter_free'))}</div>
+      ${a.alias ? `<div class="sub">${esc(t('settings.adapter_visible', { name: a.alias }))}</div>` : ''}</div>
       <span class="badge ${a.powered ? 'ok' : ''}">${esc(a.powered ? t('settings.adapter_on') : t('settings.adapter_off'))}</span></div>`;
   }).join('') || `<div class="empty">${esc(t('settings.no_adapters'))}</div>`;
-  show('settingsModal');
+  drawSettings();
 }
 
 async function saveSettings(extra = {}) {
+  if (showBadNumber()) return;
   const adapterNames = { ...(S.settings || {}).adapter_names };  // keeps the names of unplugged adapters
   document.querySelectorAll('[data-adapter-address]').forEach((el) => {
     if (el.dataset.adapterAddress) adapterNames[el.dataset.adapterAddress.toUpperCase()] = el.value;
@@ -584,7 +786,7 @@ async function saveSettings(extra = {}) {
     reconnect_interval: numOrNull($('sReconnect').value), scan_seconds: numOrNull($('sScan').value),
     resume_after_ma_restart: $('sResume').checked, allow_lan_api: $('sAllowLan').checked,
     signal_unit: $('sSignal').value, single_device_per_adapter: $('sSingle').checked,
-    ha_entities: $('sHaEntities').checked, adapter_names: adapterNames, ...extra,
+    ha_entities: $('sHaEntities').checked, adapter_names: adapterNames, ...phoneSettings(), ...extra,
   };
   if ($('sMaToken').value.trim()) body.music_assistant_token = $('sMaToken').value.trim();
   await api('/api/v1/settings', json('PUT', body));
@@ -646,7 +848,7 @@ async function changeLanguage(value) {
   else localStorage.setItem(LANG_KEY, value);
   await loadLanguage(chosenLanguage());
   render();
-  openSettings();  // refill the dynamic texts of the open settings window
+  fillSettings();  // the dynamic texts of the open settings window
 }
 
 async function importConfig(input) {
@@ -668,10 +870,15 @@ async function importConfig(input) {
 
 const actions = {
   'open-add': () => { addAdapter = null; renderAddModal(); show('addModal'); },
+  'open-phone': () => { phoneAdapter = null; phoneCount = (S.phones || []).length; renderPhoneModal(); show('phoneModal'); },
+  'phone-pairing': togglePhonePairing,
+  'forget-phone': (el, card) => forgetPhone(card),
   'open-settings': openSettings,
+  'settings-category': (el) => goToCategory(el.closest('.set').dataset.section),
+  'settings-back': () => goToCategory(null),
   'open-events': () => { renderEvents(); show('eventsModal'); },
   close: closeModals,
-  menu: (el, card) => { openMenu = openMenu === card.dataset.key ? null : card.dataset.key; renderSpeakers(); },
+  menu: (el, card) => { openMenu = openMenu === card.dataset.key ? null : card.dataset.key; renderSpeakers(); renderPhones(); },
   'zone-settings': (el, card) => openZoneSettings(card.dataset.zone),
   connect: (el, card) => api(`/api/v1/devices/${encodeURIComponent(card.dataset.mac)}/connect?adapter_id=${card.dataset.adapter}`, { method: 'POST' }),
   disconnect: (el, card) => api(`/api/v1/devices/${encodeURIComponent(card.dataset.mac)}/disconnect?adapter_id=${card.dataset.adapter}`, { method: 'POST' }),
@@ -713,11 +920,11 @@ document.addEventListener('click', async (event) => {
   const el = event.target.closest('[data-action]');
   if (event.target.classList.contains('overlay')) closeModals();
   if (!el || el.dataset.action === 'volume') {
-    if (openMenu && !event.target.closest('.menu-wrap')) { openMenu = null; renderSpeakers(); }
+    if (openMenu && !event.target.closest('.menu-wrap')) { openMenu = null; renderSpeakers(); renderPhones(); }
     return;
   }
   const card = el.closest('.card');
-  if (el.dataset.action !== 'menu' && openMenu) { openMenu = null; renderSpeakers(); }
+  if (el.dataset.action !== 'menu' && openMenu) { openMenu = null; renderSpeakers(); renderPhones(); }
   try {
     await actions[el.dataset.action](el, card);
   } catch (e) {
@@ -727,12 +934,16 @@ document.addEventListener('click', async (event) => {
 
 // Volume slider: live label, send on release; no redraw while dragging.
 document.addEventListener('pointerdown', (e) => { if (e.target.dataset.action === 'volume') dragging = true; });
+document.addEventListener('focusin', (e) => { if ('phoneZone' in e.target.dataset) choosing = true; });
+document.addEventListener('focusout', () => { choosing = false; });
 document.addEventListener('pointerup', () => { dragging = false; });
 document.addEventListener('input', (e) => {
   if (e.target.dataset.action === 'volume') e.target.nextElementSibling.textContent = e.target.value + '%';
 });
 document.addEventListener('change', async (e) => {
   if (e.target.id === 'addAdapter') { addAdapter = e.target.value; renderAddModal(); return; }
+  if (e.target.id === 'phoneAdapter') { phoneAdapter = e.target.value; return; }
+  if ('phoneZone' in e.target.dataset) { await savePhoneZone(e.target); return; }
   if (e.target.id === 'zIdle') { updateIdleMinutes(); return; }
   if (e.target.id === 'evFilter') { renderEvents(); return; }
   if (e.target.id === 'sLang') { await changeLanguage(e.target.value); return; }
@@ -758,21 +969,26 @@ async function load() {
 function connect() {
   const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
   const ws = new WebSocket(proto + '//' + location.host + base + '/ws');
-  ws.onopen = () => { $('live').textContent = t('live.connected'); };
+  ws.onopen = () => { showLive('connected'); };
   ws.onmessage = (e) => {
     const msg = JSON.parse(e.data);
     if (msg.data) { S = msg.data; render(); }
   };
   ws.onclose = () => {
-    $('live').textContent = t('live.reconnecting');
+    showLive('reconnecting');
     setTimeout(connect, 3000);
   };
 }
 
-// Links to windows: #add, #settings, #events, #zone=<id> (e.g. a browser bookmark or a screenshot).
+// Links to windows: #add, #phone, #settings, #settings=<category>, #events, #zone=<id> (e.g. a browser bookmark or a
+// screenshot).
 function openFromHash() {
   if (location.hash.startsWith('#zone=')) return openZoneSettings(location.hash.slice(6));
-  const target = { '#add': 'open-add', '#settings': 'open-settings', '#events': 'open-events' }[location.hash];
+  if (location.hash.startsWith('#settings=')) {
+    openSettings();
+    return goToCategory(location.hash.slice(10));
+  }
+  const target = { '#add': 'open-add', '#settings': 'open-settings', '#events': 'open-events', '#phone': 'open-phone' }[location.hash];
   if (target) actions[target]();
 }
 

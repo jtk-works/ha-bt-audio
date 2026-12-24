@@ -2,6 +2,10 @@
 
 [![Tároló hozzáadása a Home Assistanthez](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fjtk-works%2Fha-bt-audio)
 [![Licenc: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/jtk-works/ha-bt-audio)](https://github.com/jtk-works/ha-bt-audio/releases/latest)
+[![CI](https://img.shields.io/github/actions/workflow/status/jtk-works/ha-bt-audio/ci.yml?branch=main&label=CI)](https://github.com/jtk-works/ha-bt-audio/actions/workflows/ci.yml)
+
+📖 [Dokumentáció](bt_audio/DOCS.md) · [Változások](bt_audio/CHANGELOG.md) · [Hiba bejelentése](https://github.com/jtk-works/ha-bt-audio/issues/new/choose)
 
 🌐 [English](README.md) · [Čeština](README.cs.md) · [Dansk](README.da.md) · [Deutsch](README.de.md) · [Español](README.es.md) ·
 [Français](README.fr.md) · [Italiano](README.it.md) · **Magyar** · [Nederlands](README.nl.md) ·
@@ -23,16 +27,31 @@ Párosítson egy hangszórót a panelen, adjon neki zónanevet, és megjelenik a
 - **Egy hangerőszabályzó**: a Music Assistant csúszkája és a hangszóró gombjai szinkronban maradnak
   (AVRCP Absolute Volume).
 - **A hangszóró gombjai vezérlik a Music Assistantot**: Lejátszás/Szünet, Következő, Előző.
+- **Zene a telefonról**: párosítson egy telefont, és annak zenéje szól a hangszórón a Music Assistant helyett, amely
+  folytatja, amikor a telefon leáll. A hívások a telefonon maradnak.
 - **Automatikus újracsatlakozás** a hangszóró bekapcsolásakor, és **folytatás** a Music Assistant újraindítása vagy
   frissítése után.
 - **A hangszóró a számok között is bekapcsolva marad**, és **két hangszóró szinkronban szól**, ha lejátszóikat
   csoportosítja a Music Assistantban (hangszórónkénti késleltetés-korrekcióval).
 - **Jelerősség** minden csatlakoztatott hangszóróhoz, százalékban, dB-ben vagy szöveges leírásként.
-- **Adapterenként egy audioeszköz**: egy második hangszóró vagy telefon ugyanazon az adapteren megosztaná annak
+- **Adapterenként egy audioeszköz**: egy második hangszóró vagy fejhallgató ugyanazon az adapteren megosztaná annak
   sávszélességét és kimaradásokat okozna, ezért a BT Audio ezt nem engedi, és figyelmeztet (kikapcsolható).
 - **Panel az Ön nyelvén**: követi a Home Assistant-profilja nyelvét (15 európai nyelv, egyébként angol).
 - **Alapból biztonságos**: a panel és az API csak a Home Assistanton keresztül érhető el (Ingress, a HA-bejelentkezés
   mögött).
+
+## Hogyan működik
+
+```mermaid
+flowchart LR
+  MA["Music Assistant<br>(Snapserver)"] -- Snapcast --> BT["BT Audio"]
+  PHONE["Telefon"] -- Bluetooth --> BT
+  BT -- Bluetooth --> S1["Hangszóró 1"]
+  BT -- Bluetooth --> S2["Hangszóró 2"]
+```
+
+Minden hangszórónak saját Bluetooth-adaptere és saját lejátszója van a Music Assistantben. A hangerő és a gombok
+mindkét irányban működnek. A telefon csak addig foglalja el a hangszórót, amíg zenét játszik.
 
 ## Követelmények
 
@@ -42,6 +61,15 @@ Párosítson egy hangszórót a panelen, adjon neki zónanevet, és megjelenik a
 | Music Assistant | a **Snapcast** lejátszószolgáltatóval (a beépített Snapserver elég) |
 | Bluetooth-adapter | egy adapter minden egyszerre szóló hangszóróhoz (beépített vagy USB, a HAOS-kernel által támogatott) |
 | Hangszóró | bármilyen A2DP-képes Bluetooth-hangszóró; a közös hangerőszabályzóhoz AVRCP Absolute Volume |
+
+### Kipróbálva ezeken
+
+| | |
+|---|---|
+| Számítógép | Dell OptiPlex 3000 Proxmoxszal: Home Assistant OS virtuális gépben, amely megkapja a Bluetooth-adaptereket |
+| Bluetooth-adapter | UGREEN BT5.4 Adapter |
+| Hangszóró | JBL Go 3, JBL GO |
+| Telefon | HONOR Magic6 Pro |
 
 ## Telepítés
 
@@ -69,7 +97,7 @@ adja meg annak a gépnek a címét Snapserver-gazdagépként.
 
 ## Első beállítás
 
-1. **⚙ Beállítások**: ellenőrizze a Snapservert (a Music Assistanté: gazdagép `127.0.0.1`, hangport `1704`,
+1. **⚙ Beállítások → Kapcsolat**: ellenőrizze a Snapservert (a Music Assistanté: gazdagép `127.0.0.1`, hangport `1704`,
    vezérlőport `1705`), és adjon meg egy **Music Assistant-tokent** (Music Assistant → felhasználói profil → hosszú
    élettartamú hozzáférési token).
 2. **＋ Hangszóró hozzáadása**: válasszon szabad adaptert, állítsa a hangszórót párosítási módba, **Keresés**,
@@ -91,9 +119,26 @@ Minden zóna egyben számozott eszköz is a Home Assistantban, így automatizál
 A hangerőmódokat, a jelerősséget, a folytatást, a helyi hálózatról való elérést és a hibaelhárítást a bővítmény
 **Dokumentáció** lapja írja le ([bt_audio/DOCS.md](bt_audio/DOCS.md), angolul).
 
+## Zene a telefonról
+
+![Egy hangszóró telefonról játszik zenét](docs/images/phone-en.png)
+
+1. Kattintson a panelen a **＋ Telefon hozzáadása**, majd a **Láthatóvá tétel (60 s)** gombra. Ha nem fér hozzá a
+   panelhez, kapcsolja be helyette a `switch.bt_audio_phone_pairing` kapcsolót a Home Assistantben.
+2. Nyissa meg a telefon Bluetooth-beállításait, és válassza a panelen látható nevet.
+3. Indítsa el a zenét. A telefon azt a hangszórót veszi át, amelyik utoljára szólt; a telefon kártyáján állandó
+   hangszórót is választhat.
+
+A Music Assistant közben el van némítva. 2 másodperccel azután, hogy a telefon leáll, a Music Assistant zenéje
+fokozatosan visszatér. A ⚙ Beállítások → **Telefonok** alatt módosíthatók ezek az idők, vagy némítás helyett
+szüneteltethető a Music Assistant. A telefon hangerőgombjai ugyanazt a csúszkát mozgatják, a hívások pedig a telefonon
+maradnak.
+
+Bővebben: [Zene a telefonról](bt_audio/DOCS.md#playing-from-a-phone) a dokumentációban (angolul).
+
 ## Nyelvek
 
-A panel a Home Assistant-profilja nyelvét használja. Ezt a ⚙ Beállítások → **Nyelv** alatt módosíthatja.
+A panel a Home Assistant-profilja nyelvét használja. Ezt a ⚙ Beállítások → **Általános** → **Nyelv** alatt módosíthatja.
 Elérhető: Čeština, Dansk, Deutsch, English, Español, Français, Italiano, Magyar, Nederlands, Polski, Português,
 Română, Slovenčina, Suomi, Svenska. Ha egy nyelv hiányzik, angol szöveg jelenik meg.
 
@@ -150,4 +195,4 @@ fordítások. A REST API leírása: [docs/API.md](docs/API.md).
 [GPL-3.0](LICENSE). A BT Audio-t ingyen használhatja, tanulmányozhatja, módosíthatja és megoszthatja. Ha módosított
 változatot terjeszt, annak a GPL-3.0 alatt kell maradnia, elérhető forráskóddal.
 
-<!-- source: README.md c5ad9d67c9c9 -->
+<!-- source: README.md 87c54f25e72f -->

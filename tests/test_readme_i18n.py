@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 APP_JS = ROOT / 'bt_audio/rootfs/opt/bluetooth-audio-agent/static/app.js'
 STAMP_RE = re.compile(r'<!-- source: README\.md ([0-9a-f]{12}) -->')
 LINK_RE = re.compile(r'\]\(([^)\s]+)\)')
+DIAGRAM_RE = re.compile(r'^```mermaid\n.*?^```$', re.S | re.M)
 CODE_RE = re.compile(r'`([^`]+)`')
 
 
@@ -40,7 +41,11 @@ def split(text: str) -> tuple[str, str]:
 
 def structure(text: str) -> dict:
     body = split(text)[1]
+    diagrams = DIAGRAM_RE.findall(body)
+    body = DIAGRAM_RE.sub('', body)
     return {
+        'diagrams (without their labels)': [re.sub(r'"[^"]*"', '""', d) for d in diagrams],
+        'images': len(re.findall(r'^!\[', body, re.M)),
         'headings': len(re.findall(r'^## ', body, re.M)),
         'numbered steps': len(re.findall(r'^\d+\. ', body, re.M)),
         'links': sorted(x.replace('-pl.png', '-en.png') for x in LINK_RE.findall(body)),

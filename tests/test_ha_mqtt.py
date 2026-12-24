@@ -8,9 +8,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from bluetooth_audio_agent import ha_mqtt, main  # conftest.py sets mock mode and the state paths
+from bluetooth_audio_agent import context, ha_entities, ha_mqtt  # conftest.py sets mock mode and the state paths
 from bluetooth_audio_agent.ha_mqtt import HaMqtt, NoBroker, config_topic, entity_config, state_topic
-from bluetooth_audio_agent.models import Device, Settings, Zone
+from bluetooth_audio_agent.models import Adapter, Device, Settings, Zone
 
 MAC = 'F8:5C:7D:BA:36:DE'
 
@@ -196,7 +196,7 @@ def test_every_entity_has_two_availability_conditions():
 
 @pytest.fixture
 async def api(monkeypatch):
-    s = main.store
+    s = context.store
     s.zones.clear()
     s.devices.clear()
     s.settings = Settings()
@@ -208,10 +208,10 @@ async def api(monkeypatch):
     async def nothing(*args):
         pass
 
-    monkeypatch.setattr(main.ma, 'action', action)
-    monkeypatch.setattr(main.ma, 'match', lambda z: {'player_id': 'p1', 'playback_state': 'paused'})
-    monkeypatch.setattr(main.supervisors, 'start', lambda zid: None)
-    monkeypatch.setattr(main.supervisors, 'halt', nothing)
+    monkeypatch.setattr(context.ma, 'action', action)
+    monkeypatch.setattr(context.ma, 'match', lambda z: {'player_id': 'p1', 'playback_state': 'paused'})
+    monkeypatch.setattr(context.supervisors, 'start', lambda zid: None)
+    monkeypatch.setattr(context.supervisors, 'halt', nothing)
     s.upsert(Device(mac=MAC, adapter_id='hci0', paired=True, connected=True, battery=15), True)
     z = Zone(number=1, name='Kuchnia', adapter_id='hci0', device_mac=MAC, snapclient_id='bam-k', battery_seen=True)
     s.zones[z.id] = z
@@ -222,33 +222,67 @@ async def api(monkeypatch):
 
 async def test_commands_use_the_same_paths_as_the_panel(api):
     z, calls = api
-    await main.on_ha_command(1, 'playback', 'ON')
-    await main.on_ha_command(1, 'playback', 'OFF')
-    await main.on_ha_command(1, 'next', 'PRESS')
-    await main.on_ha_command(1, 'volume', '35.0')
+    await ha_entities.on_ha_command(1, 'playback', 'ON')
+    await ha_entities.on_ha_command(1, 'playback', 'OFF')
+    await ha_entities.on_ha_command(1, 'next', 'PRESS')
+    await ha_entities.on_ha_command(1, 'volume', '35.0')
     assert calls == [('play', None), ('pause', None), ('next', None), ('volume', 35)]
-    await main.on_ha_command(1, 'released', 'ON')
+    await ha_entities.on_ha_command(1, 'released', 'ON')
     assert z.manual_disconnect and z.released_until is None
-    await main.on_ha_command(1, 'released', 'OFF')
+    await ha_entities.on_ha_command(1, 'released', 'OFF')
     assert not z.manual_disconnect
-    await main.on_ha_command(9, 'playback', 'ON')  # no such zone: ignored
+    await ha_entities.on_ha_command(9, 'playback', 'ON')  # no such zone: ignored
     assert len(calls) == 4
 
 
 async def test_failed_command_is_an_event(api, monkeypatch):
-    monkeypatch.setattr(main.ma, 'match', lambda z: None)
-    await main.on_ha_command(1, 'playback', 'ON')
-    await main.on_ha_command(1, 'volume', 'loud')
-    failed = [e for e in main.store.events if e.code == 'mqtt.command_failed'][-2:]
+    monkeypatch.setattr(context.ma, 'match', lambda z: None)
+    await ha_entities.on_ha_command(1, 'playback', 'ON')
+    await ha_entities.on_ha_command(1, 'volume', 'loud')
+    failed = [e for e in context.store.events if e.code == 'mqtt.command_failed'][-2:]
     assert failed[0].data['error'] == 'Music Assistant player not found' and 'loud' in failed[1].data['error']
 
 
 async def test_battery_is_available_only_while_the_speaker_is_connected(api):
     z, _ = api
-    zone = main.ha_zones()[1]
+    zone = ha_entities.ha_zones()[1]
     assert zone['state']['battery'] == 15 and zone['state']['available']['battery'] and zone['battery']
-    main.store.get('hci0', MAC).connected = False
-    zone = main.ha_zones()[1]
+    context.store.get('hci0', MAC).connected = False
+    zone = ha_entities.ha_zones()[1]
     assert zone['state']['battery'] is None and not zone['state']['available']['battery'] and zone['battery']
     z.enabled = False
-    assert not any(main.ha_zones()[1]['state']['available'].values())
+    assert not any(ha_entities.ha_zones()[1]['state']['available'].values())
+
+
+async def test_phone_pairing_switch(store):
+    broker, shown_pairing, commands = FakeBroker(), {'pairing': False, 'available': True, 'attributes': {}}, []
+
+    async def on_pairing(payload):
+        commands.append(payload)
+
+    mqtt = HaMqtt(store, dict, None, broker.connect, pairing=lambda: dict(shown_pairing), on_pairing=on_pairing)
+    mqtt.start()
+    assert await wait_until(lambda: ha_mqtt.PAIRING_CONFIG in broker.retained)
+    config = json.loads(broker.retained[ha_mqtt.PAIRING_CONFIG])
+    assert config['default_entity_id'] == 'switch.bt_audio_phone_pairing' and len(config['availability']) == 2
+    broker.send(ha_mqtt.PAIRING_SET, 'ON', retain=True)
+    broker.send(ha_mqtt.PAIRING_SET, 'ON')
+    assert await wait_until(lambda: commands) and commands == ['ON']
+    shown_pairing['pairing'] = True
+    mqtt.changed()
+    assert await wait_until(lambda: json.loads(broker.retained[ha_mqtt.PAIRING_STATE])['pairing'])
+    store.settings.ha_entities = False  # without any zone the switch must still be removed
+    mqtt.changed()
+    assert await wait_until(lambda: mqtt.state == 'off')
+    assert broker.retained == {'bt_audio/status': 'offline'} and not store.mqtt_hub
+    await mqtt.stop()
+
+
+async def test_phone_pairing_from_home_assistant_opens_the_window(api, monkeypatch):
+    context.store.adapters['hci0'] = Adapter(id='hci0', path='/x', alias='homeassistant', powered=True)
+    context.store.settings.phone_pairing_seconds = 45
+    await ha_entities.on_ha_pairing('ON')
+    shown = ha_entities.ha_pairing()
+    assert shown['pairing'] and shown['attributes']['visible_as'] and shown['attributes']['visible_seconds'] == 45
+    await ha_entities.on_ha_pairing('OFF')
+    assert not ha_entities.ha_pairing()['pairing']

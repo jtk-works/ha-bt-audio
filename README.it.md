@@ -2,6 +2,10 @@
 
 [![Aggiungi il repository a Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fjtk-works%2Fha-bt-audio)
 [![Licenza: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/jtk-works/ha-bt-audio)](https://github.com/jtk-works/ha-bt-audio/releases/latest)
+[![CI](https://img.shields.io/github/actions/workflow/status/jtk-works/ha-bt-audio/ci.yml?branch=main&label=CI)](https://github.com/jtk-works/ha-bt-audio/actions/workflows/ci.yml)
+
+📖 [Documentazione](bt_audio/DOCS.md) · [Modifiche](bt_audio/CHANGELOG.md) · [Segnala un problema](https://github.com/jtk-works/ha-bt-audio/issues/new/choose)
 
 🌐 [English](README.md) · [Čeština](README.cs.md) · [Dansk](README.da.md) · [Deutsch](README.de.md) · [Español](README.es.md) ·
 [Français](README.fr.md) · **Italiano** · [Magyar](README.hu.md) · [Nederlands](README.nl.md) ·
@@ -24,17 +28,32 @@ nel suo pannello nella barra laterale.
 - **Un'unica manopola del volume**: il cursore di Music Assistant e i tasti dell'altoparlante restano sincronizzati
   (AVRCP Absolute Volume).
 - **I tasti dell'altoparlante controllano Music Assistant**: Riproduci/Pausa, Successivo, Precedente.
+- **Musica dal telefono**: associa un telefono e la sua musica suona sull'altoparlante al posto di Music Assistant,
+  che riprende quando il telefono si ferma. Le chiamate restano sul telefono.
 - **Ricollegamento automatico** all'accensione dell'altoparlante e **ripresa** dopo un riavvio o un aggiornamento di
   Music Assistant.
 - **L'altoparlante resta acceso tra un brano e l'altro**, e **due altoparlanti suonano in sincronia** quando i loro
   lettori sono raggruppati in Music Assistant (con correzione della latenza per altoparlante).
 - **Potenza del segnale** di ogni altoparlante collegato, in percentuale, in dB o come descrizione.
-- **Un dispositivo audio per adattatore**: un secondo altoparlante o un telefono sullo stesso adattatore ne
+- **Un dispositivo audio per adattatore**: un secondo altoparlante o delle cuffie sullo stesso adattatore ne
   condividerebbe la banda e causerebbe interruzioni, quindi BT Audio lo impedisce e ti avvisa (disattivabile).
 - **Pannello nella tua lingua**: segue la lingua del tuo profilo Home Assistant (15 lingue europee, altrimenti
   inglese).
 - **Sicuro per impostazione predefinita**: pannello e API sono serviti solo tramite Home Assistant (Ingress, dietro
   l'accesso di HA).
+
+## Come funziona
+
+```mermaid
+flowchart LR
+  MA["Music Assistant<br>(Snapserver)"] -- Snapcast --> BT["BT Audio"]
+  PHONE["Telefono"] -- Bluetooth --> BT
+  BT -- Bluetooth --> S1["Altoparlante 1"]
+  BT -- Bluetooth --> S2["Altoparlante 2"]
+```
+
+Ogni altoparlante ha il proprio adattatore Bluetooth e il proprio lettore in Music Assistant. Volume e pulsanti
+funzionano in entrambe le direzioni. Un telefono occupa un altoparlante solo mentre riproduce.
 
 ## Requisiti
 
@@ -44,6 +63,15 @@ nel suo pannello nella barra laterale.
 | Music Assistant | con il provider di lettori **Snapcast** (basta il suo Snapserver integrato) |
 | Adattatore Bluetooth | un adattatore per ogni altoparlante che suona contemporaneamente (integrato o USB, supportato dal kernel di HAOS) |
 | Altoparlante | qualsiasi altoparlante Bluetooth con A2DP; AVRCP Absolute Volume per la manopola del volume condivisa |
+
+### Provato con
+
+| | |
+|---|---|
+| Computer | Dell OptiPlex 3000 con Proxmox: Home Assistant OS in una macchina virtuale a cui sono passati gli adattatori Bluetooth |
+| Adattatore Bluetooth | UGREEN BT5.4 Adapter |
+| Altoparlante | JBL Go 3, JBL GO |
+| Telefono | HONOR Magic6 Pro |
 
 ## Installazione
 
@@ -70,9 +98,9 @@ Assistant gira su un'altra macchina, inserisci l'indirizzo di quella macchina co
 
 ## Prima configurazione
 
-1. **⚙ Impostazioni**: controlla lo Snapserver (quello di Music Assistant: host `127.0.0.1`, porta audio `1704`, porta
-   di controllo `1705`) e inserisci un **token di Music Assistant** (Music Assistant → il tuo profilo utente → token di
-   accesso a lunga durata).
+1. **⚙ Impostazioni → Connessione**: controlla lo Snapserver (quello di Music Assistant: host `127.0.0.1`, porta audio
+   `1704`, porta di controllo `1705`) e inserisci un **token di Music Assistant** (Music Assistant → il tuo profilo
+   utente → token di accesso a lunga durata).
 2. **＋ Aggiungi altoparlante**: scegli un adattatore libero, metti l'altoparlante in modalità di associazione,
    **Cerca**, **Associa**.
 3. Sulla scheda dell'altoparlante: **Attiva in Snapcast / Music Assistant** e indica un nome di zona, ad esempio
@@ -93,9 +121,25 @@ Le modalità del volume, la potenza del segnale, la ripresa, l'accesso dalla ret
 sono descritti nella scheda **Documentazione** del componente aggiuntivo ([bt_audio/DOCS.md](bt_audio/DOCS.md), in
 inglese).
 
+## Musica dal telefono
+
+![Un altoparlante che riproduce musica da un telefono](docs/images/phone-en.png)
+
+1. Fai clic su **＋ Aggiungi telefono** nel pannello e poi su **Rendi visibile (60 s)**. Senza accesso al pannello,
+   attiva invece `switch.bt_audio_phone_pairing` in Home Assistant.
+2. Apri le impostazioni Bluetooth del telefono e scegli il nome mostrato nel pannello.
+3. Riproduci qualcosa. Il telefono occupa l’ultimo altoparlante che ha suonato; sulla scheda del telefono puoi
+   sceglierne uno fisso.
+
+Nel frattempo Music Assistant è silenziato. 2 secondi dopo che il telefono si ferma, la musica di Music Assistant
+torna in dissolvenza. ⚙ Impostazioni → **Telefoni** cambia questi tempi oppure mette in pausa Music Assistant invece
+di silenziarlo. I pulsanti del volume del telefono muovono lo stesso cursore, e le chiamate restano sul telefono.
+
+Altro: [Musica dal telefono](bt_audio/DOCS.md#playing-from-a-phone) nella documentazione (in inglese).
+
 ## Lingue
 
-Il pannello usa la lingua del tuo profilo Home Assistant. Puoi cambiarla in ⚙ Impostazioni → **Lingua**.
+Il pannello usa la lingua del tuo profilo Home Assistant. Puoi cambiarla in ⚙ Impostazioni → **Generali** → **Lingua**.
 Disponibili: Čeština, Dansk, Deutsch, English, Español, Français, Italiano, Magyar, Nederlands, Polski, Português,
 Română, Slovenčina, Suomi, Svenska. Se una lingua manca, si usa l'inglese.
 
@@ -154,4 +198,4 @@ L'API REST è descritta in [docs/API.md](docs/API.md).
 [GPL-3.0](LICENSE). Puoi usare, studiare, modificare e condividere BT Audio gratuitamente. Se distribuisci una
 versione modificata, deve restare sotto GPL-3.0 con il codice sorgente disponibile.
 
-<!-- source: README.md c5ad9d67c9c9 -->
+<!-- source: README.md 87c54f25e72f -->

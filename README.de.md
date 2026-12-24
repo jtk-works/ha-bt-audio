@@ -2,6 +2,10 @@
 
 [![Repository zu Home Assistant hinzufügen](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fjtk-works%2Fha-bt-audio)
 [![Lizenz: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/jtk-works/ha-bt-audio)](https://github.com/jtk-works/ha-bt-audio/releases/latest)
+[![CI](https://img.shields.io/github/actions/workflow/status/jtk-works/ha-bt-audio/ci.yml?branch=main&label=CI)](https://github.com/jtk-works/ha-bt-audio/actions/workflows/ci.yml)
+
+📖 [Dokumentation](bt_audio/DOCS.md) · [Änderungen](bt_audio/CHANGELOG.md) · [Problem melden](https://github.com/jtk-works/ha-bt-audio/issues/new/choose)
 
 🌐 [English](README.md) · [Čeština](README.cs.md) · [Dansk](README.da.md) · **Deutsch** · [Español](README.es.md) ·
 [Français](README.fr.md) · [Italiano](README.it.md) · [Magyar](README.hu.md) · [Nederlands](README.nl.md) ·
@@ -24,16 +28,31 @@ Seitenleiste.
 - **Ein Lautstärkeregler**: Der Schieberegler in Music Assistant und die Tasten am Lautsprecher bleiben synchron
   (AVRCP Absolute Volume).
 - **Lautsprechertasten steuern Music Assistant**: Play/Pause, Weiter, Zurück.
+- **Musik vom Telefon**: Kopple ein Telefon, und seine Musik läuft auf dem Lautsprecher anstelle von Music Assistant,
+  das weiterspielt, wenn das Telefon aufhört. Anrufe bleiben auf dem Telefon.
 - **Automatisches Verbinden**, sobald der Lautsprecher eingeschaltet wird, und **Fortsetzen** nach einem Neustart
   oder Update von Music Assistant.
 - **Der Lautsprecher bleibt zwischen den Titeln an**, und **zwei Lautsprecher spielen synchron**, wenn ihre Player in
   Music Assistant gruppiert sind (mit Latenzausgleich pro Lautsprecher).
 - **Signalstärke** jedes verbundenen Lautsprechers in Prozent, in dB oder als Beschreibung.
-- **Ein Audiogerät pro Adapter**: Ein zweiter Lautsprecher oder ein Telefon am selben Adapter würde sich die
+- **Ein Audiogerät pro Adapter**: Ein zweiter Lautsprecher oder ein Kopfhörer am selben Adapter würde sich die
   Bandbreite teilen und Aussetzer verursachen, deshalb lehnt BT Audio das ab und warnt (abschaltbar).
 - **Panel in deiner Sprache**: folgt der Sprache deines Home-Assistant-Profils (15 europäische Sprachen, sonst
   Englisch).
 - **Standardmäßig sicher**: Panel und API sind nur über Home Assistant erreichbar (Ingress, hinter der HA-Anmeldung).
+
+## So funktioniert es
+
+```mermaid
+flowchart LR
+  MA["Music Assistant<br>(Snapserver)"] -- Snapcast --> BT["BT Audio"]
+  PHONE["Telefon"] -- Bluetooth --> BT
+  BT -- Bluetooth --> S1["Lautsprecher 1"]
+  BT -- Bluetooth --> S2["Lautsprecher 2"]
+```
+
+Jeder Lautsprecher hat seinen eigenen Bluetooth-Adapter und seinen eigenen Player in Music Assistant. Lautstärke und
+Tasten wirken in beide Richtungen. Ein Telefon übernimmt einen Lautsprecher nur, solange es spielt.
 
 ## Voraussetzungen
 
@@ -43,6 +62,15 @@ Seitenleiste.
 | Music Assistant | mit dem Player-Anbieter **Snapcast** (der eingebaute Snapserver genügt) |
 | Bluetooth-Adapter | ein Adapter pro gleichzeitig spielendem Lautsprecher (eingebaut oder USB, vom HAOS-Kernel unterstützt) |
 | Lautsprecher | jeder Bluetooth-Lautsprecher mit A2DP; AVRCP Absolute Volume für den gemeinsamen Lautstärkeregler |
+
+### Getestet mit
+
+| | |
+|---|---|
+| Computer | Dell OptiPlex 3000 mit Proxmox: Home Assistant OS in einer virtuellen Maschine, Bluetooth-Adapter durchgereicht |
+| Bluetooth-Adapter | UGREEN BT5.4 Adapter |
+| Lautsprecher | JBL Go 3, JBL GO |
+| Telefon | HONOR Magic6 Pro |
 
 ## Installation
 
@@ -68,8 +96,8 @@ Rechner, trage dessen Adresse als Snapserver-Host ein.
 
 ## Erste Einrichtung
 
-1. **⚙ Einstellungen**: Prüfe den Snapserver (Snapserver von Music Assistant: Host `127.0.0.1`, Audio-Port `1704`,
-   Steuerport `1705`) und trage ein **Music-Assistant-Token** ein (Music Assistant → dein Benutzerprofil →
+1. **⚙ Einstellungen → Verbindung**: Prüfe den Snapserver (Snapserver von Music Assistant: Host `127.0.0.1`, Audio-Port
+   `1704`, Steuerport `1705`) und trage ein **Music-Assistant-Token** ein (Music Assistant → dein Benutzerprofil →
    langlebiges Zugriffstoken).
 2. **＋ Lautsprecher hinzufügen**: Wähle einen freien Adapter, versetze den Lautsprecher in den Kopplungsmodus,
    **Suchen**, **Koppeln**.
@@ -90,9 +118,27 @@ das Add-on **Mosquitto broker** und die Integration **MQTT**.
 Lautstärkemodi, Signalstärke, Fortsetzen, Zugriff aus dem lokalen Netzwerk und Fehlerbehebung stehen im Tab
 **Dokumentation** des Add-ons ([bt_audio/DOCS.md](bt_audio/DOCS.md), auf Englisch).
 
+## Musik vom Telefon
+
+![Ein Lautsprecher spielt Musik vom Telefon](docs/images/phone-en.png)
+
+1. Klicke im Panel auf **＋ Telefon hinzufügen** und dann auf **Sichtbar machen (60 s)**. Ohne Zugang zum Panel schalte
+   stattdessen `switch.bt_audio_phone_pairing` in Home Assistant ein.
+2. Öffne die Bluetooth-Einstellungen des Telefons und wähle den Namen, den das Panel anzeigt.
+3. Spiele etwas ab. Das Telefon übernimmt den Lautsprecher, der zuletzt gespielt hat; auf der Karte des Telefons
+   kannst du einen festen wählen.
+
+Music Assistant ist währenddessen stummgeschaltet. 2 Sekunden nachdem das Telefon aufhört, wird die Musik von Music
+Assistant sanft wieder eingeblendet. ⚙ Einstellungen → **Telefone** ändert diese Zeiten oder pausiert Music Assistant,
+statt es stummzuschalten. Die Lautstärketasten des Telefons bewegen denselben Regler, und Anrufe bleiben auf dem
+Telefon.
+
+Mehr dazu: [Musik vom Telefon](bt_audio/DOCS.md#playing-from-a-phone) in der Dokumentation (auf Englisch).
+
 ## Sprachen
 
-Das Panel verwendet die Sprache deines Home-Assistant-Profils. Du kannst sie in ⚙ Einstellungen → **Sprache**
+Das Panel verwendet die Sprache deines Home-Assistant-Profils. Du kannst sie in ⚙ Einstellungen → **Allgemein** →
+**Sprache**
 ändern. Verfügbar: Čeština, Dansk, Deutsch, English, Español, Français, Italiano, Magyar, Nederlands, Polski,
 Português, Română, Slovenčina, Suomi, Svenska. Fehlt eine Sprache, wird Englisch verwendet.
 
@@ -150,4 +196,4 @@ Siehe [CONTRIBUTING.md](CONTRIBUTING.md): lokaler Mock-Server ohne Bluetooth-Har
 [GPL-3.0](LICENSE). Du darfst BT Audio kostenlos nutzen, untersuchen, ändern und weitergeben. Wenn du eine geänderte
 Version verbreitest, muss sie unter der GPL-3.0 bleiben und ihr Quellcode verfügbar sein.
 
-<!-- source: README.md c5ad9d67c9c9 -->
+<!-- source: README.md 87c54f25e72f -->

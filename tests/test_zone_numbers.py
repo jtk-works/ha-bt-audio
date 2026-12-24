@@ -5,7 +5,12 @@ import json
 import pytest
 from fastapi import HTTPException
 
-from bluetooth_audio_agent import main  # conftest.py sets mock mode and the state paths
+from bluetooth_audio_agent import (
+    adapters,
+    api_settings,
+    api_zones,
+    context,
+)  # conftest.py sets mock mode and the state paths
 from bluetooth_audio_agent.models import (
     AudioClassification,
     ConfigFile,
@@ -52,7 +57,7 @@ def test_state_from_an_older_version_gets_numbers(tmp_path):
 
 @pytest.fixture
 async def api(monkeypatch):
-    s = main.store
+    s = context.store
     s.zones.clear()
     s.devices.clear()
     s.settings = Settings()
@@ -60,12 +65,12 @@ async def api(monkeypatch):
     async def nothing(*args):
         pass
 
-    monkeypatch.setattr(main.supervisors, 'start', lambda zid: None)
-    monkeypatch.setattr(main.supervisors, 'stop', nothing)
-    monkeypatch.setattr(main.ma, 'restart', nothing)
-    monkeypatch.setattr(main.snapcast, 'restart', nothing)
-    await main.bluez.init()
-    await main.refresh_adapters()
+    monkeypatch.setattr(context.supervisors, 'start', lambda zid: None)
+    monkeypatch.setattr(context.supervisors, 'stop', nothing)
+    monkeypatch.setattr(context.ma, 'restart', nothing)
+    monkeypatch.setattr(context.snapcast, 'restart', nothing)
+    await context.bluez.init()
+    await adapters.refresh_adapters()
     for mac, adapter in ((NEW, 'hci1'), (THIRD, 'hci0')):
         s.upsert(
             Device(
@@ -86,57 +91,57 @@ def edit(z, **changes):
 
 
 async def test_deleting_frees_the_number_and_editing_keeps_it(api):
-    first = await main.create_zone(ZoneCreate(name='Kuchnia', adapter_id='hci0', device_mac=OLD))
-    second = await main.create_zone(ZoneCreate(name='Taras', adapter_id='hci1', device_mac=NEW))
+    first = await api_zones.create_zone(ZoneCreate(name='Kuchnia', adapter_id='hci0', device_mac=OLD))
+    second = await api_zones.create_zone(ZoneCreate(name='Taras', adapter_id='hci1', device_mac=NEW))
     assert (first.number, second.number) == (1, 2)
-    assert (await main.update_zone(first.id, edit(first, name='Salon', number=None))).number == 1
-    changed = await main.update_zone(second.id, edit(second, number=1))
-    assert changed.number == 1 and main.store.zones[first.id].number == 2
-    await main.delete_zone(second.id)
-    again = await main.create_zone(ZoneCreate(name='Taras', adapter_id='hci1', device_mac=NEW))
+    assert (await api_zones.update_zone(first.id, edit(first, name='Salon', number=None))).number == 1
+    changed = await api_zones.update_zone(second.id, edit(second, number=1))
+    assert changed.number == 1 and context.store.zones[first.id].number == 2
+    await api_zones.delete_zone(second.id)
+    again = await api_zones.create_zone(ZoneCreate(name='Taras', adapter_id='hci1', device_mac=NEW))
     assert again.number == 1
 
 
 async def test_replacing_the_speaker_keeps_the_zone_and_disconnects_the_old_one(api):
-    z = await main.create_zone(ZoneCreate(name='Kuchnia', adapter_id='hci0', device_mac=OLD))
-    await main.bluez.connect('hci0', OLD)
+    z = await api_zones.create_zone(ZoneCreate(name='Kuchnia', adapter_id='hci0', device_mac=OLD))
+    await context.bluez.connect('hci0', OLD)
     z.effective_volume_mode, z.battery_seen, z.manual_disconnect = VolumeMode.ABSOLUTE, True, True
     z.state = ZoneState.READY
-    new = await main.update_zone(z.id, edit(z, adapter_id='hci1', device_mac=NEW))
+    new = await api_zones.update_zone(z.id, edit(z, adapter_id='hci1', device_mac=NEW))
     assert (new.device_mac, new.adapter_id) == (NEW, 'hci1')
     assert (new.id, new.number, new.snapclient_id, new.name) == (z.id, 1, 'bam-kuchnia', 'Kuchnia')
     assert new.effective_volume_mode is None and new.battery_seen and not new.manual_disconnect
-    assert not main.store.get('hci0', OLD).connected
-    assert any(e.code == 'zone.speaker_replaced' for e in main.store.events)
+    assert not context.store.get('hci0', OLD).connected
+    assert any(e.code == 'zone.speaker_replaced' for e in context.store.events)
 
 
 async def test_replacing_refuses_a_used_or_unpaired_speaker(api):
     api.settings.single_device_per_adapter = False
-    first = await main.create_zone(ZoneCreate(name='Kuchnia', adapter_id='hci0', device_mac=OLD))
-    await main.create_zone(ZoneCreate(name='Taras', adapter_id='hci0', device_mac=THIRD))
+    first = await api_zones.create_zone(ZoneCreate(name='Kuchnia', adapter_id='hci0', device_mac=OLD))
+    await api_zones.create_zone(ZoneCreate(name='Taras', adapter_id='hci0', device_mac=THIRD))
     with pytest.raises(HTTPException) as e:
-        await main.update_zone(first.id, edit(first, device_mac=THIRD))
+        await api_zones.update_zone(first.id, edit(first, device_mac=THIRD))
     assert e.value.detail['code'] == 'speaker_in_use' and first.device_mac == OLD
     with pytest.raises(HTTPException) as e:
-        await main.update_zone(first.id, edit(first, device_mac='00:00:00:00:00:01'))
+        await api_zones.update_zone(first.id, edit(first, device_mac='00:00:00:00:00:01'))
     assert e.value.detail['code'] == 'not_audio'
 
 
 async def test_import_keeps_numbers_and_fills_in_missing_ones(api):
-    await main.create_zone(ZoneCreate(name='Kuchnia', number=5, adapter_id='hci0', device_mac=OLD))
-    await main.create_zone(ZoneCreate(name='Taras', adapter_id='hci1', device_mac=NEW))
-    exported = await main.export_config()
+    await api_zones.create_zone(ZoneCreate(name='Kuchnia', number=5, adapter_id='hci0', device_mac=OLD))
+    await api_zones.create_zone(ZoneCreate(name='Taras', adapter_id='hci1', device_mac=NEW))
+    exported = await api_settings.export_config()
     assert [z['number'] for z in exported['zones']] == [5, 1]
-    await main.import_config(ConfigFile(**exported))
-    assert [z.number for z in main.store.zones.values()] == [5, 1]
+    await api_settings.import_config(ConfigFile(**exported))
+    assert [z.number for z in context.store.zones.values()] == [5, 1]
     for z in exported['zones']:
         del z['number']  # a file from 4.6.0 or older
-    await main.import_config(ConfigFile(**exported))
-    assert [z.number for z in main.store.zones.values()] == [1, 2]
+    await api_settings.import_config(ConfigFile(**exported))
+    assert [z.number for z in context.store.zones.values()] == [1, 2]
 
 
 async def test_battery_from_before_a_reconnect_is_forgotten(api):
-    device = main.store.get('hci0', OLD)
+    device = context.store.get('hci0', OLD)
     device.battery = 15
-    await main.bluez._connection_changed('hci0', OLD, True)
-    assert main.store.get('hci0', OLD).battery is None
+    await context.bluez._connection_changed('hci0', OLD, True)
+    assert context.store.get('hci0', OLD).battery is None

@@ -6,7 +6,12 @@ import time
 import pytest
 from fastapi import HTTPException
 
-from bluetooth_audio_agent import main  # conftest.py sets mock mode and the state paths
+from bluetooth_audio_agent import (
+    adapters,
+    api_devices,
+    api_zones,
+    context,
+)  # conftest.py sets mock mode and the state paths
 from bluetooth_audio_agent.models import AudioBackend, Device, Settings, Zone, ZoneCreate, ZoneState
 from bluetooth_audio_agent.state import StateStore
 from bluetooth_audio_agent.supervisor import ZoneSupervisor
@@ -140,7 +145,7 @@ def test_release_survives_a_restart(store):
 
 @pytest.fixture
 async def api(monkeypatch):
-    s = main.store
+    s = context.store
     s.zones.clear()
     s.settings = Settings()
     calls = []
@@ -151,15 +156,15 @@ async def api(monkeypatch):
     async def action(pid, command, value=None):
         calls.append(command)
 
-    monkeypatch.setattr(main.supervisors, 'halt', halt)
-    monkeypatch.setattr(main.supervisors, 'stop', halt)
-    monkeypatch.setattr(main.supervisors, 'start', lambda zid: calls.append('start'))
-    monkeypatch.setattr(main.ma, 'action', action)
-    await main.bluez.init()
-    await main.refresh_adapters()
+    monkeypatch.setattr(context.supervisors, 'halt', halt)
+    monkeypatch.setattr(context.supervisors, 'stop', halt)
+    monkeypatch.setattr(context.supervisors, 'start', lambda zid: calls.append('start'))
+    monkeypatch.setattr(context.ma, 'action', action)
+    await context.bluez.init()
+    await adapters.refresh_adapters()
     z = Zone(name='Kuchnia', adapter_id='hci0', device_mac=MAC, snapclient_id='bam-k', state=ZoneState.READY)
     s.zones[z.id] = z
-    await main.bluez.connect('hci0', MAC)
+    await context.bluez.connect('hci0', MAC)
     yield z, calls
     s.zones.clear()
 
@@ -167,43 +172,43 @@ async def api(monkeypatch):
 async def test_release_pauses_the_music_and_disconnects(api, monkeypatch):
     z, calls = api
     player = {'player_id': 'p1', 'playback_state': 'playing'}
-    monkeypatch.setattr(main.ma, 'match', lambda zone: player)
-    result = await main.release_zone(z.id, minutes=60)
+    monkeypatch.setattr(context.ma, 'match', lambda zone: player)
+    result = await api_zones.release_zone(z.id, minutes=60)
     assert calls == ['halt', 'pause', 'start']
     assert z.manual_disconnect and abs(result['released_until'] - time.time() - 3600) < 5
-    assert not main.store.get('hci0', MAC).connected
+    assert not context.store.get('hci0', MAC).connected
     assert z.state == ZoneState.UNAVAILABLE and z.state_reason == 'manual_disconnect'
 
 
 async def test_release_until_taken_back_leaves_a_group_playing(api, monkeypatch):
     z, calls = api
     monkeypatch.setattr(
-        main.ma, 'match', lambda zone: {'player_id': 'p1', 'playback_state': 'playing', 'synced_to': 'p2'}
+        context.ma, 'match', lambda zone: {'player_id': 'p1', 'playback_state': 'playing', 'synced_to': 'p2'}
     )
-    assert (await main.release_zone(z.id))['released_until'] is None
+    assert (await api_zones.release_zone(z.id))['released_until'] is None
     assert 'pause' not in calls
-    await main.take_back_zone(z.id)
+    await api_zones.take_back_zone(z.id)
     assert not z.manual_disconnect
 
 
 async def test_connect_and_repair_take_the_speaker_back(api):
     z, _ = api
-    await main.release_zone(z.id)
-    await main.connect_device(MAC, 'hci0')
-    assert not z.manual_disconnect and main.store.get('hci0', MAC).connected
-    await main.release_zone(z.id, minutes=5)
-    await main.repair(z.id)
+    await api_zones.release_zone(z.id)
+    await api_devices.connect_device(MAC, 'hci0')
+    assert not z.manual_disconnect and context.store.get('hci0', MAC).connected
+    await api_zones.release_zone(z.id, minutes=5)
+    await api_zones.repair(z.id)
     assert not z.manual_disconnect and z.released_until is None
 
 
 async def test_saving_speaker_settings_keeps_the_release(api):
     z, _ = api
-    await main.release_zone(z.id, minutes=5)
+    await api_zones.release_zone(z.id, minutes=5)
     body = z.model_dump(include=set(ZoneCreate.model_fields))
-    kept = await main.update_zone(z.id, ZoneCreate(**{**body, 'latency_ms': 50}))
+    kept = await api_zones.update_zone(z.id, ZoneCreate(**{**body, 'latency_ms': 50}))
     assert kept.manual_disconnect and kept.released_until == z.released_until
-    off = await main.update_zone(z.id, ZoneCreate(**{**body, 'enabled': False}))
+    off = await api_zones.update_zone(z.id, ZoneCreate(**{**body, 'enabled': False}))
     assert not off.manual_disconnect and off.released_until is None
     with pytest.raises(HTTPException) as e:
-        await main.release_zone(z.id)
+        await api_zones.release_zone(z.id)
     assert e.value.detail['code'] == 'zone_disabled'

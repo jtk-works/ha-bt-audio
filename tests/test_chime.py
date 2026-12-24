@@ -5,7 +5,7 @@ from array import array
 import pytest
 from fastapi import HTTPException
 
-from bluetooth_audio_agent import main  # conftest.py sets mock mode and the state paths
+from bluetooth_audio_agent import api_devices, context  # conftest.py sets mock mode and the state paths
 from bluetooth_audio_agent.models import VolumeMode, Zone
 from bluetooth_audio_agent.chime import LEAD_IN, LEVEL, RATE, Chime, ChimeError, notes_buffer
 
@@ -76,10 +76,10 @@ async def test_errors_carry_the_pacat_message():
 
 @pytest.fixture
 async def api(monkeypatch):
-    main.store.zones.clear()
-    await main.bluez.init()
-    main.store.get('hci0', MAC).connected = True
-    monkeypatch.setattr(main.bluez, 'mock', False)
+    context.store.zones.clear()
+    await context.bluez.init()
+    context.store.get('hci0', MAC).connected = True
+    monkeypatch.setattr(context.bluez, 'mock', False)
     sinks, played = {MAC: SINK}, []
 
     async def sink_for(mac):
@@ -88,21 +88,21 @@ async def api(monkeypatch):
     async def play(sink, percent=None):
         played.append((sink, percent))
 
-    monkeypatch.setattr(main.audio, 'sink_for', sink_for)
-    monkeypatch.setattr(main.chime, 'play', play)
+    monkeypatch.setattr(context.audio, 'sink_for', sink_for)
+    monkeypatch.setattr(context.chime, 'play', play)
     yield sinks, played
-    main.store.zones.clear()
-    main.store.get('hci0', MAC).connected = False
+    context.store.zones.clear()
+    context.store.get('hci0', MAC).connected = False
 
 
 async def test_endpoint_works_without_a_zone_and_follows_software_volume(api):
     _, played = api
-    assert (await main.play_test_sound(MAC, 'hci0'))['ok']
+    assert (await api_devices.play_test_sound(MAC, 'hci0'))['ok']
     z = Zone(adapter_id='hci0', device_mac=MAC, volume=40, effective_volume_mode=VolumeMode.SOFTWARE)
-    main.store.zones[z.id] = z
-    await main.play_test_sound(MAC, 'hci0')
+    context.store.zones[z.id] = z
+    await api_devices.play_test_sound(MAC, 'hci0')
     z.effective_volume_mode = VolumeMode.ABSOLUTE
-    await main.play_test_sound(MAC, 'hci0')
+    await api_devices.play_test_sound(MAC, 'hci0')
     assert played == [(SINK, None), (SINK, 40), (SINK, None)]
 
 
@@ -112,14 +112,14 @@ async def test_endpoint_errors(api, monkeypatch):
     async def fail(sink, percent=None):
         raise ChimeError('boom')
 
-    monkeypatch.setattr(main.chime, 'play', fail)
+    monkeypatch.setattr(context.chime, 'play', fail)
     with pytest.raises(HTTPException) as e:
-        await main.play_test_sound(MAC, 'hci0')
+        await api_devices.play_test_sound(MAC, 'hci0')
     assert e.value.status_code == 502 and e.value.detail['params'] == {'error': 'boom'}
     sinks.clear()  # connected, but no audio output yet
     with pytest.raises(HTTPException) as e:
-        await main.play_test_sound(MAC, 'hci0')
+        await api_devices.play_test_sound(MAC, 'hci0')
     assert e.value.detail['code'] == 'speaker_not_connected'
     with pytest.raises(HTTPException) as e:
-        await main.play_test_sound('00:00:00:00:00:00', 'hci0')
+        await api_devices.play_test_sound('00:00:00:00:00:00', 'hci0')
     assert e.value.status_code == 409

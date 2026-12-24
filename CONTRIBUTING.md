@@ -13,12 +13,16 @@ bt_audio/                      the add-on (this folder is what Home Assistant in
   README.md, DOCS.md           the Info and Documentation tabs
   Dockerfile
   rootfs/opt/bluetooth-audio-agent/
-    bluetooth_audio_agent/     FastAPI backend (main.py = API + WebSocket)
+    bluetooth_audio_agent/     FastAPI backend: main.py = the app and its wiring, context.py = shared objects,
+                               api_*.py = endpoints, monitor.py and supervisor.py = the background loops
     static/                    panel: index.html, app.js, app.css (vanilla JS, no build step)
     static/i18n/               panel translations, one JSON file per language
 tests/                         pytest without hardware (fake Music Assistant, Snapserver, BlueZ)
 scripts/dev.ps1                local server in mock mode: http://localhost:8765
-scripts/deploy.ps1             tests, then copy to the Home Assistant /addons share
+scripts/check.ps1              everything CI checks in Python: ruff and the tests
+scripts/preview.py             screenshots of the panel in mock mode (needs Edge or Chrome)
+scripts/i18n.py                add, change or print panel strings in all languages at once
+scripts/deploy.ps1             check.ps1, then copy to the Home Assistant /addons share
 docs/                          API description, images
 ```
 
@@ -27,22 +31,22 @@ docs/                          API description, images
 ```
 py -3 -m venv .venv
 .venv\Scripts\python -m pip install -r requirements-dev.txt
-.venv\Scripts\python -m pytest -q
-.venv\Scripts\ruff check . ; .venv\Scripts\ruff format .
+.\scripts\check.ps1
 .\scripts\dev.ps1
+.venv\Scripts\python scripts\preview.py --lang en
 ```
 
 `dev.ps1` runs the backend with `BT_AUDIO_MOCK=true`: a fake BlueZ with two adapters, a paired "JBL Go 3", and a
 scan that finds "JBL Flip 6 (mock)". State is kept in `.dev\`. Music Assistant and Snapserver are real: point them at
 your own in ⚙ Settings, or leave them disconnected. The panel opens straight into a dialog with `#add`,
-`#settings`, `#events` or `#zone=<id>`.
+`#settings`, `#settings=<category>` (for example `connection`), `#events` or `#zone=<id>`.
 
 On Linux or macOS the same works with `python -m uvicorn bluetooth_audio_agent.main:app --port 8765` after setting
 `BT_AUDIO_MOCK=true`, `BT_AUDIO_STATE`, `BT_AUDIO_LOG` and `PYTHONPATH=bt_audio/rootfs/opt/bluetooth-audio-agent`.
 
 ## Testing on your own Home Assistant
 
-`scripts\deploy.ps1` runs the tests and copies `bt_audio/` to the Samba share of Home Assistant OS. Set the target
+`scripts\deploy.ps1` runs `check.ps1` and copies `bt_audio/` to the Samba share of Home Assistant OS. Set the target
 once:
 
 ```
@@ -58,9 +62,9 @@ run both at once**: they share port 8765 and the Bluetooth adapters.
 
 ## Rules for code changes
 
-- Every text shown in the panel goes through `t('key')`. Add the key to `static/i18n/en.json` first, then to every
-  other language file. `tests/test_i18n.py` checks that all files have the same keys and placeholders, and that every
-  key used in `index.html`, `app.js` and the backend exists.
+- Every text shown in the panel goes through `t('key')`. Add the key to every language with
+  `scripts/i18n.py add <file>` (the format is at the top of the script). `tests/test_i18n.py` checks that all files
+  have the same keys and placeholders, and that every key used in `index.html`, `app.js` and the backend exists.
 - Backend events and API errors carry a `code` (`events.<code>` / `errors.<code>` in the i18n files) plus an English
   `message` for logs and other API clients.
 - Text that comes from a device goes through `esc()`. Panel actions use `data-action`, never inline `onclick` with
@@ -95,8 +99,8 @@ Fixing a translation needs only step 2 for the existing file.
 - every translation has the same `##` sections, numbered steps, links, images and `code` as the master
   (Polish uses the `-pl` screenshots, the others the `-en` ones).
 
-After changing `README.md`, update the translations and paste the new hash the failing test prints into each
-of them. Fixes to a translation alone do not change the hash: send them as a pull request.
+After changing `README.md`, update the translations and run `scripts/i18n.py stamp`, which writes the new hash
+into each of them. Fixes to a translation alone do not change the hash: send them as a pull request.
 
 ## Release
 

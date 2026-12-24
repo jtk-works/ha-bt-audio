@@ -108,8 +108,18 @@ class Device(BaseModel):
     transport_volume: Optional[int] = None
     transport_state: Optional[str] = None
     codec: Optional[int] = None
+    player_status: Optional[str] = None  # a phone's AVRCP player (MediaPlayer1.Status); '' = it has none
     # Whether the PulseAudio sink has HW_VOLUME_CTRL (AVRCP Absolute Volume active). Kept between connections.
     hw_volume: Optional[bool] = None
+
+
+class Phone(BaseModel):
+    """A phone paired with "Add phone" (or the Home Assistant switch); only these play on the zones (phones.py)."""
+
+    mac: str
+    adapter_id: str
+    name: str = ''
+    zone_id: Optional[str] = None  # its own zone; None or a switched-off speaker = Settings.phone_target decides
 
 
 class Zone(BaseModel):
@@ -157,6 +167,8 @@ class Zone(BaseModel):
     # Snapshot for resuming after a Music Assistant restart (persisted in state.json).
     ma_was_playing: bool = False
     ma_snapshot_at: Optional[str] = None
+    last_played_at: Optional[str] = None  # when music last started here: a phone takes over the latest zone
+    phone: Optional[str] = None  # name of the phone playing on the zone right now
 
 
 class Settings(BaseModel):
@@ -179,6 +191,15 @@ class Settings(BaseModel):
     adapter_names: dict[str, str] = Field(default_factory=dict)
     ha_entities: bool = True  # zones as Home Assistant entities over MQTT (ha_mqtt.py)
     single_device_per_adapter: bool = True  # a second audio device on an adapter is refused / disconnected
+    phone_target: Literal['last', 'all', 'zone'] = 'last'  # zones a phone without its own zone plays on (phones.py)
+    phone_zone_id: str = ''  # for phone_target 'zone'
+    phone_adapter: str = ''  # address of the adapter phones pair with; empty = automatic
+    phone_pairing_seconds: int = 60  # how long that adapter stays visible
+    phone_ma_mode: Literal['mute', 'pause'] = 'mute'  # Music Assistant while a phone plays on its speaker
+    phone_return_seconds: int = 2  # the speaker goes back this long after the phone stops
+    phone_fade_seconds: int = 1  # Music Assistant comes back quietly and gets louder; 0 = at once
+    phone_idle_minutes: int = 5  # a phone that plays nothing here is disconnected (phones.py); 0 = never
+    phone_buffer_ms: int = 500  # sound kept ready between the phone and the speaker, against dropouts
 
     def public(self) -> dict:
         """Settings for the UI/diagnostics: no MA token, only whether one is set."""
@@ -203,6 +224,15 @@ class SettingsUpdate(BaseModel):
     signal_unit: Optional[Literal['percent', 'db', 'label']] = None
     single_device_per_adapter: Optional[bool] = None
     ha_entities: Optional[bool] = None
+    phone_target: Optional[Literal['last', 'all', 'zone']] = None
+    phone_zone_id: Optional[str] = None
+    phone_adapter: Optional[str] = None
+    phone_pairing_seconds: Optional[int] = Field(None, ge=30, le=300)
+    phone_ma_mode: Optional[Literal['mute', 'pause']] = None
+    phone_return_seconds: Optional[int] = Field(None, ge=0, le=60)
+    phone_fade_seconds: Optional[int] = Field(None, ge=0, le=30)
+    phone_idle_minutes: Optional[int] = Field(None, ge=0, le=240)
+    phone_buffer_ms: Optional[int] = Field(None, ge=100, le=2000)
     adapter_names: Optional[dict[str, str]] = None  # replaces all names; an empty name = automatic
 
     @field_validator('adapter_names')

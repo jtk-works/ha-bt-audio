@@ -79,6 +79,23 @@ def player_state(p: dict) -> str:
     return str(p.get('playback_state') or p.get('state') or 'unknown').lower()
 
 
+def is_grouped(p):
+    """Whether the MA player plays in a group/sync. The field names differ between MA versions."""
+    if not p:
+        return False
+    if p.get('synced_to'):
+        return True
+    own = p.get('player_id')
+    return any(m != own for key in ('group_childs', 'group_members') for m in (p.get(key) or []))
+
+
+def now_playing(p):
+    """Title and artist of the MA player's current media (MA Player.current_media), for the card."""
+    media = (p or {}).get('current_media') or {}
+    title = media.get('title')
+    return {'title': title, 'artist': media.get('artist') or None} if title else None
+
+
 class MusicAssistantClient:
     def __init__(self, store=None):
         self.store = store

@@ -42,13 +42,14 @@ Good to know:
 ## First setup
 
 1. Open **BT Audio** from the sidebar (enable **Show in sidebar** on the add-on page if it is missing).
-2. **⚙ Settings**
+2. **⚙ Settings → Connection**
    - **Snapserver**: for Music Assistant's built-in Snapserver use host `127.0.0.1`, audio port `1704`,
      control port `1705`. **Test connection** checks it.
    - **Music Assistant**: leave the address empty for Music Assistant as an add-on on the same machine
      (`http://127.0.0.1:8095`). Enter a **token**: in Music Assistant open your user profile and create a
      long-lived access token. Without it, Play/Pause, speaker buttons, the shared volume and resume do not work.
-   - **Player name suffix**: zone "Kitchen" → player "Kitchen BT". Empty = the zone name only.
+
+   **⚙ Settings → Advanced → Player name suffix**: zone "Kitchen" → player "Kitchen BT". Empty = the zone name only.
 3. **＋ Add speaker**: choose a free adapter, put the speaker in pairing mode (usually hold the Bluetooth button
    until the light blinks fast) and disconnect it from your phone. Click **Scan**, then **Pair**.
 4. On the speaker card click **Enable in Snapcast / Music Assistant** and enter a zone name, for example "Kitchen".
@@ -88,7 +89,7 @@ The speaker card shows the active mode.
 
 ## Signal strength
 
-The speaker card shows the signal of the live connection (📶). ⚙ Settings → **Show signal strength as** chooses
+The speaker card shows the signal of the live connection (📶). ⚙ Settings → **General** → **Show signal strength as** chooses
 **Percent**, **dB** or a **Description** (excellent, good, fair, weak, very weak); all three use the same scale.
 Below 40 % the badge turns orange: a weak signal can cause dropouts.
 
@@ -107,16 +108,25 @@ The panel shows adapters by name instead of `hci0` and `hci1`: a USB dongle by w
 address, so it stays right when `hci0` and `hci1` change places. The id is still shown in ⚙ Settings, in diagnostics
 and when you point at the name on a card.
 
+Phones see the same name after the name of the computer, for example "Homeassistant - TP-Link UB500 Adapter" instead of
+"homeassistant #2"; ⚙ Settings → **Adapters** shows it. It has at most 48 bytes, because a phone that searches receives no
+more, so a longer name is cut. A name that you gave the adapter outside BT Audio stays. A phone paired earlier may show
+the old name until it is paired again.
+
 ## One audio device per adapter
 
 A Bluetooth adapter has one radio. A second speaker, headphones or a phone connected to the same adapter share its
-bandwidth, and the sound of both cuts out. So ⚙ Settings → **One audio device per adapter** is on by default:
+bandwidth, and the sound of both cuts out. So ⚙ Settings → **Adapters** → **One audio device per adapter** is on by
+default:
 
 - **Connect** on a speaker whose adapter already serves another audio device is refused with a message.
 - After **Pair** on such an adapter the speaker stays paired but is not connected.
 - A device that connects by itself (for example a speaker that reconnects when switched on) is disconnected again.
   The speaker of the adapter's zone always has priority; without a zone the device that connected first stays.
   The `adapter` event names both devices, at most once every 10 minutes per device.
+
+Phones added with [＋ Add phone](#playing-from-a-phone) are the exception: they may share an adapter with a speaker. The
+phone's card then warns that the sound may cut out.
 
 Switch the option off only if you want to try two devices on one adapter anyway. BT Audio then connects them, and
 one adapter can serve several speakers (zones) that play at the same time. It shows a warning banner and a note on
@@ -151,7 +161,93 @@ where a problem is:
 With hardware volume the notes play at the speaker's current volume, with software volume at the zone's volume but not
 below 30%.
 
+## Playing from a phone
+
+A phone can play on the speakers through Home Assistant: start music on it, for example in YouTube Music, and it takes
+over the speaker that Music Assistant was playing on. When it stops, the speaker goes back to Music Assistant.
+
+```
+phone ── Bluetooth adapter ── PulseAudio ── Bluetooth adapter ── speaker
+```
+
+### Adding a phone
+
+1. Click **＋ Add phone** in the panel and choose the adapter. If you can, take a different one than the adapter of the
+   speaker the phone will play on: on one adapter both share the bandwidth.
+2. Click **Make visible**. The adapter can be found for 60 seconds.
+3. Open the Bluetooth settings on the phone and choose the name shown in the window. The phone appears under **Phones**.
+
+Without access to the panel, switch on `switch.bt_audio_phone_pairing` in Home Assistant (device **BT Audio**, see
+[Zones in Home Assistant](#zones-in-home-assistant)). Its attribute `visible_as` is the name to choose on the phone. The
+switch goes off by itself after the time or once a phone is paired.
+
+The name consists of the computer and the adapter, for example "Homeassistant - UGREEN BT5.4 Adapter", see
+[Adapter names](#adapter-names).
+
+Only phones added this way play on the speakers. One paired with Home Assistant earlier has to be added too: connect to
+Home Assistant from the phone while the adapter is visible.
+
+**Automatic** in ⚙ Settings → **Advanced** → **Adapter for phones** picks the adapter in this order:
+
+1. not the one of the speaker the phone would play on (see [Which speaker](#which-speaker)),
+2. the one with the fewest connected speakers,
+3. the one with the fewest zones.
+
+The choice is made when pairing starts, and the phone then stays with that adapter. To move it, forget the phone and pair
+it again. The name in `visible_as` can therefore change between two pairings when another speaker plays.
+
+### What happens while the phone plays
+
+- Music Assistant is muted on that speaker and plays on in the background. The speaker goes back to it 2 seconds after the
+  phone stops. In ⚙ Settings → **Phones**:
+  - **Music Assistant while a phone plays**: **Mute** (default) or **Pause**. Paused music continues where it stopped. A
+    speaker in a Music Assistant group is always only muted, because the group keeps playing on the other speakers.
+  - **Back after (s)** (0–60). With a very short time Music Assistant may be heard between two songs of the phone.
+  - **Fade in (s)** (0–30, 1 by default): Music Assistant comes back quietly and gets louder. The zone's slider does not move
+    meanwhile. With 0 the music is at its full volume at once.
+- **Volume is one knob.** The phone starts at the zone's volume. Its volume buttons move the zone's slider, and the
+  slider or the speaker's buttons move the phone's volume. Afterwards the zone returns to its Music Assistant volume.
+  A phone without AVRCP Absolute Volume changes only its own loudness.
+- Play/Pause, Next and Previous on the speaker, on the card and in Home Assistant control the phone.
+- Phone calls stay on the phone: BT Audio refuses the hands-free profile.
+- The speaker's card shows the title and artist from the phone, if the app on the phone announces them. Android does not
+  announce a new song for some apps; the card then shows only the name of the phone.
+- Notification sounds do not take the speaker over while the phone's player is paused.
+- Music started in Music Assistant on that speaker meanwhile is heard only after the phone stops.
+- If the speaker switches off, the phone waits for it and does not move to another room.
+- When two phones play on one speaker, the one that started later is heard.
+
+### Headphones and the phone's own speaker
+
+When headphones are switched off, Android moves the music to any other connected audio device, so it would continue on the
+speaker. BT Audio cannot tell this from Play on the phone. That is why it disconnects a phone that has played nothing
+here for 5 minutes; the music then stays on the phone, and Android usually pauses it.
+
+- To play on the speaker again, tap the adapter in the phone's Bluetooth list, or **Connect** on the phone's card.
+- ⚙ Settings → **Phones** → **Disconnect a phone that plays nothing here for (min)** changes the time (0–240). With 0 the
+  phone stays connected, and it is enough to start music on it.
+- Headphones switched off before that time has passed still move the music to the speaker.
+
+### Which speaker
+
+| Where | Setting |
+|---|---|
+| Phone's card → **Speaker for this phone** | This phone always plays there. If that speaker is off, the setting below decides. |
+| ⚙ Settings → **Phones** → **A phone plays on** | **The speaker that played last** (default; a speaker playing now comes first), **All speakers that are playing**, or **Always** one zone. If the chosen speaker is off, the one that played last is used. |
+
+The speakers are chosen when the phone starts to play. A changed setting takes effect at once, also while it plays; a
+speaker that Music Assistant starts later keeps playing Music Assistant.
+
+Several speakers playing from one phone are not synchronised with each other as precisely as a Music Assistant group.
+
+⚙ Settings → **Phones** also sets the time after which an idle phone is disconnected. ⚙ Settings → **Advanced** has the
+**Adapter for phones**, how long it stays visible (30–300 s) and the **Sound buffer**, see [Dropouts](#troubleshooting).
+
 ## Giving the speaker to a phone
+
+This connects the phone straight to the speaker, without Home Assistant. To play through Home Assistant instead, see
+[Playing from a phone](#playing-from-a-phone).
+
 
 BT Audio connects to a zone's speaker again whenever it disconnects, so a phone cannot take it over. To play on the
 speaker from a phone, open **⋮** on its card and choose **Release for an hour** or **Release until I take it back**:
@@ -177,6 +273,9 @@ keep working when you rename the zone or replace its speaker.
 | `binary_sensor.bt_audio_zone_1_connected` | the speaker is switched on and connected |
 | `switch.bt_audio_zone_1_released` | on = the speaker is [given to a phone](#giving-the-speaker-to-a-phone) until switched off |
 
+The device **BT Audio** belongs to no zone. Its `switch.bt_audio_phone_pairing` makes the Bluetooth adapter visible, so a
+phone can be [added](#adding-a-phone); users without administrator rights can use it from a dashboard.
+
 **Requirements:** the **Mosquitto broker** add-on and the **MQTT** integration (Settings → Devices & services), and
 Home Assistant 2025.10 or newer for these entity ids. There is nothing to enter in BT Audio: it gets the broker's
 address and password from Home Assistant. ⚙ Settings → **Home Assistant** shows the connection and switches the
@@ -187,8 +286,8 @@ Good to know:
 - Playback, next track and volume are unavailable while Music Assistant is not connected, and the battery while the
   speaker is off. All entities are unavailable while BT Audio is stopped or the zone is disabled.
 - After a reinstall give the zones their old numbers (or import your settings), and the automations work again.
-- Deleting a zone removes its entities. Before you uninstall BT Audio, switch the entities off in ⚙ Settings,
-  otherwise they stay in Home Assistant as unavailable.
+- Deleting a zone removes its entities. Before you uninstall BT Audio, switch the entities off in
+  ⚙ Settings → **Home Assistant**, otherwise they stay in Home Assistant as unavailable.
 - "Turn off all switches" also pauses the music, because playback is a switch.
 
 A wall button that plays and pauses zone 1 (replace the trigger with your button's):
@@ -235,9 +334,9 @@ group their players in Music Assistant (sync the players, or create a group play
 
 ## Resume after a Music Assistant restart
 
-When Music Assistant restarts or updates, it stops its queues. With ⚙ Settings → **Resume playback after a Music
-Assistant restart or update** enabled (the default), BT Audio starts the zones again that were playing. The same happens after a
-Home Assistant restart. Conditions:
+When Music Assistant restarts or updates, it stops its queues. With ⚙ Settings → **General** → **Resume playback after a
+Music Assistant restart or update** enabled (the default), BT Audio starts the zones again that were playing. The same
+happens after a Home Assistant restart. Conditions:
 
 - a valid Music Assistant token;
 - the zone was playing for more than 15 seconds before the restart (stopping the music yourself is remembered);
@@ -253,9 +352,9 @@ right after connecting; BT Audio ignores it, so switching the speaker on does no
 The adapter does not tell which speaker a button press came from. With several speakers on one adapter the press
 goes to the speakers that are playing (once per Music Assistant group), otherwise to the speaker switched on last.
 
-## Backup and diagnostics
+## Backup and help
 
-⚙ Settings → **Backup and diagnostics**:
+⚙ Settings → **Backup and help**:
 
 - **Export settings** saves a JSON file with the BT Audio settings and every speaker (zone): its number, name, adapter and
   speaker, volume mode, idle mode, latency offset and the snapclient id that keeps the same Music Assistant player.
@@ -275,8 +374,8 @@ The add-on runs on the host network, but the panel and API answer only through H
 HA login). Requests from the local network to port 8765 get `403` and are logged as `security` events.
 `/api/v1/health` stays open for health checks.
 
-⚙ Settings → **API access from the local network** opens the API on `http://<home-assistant>:8765` **without a
-login**. Use it only for diagnostics or automations, and switch it off afterwards.
+⚙ Settings → **Advanced** → **API access from the local network** opens the API on `http://<home-assistant>:8765`
+**without a login**. Use it only for diagnostics or automations, and switch it off afterwards.
 
 **AppArmor.** BT Audio has its own AppArmor profile: it may use BlueZ over D-Bus, PulseAudio, the network and its
 `/data` folder, and never changes kernel settings. For now it runs in complain mode, so nothing is blocked. If you
@@ -288,12 +387,26 @@ Start with the **Events** log (☰ in the header): scanning, pairing, connecting
 report there. The add-on log is under Settings → Add-ons → BT Audio → **Log**.
 
 **Dropouts (the sound cuts out).** The most common cause is one adapter serving two audio devices at once: a second
-speaker, headphones, or a phone connected to Home Assistant over Bluetooth. They share the adapter's bandwidth.
+speaker or headphones. They share the adapter's bandwidth.
 With [One audio device per adapter](#one-audio-device-per-adapter) on (the default) BT Audio prevents that; with
 it off, it shows a warning banner and a note on the card, and writes an `adapter` event. Disconnect the extra
 device or move it to another adapter. Other causes: a weak signal (see
 [Signal strength](#signal-strength)), USB 3 ports or Wi-Fi on 2.4 GHz next to the adapter (a short USB extension
 cable helps).
+
+**The sound from a phone cuts out.** Two Bluetooth streams run at once, so try these in turn:
+
+1. Raise ⚙ Settings → **Advanced** → **Sound buffer** from 500 ms to 1000 or 1500 ms while the phone plays; the change
+   is heard at once. It bridges short gaps, but the sound reacts later and lags behind the picture in videos.
+2. Pair the phone with a different adapter than the one of the speaker it plays on.
+3. If the phone's adapter has another speaker, set that speaker's **When playback stops** to **Let the speaker sleep**.
+   The inaudible tone that keeps it on takes the same bandwidth as music.
+4. Home Assistant's own **Bluetooth** integration searches for sensors with the same adapters. Set it to passive
+   scanning, or disable the adapter there if you do not use Bluetooth sensors (or use a Bluetooth proxy for them).
+5. A separate USB adapter only for phones is the surest solution.
+
+**The volume buttons of the phone do not move the slider.** Restart the phone: some phones stop sending their volume over
+Bluetooth until then. The slider in the panel and the buttons on the speaker work meanwhile.
 
 **"Scan error: Operation already in progress" or pairing that never ends.** BT Audio takes over a scan left
 open and cancels a pairing that gets no answer within 50 s. If the adapter still stays busy, restart the add-on:
@@ -341,8 +454,8 @@ Snapserver control connection.
 **No resume after a Music Assistant update.** See [the conditions above](#resume-after-a-music-assistant-restart);
 the `resume` events say which one failed.
 
-**Diagnostics.** ⚙ Settings → **Download diagnostics** saves the full state (the Music Assistant token is never
-included); attach it to a bug report (see [Backup and diagnostics](#backup-and-diagnostics)).
+**Diagnostics.** ⚙ Settings → **Backup and help** → **Download diagnostics** saves the full state (the Music Assistant token is never
+included); attach it to a bug report (see [Backup and help](#backup-and-help)).
 
 ## Install source and migration
 
@@ -359,5 +472,5 @@ After switching sources, or when moving from Bluetooth Audio Manager (BAM) 3.x:
 ## Languages
 
 The panel follows the language of your Home Assistant profile, with English as the fallback. Change it in
-⚙ Settings → **Language**. Corrections to the machine translations are welcome at
+⚙ Settings → **General** → **Language**. Corrections to the machine translations are welcome at
 https://github.com/jtk-works/ha-bt-audio.

@@ -2,6 +2,8 @@ from __future__ import annotations
 import asyncio
 import os
 import re
+import time
+from collections import deque
 from typing import Any
 from . import link_quality
 from .models import AudioClassification, Device, now_iso
@@ -25,7 +27,67 @@ def unwrap(v: Any) -> Any:
     return v
 
 
+def track_info(track) -> dict | None:
+    """Title and artist of a phone's MediaPlayer1.Track, in the form of music_assistant.now_playing()."""
+    # Android sends "Not Provided" for a missing text.
+    title, artist = (
+        '' if text.lower() == 'not provided' else text
+        for text in (str((track or {}).get(name) or '').strip() for name in ('Title', 'Artist'))
+    )
+    return {'title': title, 'artist': artist or None} if title else None
+
+
+class TitleCheck:
+    """Finds out that a phone plays another song than its title says.
+
+    Android announces a new song only for apps with a queue. For the others BlueZ keeps the first title for as long as
+    the phone is connected, but the position starts again. No title is better than a wrong one: only a new AVRCP
+    connection brings the right one, and that changes the volume and distorts the sound."""
+
+    SETTLE = 6.0  # s: the title and the position of a new song do not arrive together
+
+    def __init__(self):
+        self.track, self.track_at, self.position, self.position_at, self.stale = None, 0.0, 0, 0.0, False
+
+    def update(self, player, now) -> bool:
+        """`player`: the MediaPlayer1 properties. True = the title is of an earlier song."""
+        track, position = player.get('Track') or {}, int(player.get('Position') or 0)
+        song = (track.get('Item'), track.get('Title'), track.get('Artist'))
+        duration = int(track.get('Duration') or 0)
+        if song != self.track:
+            self.track, self.track_at, self.stale = song, now, False
+        elif now - self.track_at > self.SETTLE and player.get('Repeat') != 'singletrack':
+            since = (now - self.position_at) * 1000
+            restarted = position < self.position - 2000 and position < since + 2000
+            self.stale = self.stale or restarted or 0 < duration < position - 2000
+        self.position, self.position_at = position, now
+        return self.stale
+
+
+def active_players(objects) -> dict:
+    """(adapter, mac) -> path of the player in use. A phone may report one player per app; MediaControl1 names it."""
+    found = {}
+    for path, ifs in objects.items():
+        if isinstance(ifs, dict) and 'org.bluez.MediaPlayer1' in ifs:
+            found.setdefault(device_from_path(path), []).append(path)
+    controls = {device_from_path(path): ifs for path, ifs in objects.items() if 'org.bluez.MediaControl1' in ifs}
+    out = {}
+    for device, paths in found.items():
+        named = unwrap(controls.get(device, {}).get('org.bluez.MediaControl1', {})).get('Player')
+        playing = [p for p in paths if unwrap(objects[p]['org.bluez.MediaPlayer1']).get('Status') == 'playing']
+        out[device] = named if named in paths else (playing or paths)[-1]
+    return out
+
+
 A2DP_SINK_UUID = '0000110b-0000-1000-8000-00805f9b34fb'
+A2DP_SOURCE_UUID = '0000110a-0000-1000-8000-00805f9b34fb'
+CALL_UUIDS = ('00001108', '0000111e', '00001112', '0000111f')  # HSP and HFP, both roles
+
+
+def plays_audio_to_us(device):
+    """A phone, tablet or laptop: an A2DP source that is not a speaker itself."""
+    uuids = [str(u).lower() for u in device.raw.get('uuids') or []]
+    return A2DP_SOURCE_UUID in uuids and A2DP_SINK_UUID not in uuids
 
 
 def adapter_from_path(path):
@@ -105,6 +167,15 @@ class BluezManager:
         # AVRCP players (MPRIS) per adapter: Play/Pause/Next buttons on the speaker. on_avrcp_command(adapter, command).
         self.media_players = {}
         self.on_avrcp_command = None
+        # Phones (phones.py): is_phone(adapter, mac), and on_media() when a transport or a phone's player changes.
+        self.is_phone = lambda adapter, mac: False
+        self.on_media = []
+        self.on_remote_control = lambda adapter, mac, connected: None  # a phone's player appeared or went away
+        self.players = {}  # (adapter, mac) -> path of the MediaPlayer1 the phone plays with
+        self.player_log = deque(maxlen=40)  # its last changes, for the diagnostics
+        self.title_checks = {}  # (adapter, mac) -> TitleCheck
+        self.tracks = {}  # (adapter, mac) -> title and artist; not in the devices, which are saved to disk
+        self.calls_rejected = set()  # (adapter, MAC) already reported, so a phone that keeps asking is logged once
 
     async def init(self):
         if self.mock:
@@ -131,8 +202,28 @@ class BluezManager:
         await self.subscribe()
         await self.refresh_devices()
 
+    def service_allowed(self, path, uuid):
+        """Phone calls stay on the phone: its hands-free profiles are refused, music and buttons are not. BlueZ asks
+        only about devices that are not trusted, so a phone is paired but never trusted."""
+        adapter, mac = device_from_path(path)
+        if not mac or not str(uuid).lower().startswith(CALL_UUIDS) or not self.is_phone(adapter, mac):
+            return True
+        if (adapter, mac) not in self.calls_rejected:
+            self.calls_rejected.add((adapter, mac))
+            self.store.event(
+                'info',
+                'phone',
+                'Refused the hands-free profile: phone calls stay on the phone',
+                code='phone.calls_refused',
+                adapter=adapter,
+                mac=mac,
+            )
+        return False
+
     async def register_agent(self):
+        allowed = self.service_allowed
         try:
+            from dbus_next.errors import DBusError
             from dbus_next.service import ServiceInterface, method
 
             class Agent(ServiceInterface):
@@ -169,7 +260,8 @@ class BluezManager:
 
                 @method()
                 def AuthorizeService(self, device: 'o', uuid: 's'):
-                    return
+                    if not allowed(device, uuid):
+                        raise DBusError('org.bluez.Error.Rejected', 'Hands-free is not used')
 
                 @method()
                 def Cancel(self):
@@ -238,11 +330,15 @@ class BluezManager:
             obj = self.bus.get_proxy_object('org.bluez', '/', intro)
             self.obj_iface = obj.get_interface('org.freedesktop.DBus.ObjectManager')
             self.obj_iface.on_interfaces_added(
-                lambda path, ifs: asyncio.create_task(self._signal_refresh('interfaces_added', path))
+                lambda path, ifs: (
+                    self._player_seen(path, ifs, True),
+                    asyncio.create_task(self._signal_refresh('interfaces_added', path)),
+                )
             )
             self.obj_iface.on_interfaces_removed(
                 lambda path, ifs: (
                     self._media_removed(path, ifs),
+                    self._player_seen(path, ifs, False),
                     asyncio.create_task(self._signal_refresh('interfaces_removed', path)),
                 )
             )
@@ -309,7 +405,25 @@ class BluezManager:
             if 'Volume' in changed:
                 for cb in self.on_transport_volume:
                     asyncio.get_running_loop().create_task(cb(adapter, mac, avrcp_to_percent(changed['Volume'])))
+            if 'State' in changed:
+                self._media_changed()
+        elif iface == 'org.bluez.MediaControl1' and changed.get('Player'):
+            self.players[(adapter, mac)] = changed['Player']  # the phone switched to another app
+        elif iface == 'org.bluez.MediaPlayer1' and ('Status' in changed or 'Track' in changed):
+            self.player_log.append({'time': now_iso(), 'path': msg.path, **changed})
+            if self.players.get((adapter, mac), msg.path) != msg.path:
+                return None  # a player in the background
+            if 'Track' in changed:
+                self.tracks[(adapter, mac)] = track_info(changed['Track'])
+            d = self.store.get(adapter, mac)
+            if d and 'Status' in changed:
+                d.player_status = str(changed['Status'])
+            self._media_changed()
         return None
+
+    def _media_changed(self):
+        for cb in self.on_media:
+            cb()
 
     async def _connection_changed(self, adapter, mac, connected):
         d = self.store.get(adapter, mac)
@@ -317,18 +431,32 @@ class BluezManager:
             d.connected = connected
             if connected:
                 d.battery = None  # upsert() keeps the last value: do not show one from before the speaker was off
-        self.store.event(
-            'info',
-            'bluetooth',
-            'Speaker connected' if connected else 'Speaker disconnected',
-            code='bluetooth.connected' if connected else 'bluetooth.disconnected',
-            adapter_id=adapter,
-            mac=mac,
-        )
+        if self.is_phone(adapter, mac):
+            self.calls_rejected.discard((adapter, mac))
+            self.store.event(
+                'info',
+                'phone',
+                'Phone connected' if connected else 'Phone disconnected',
+                code='phone.connected' if connected else 'phone.disconnected',
+                name=(d.alias or d.name) if d else mac,
+            )
+        else:
+            self.store.event(
+                'info',
+                'bluetooth',
+                'Speaker connected' if connected else 'Speaker disconnected',
+                code='bluetooth.connected' if connected else 'bluetooth.disconnected',
+                adapter_id=adapter,
+                mac=mac,
+            )
         for cb in self.on_connection:
             await cb(adapter, mac, connected)
         if self.notify:
             await self.notify()
+
+    def _player_seen(self, path, ifs, connected):
+        if 'org.bluez.MediaPlayer1' in ifs:
+            self.on_remote_control(*device_from_path(path), connected)
 
     async def _signal_refresh(self, event, path):
         await asyncio.sleep(0.1)
@@ -349,11 +477,19 @@ class BluezManager:
             return list(self.store.devices.values())
         seen = set()
         objects = await self.objects()
-        transports = {}
+        transports, players, tracks = {}, {}, {}
+        self.players = active_players(objects)
+        for device, path in self.players.items():
+            player = unwrap(objects[path]['org.bluez.MediaPlayer1'])
+            players[device] = str(player.get('Status') or '')
+            stale = self.title_checks.setdefault(device, TitleCheck()).update(player, time.monotonic())
+            tracks[device] = None if stale else track_info(player.get('Track'))
+        self.title_checks = {device: check for device, check in self.title_checks.items() if device in self.players}
         for path, ifs in objects.items():
             t = unwrap(ifs.get('org.bluez.MediaTransport1', {})) if isinstance(ifs, dict) else {}
             if t:
                 transports[device_from_path(path)] = t
+        self.tracks = tracks
         for path, ifs in objects.items():
             props = unwrap(ifs.get('org.bluez.Device1', {})) if isinstance(ifs, dict) else {}
             if not props.get('Address'):
@@ -402,6 +538,7 @@ class BluezManager:
                 d.codec = t.get('Codec')
             else:
                 d.transport_state = 'none'
+            d.player_status = players.get((adapter, mac), '')
             self.store.upsert(d, d.paired or d.trusted)
             seen.add(key)
         for key, d in list(self.store.devices.items()):
@@ -571,6 +708,75 @@ class BluezManager:
         except Exception as e:
             if 'AlreadyConnected' not in str(e):
                 raise
+
+    async def set_alias(self, adapter_id, name):
+        """The name other devices see. BlueZ keeps it over restarts."""
+        if self.mock:
+            return
+        await timed((await self.adapter_iface(adapter_id)).set_alias(name), 10)
+
+    async def set_discoverable(self, adapter_id, seconds):
+        """Visible to phones for `seconds`, 0 = hidden. BlueZ hides the adapter by itself, even if BT Audio stops."""
+        if self.mock:
+            if seconds:  # a mock phone "pairs" a moment later, so the window can be clicked through
+                asyncio.get_running_loop().call_later(2, self._mock_phone, adapter_id)
+            return
+        iface = await self.adapter_iface(adapter_id)
+        if seconds:
+            await timed(iface.set_pairable(True), 10)
+            await timed(iface.set_discoverable_timeout(int(seconds)), 10)
+        await timed(iface.set_discoverable(bool(seconds)), 10)
+
+    def _mock_phone(self, adapter_id):
+        self.store.upsert(
+            Device(
+                mac='AA:BB:CC:00:33:44',
+                name='Phone (mock)',
+                adapter_id=adapter_id,
+                paired=True,
+                connected=True,
+                available=True,
+                audio_classification=AudioClassification.NOT_AUDIO,
+                raw={'uuids': [A2DP_SOURCE_UUID]},
+            )
+        )
+
+    async def connect_phone(self, adapter_id, mac):
+        """Only the music profile: Connect() would also bring up hands-free."""
+        if self.mock:
+            self.store.get(adapter_id, mac).connected = True
+            return
+        iface, _ = await self.device_iface(adapter_id, mac)
+        try:
+            await timed(iface.call_connect_profile(A2DP_SOURCE_UUID), 35)
+        except Exception as e:
+            if 'AlreadyConnected' not in str(e) and 'AlreadyConnected' not in str(getattr(e, 'type', '')):
+                raise
+        await self.refresh_devices()
+
+    async def player_command(self, adapter_id, mac, command):
+        """play / pause / next / previous on the phone (AVRCP)."""
+        if self.mock:
+            return
+        path = active_players(await self.objects()).get((adapter_id, mac.upper()))
+        if not path:
+            raise RuntimeError('The phone does not offer remote control')
+        intro = await timed(self.bus.introspect('org.bluez', path))
+        player = self.bus.get_proxy_object('org.bluez', path, intro).get_interface('org.bluez.MediaPlayer1')
+        await timed(getattr(player, f'call_{command}')(), 5)
+
+    async def player_diagnostics(self) -> dict:
+        """Every player the phones report and its last changes: why a title or a state in the panel is wrong."""
+        objects = {} if self.mock else await self.objects()
+        return {
+            'active': list(active_players(objects).values()),
+            'players': {
+                path: unwrap(ifs['org.bluez.MediaPlayer1'])
+                for path, ifs in objects.items()
+                if 'org.bluez.MediaPlayer1' in ifs
+            },
+            'changes': list(self.player_log),
+        }
 
     async def disconnect(self, adapter_id, mac):
         if self.mock:

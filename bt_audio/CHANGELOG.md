@@ -1,5 +1,30 @@
 # Changelog
 
+## 4.7.0
+
+- **Play music from a phone.** Pair a phone with **＋ Add phone** and start, for example, YouTube Music: the phone takes
+  over the speaker that Music Assistant was playing on. Music Assistant is muted meanwhile, and 2 seconds after the phone
+  stops the speaker goes back to it: the music fades in to its previous volume within a second. ⚙ Settings → **Phones**
+  changes both times, or pauses Music Assistant instead of muting it. The phone's volume buttons move the zone's slider,
+  and phone calls stay on the phone. The speaker's card shows the title and artist if the app on the phone
+  announces them.
+- **Choose the speaker for a phone.** Give each phone its own speaker on its card. ⚙ Settings → **Phones** sets where
+  other phones play: on the speaker that played last, on all playing speakers, or always on one zone.
+- **Phone pairing from Home Assistant.** The new switch `switch.bt_audio_phone_pairing` makes the Bluetooth adapter
+  visible for 60 seconds (⚙ changes the time), so users without access to the panel can add a phone. By default
+  the phone gets a different adapter than the speaker it would play on, if there is one.
+- **Sound buffer for phones.** ⚙ Settings → **Advanced** → **Sound buffer** (500 ms) can be raised when the sound from the
+  phone cuts out. A change is heard at once.
+- **Idle phones are disconnected.** A phone that has played nothing here for 5 minutes (⚙ changes the time, 0 = never) is
+  disconnected, so the music does not jump to the speaker when headphones are switched off. Tap the adapter in the
+  phone's Bluetooth list to play here again.
+- **Adapter names on phones.** Phones and other Bluetooth devices see "Homeassistant - UGREEN BT5.4 Adapter" instead of
+  "homeassistant #2", with your own name from ⚙ Settings → **Adapters** if you gave one.
+- **Simpler settings.** ⚙ Settings opens with a short list of categories: General, Phones, Adapters, Home Assistant,
+  Connection, Advanced, Backup and help. The options are the same; the technical ones are under **Advanced**, and
+  **Connection** shows at once whether Music Assistant and the Snapserver are connected.
+- Fixed: after a change of the panel's language the header said "Connecting…" although the panel was connected.
+
 ## 4.6.4
 
 - New icon and logo, also in the panel header.

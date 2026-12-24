@@ -2,6 +2,10 @@
 
 [![Add repository to Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fjtk-works%2Fha-bt-audio)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/jtk-works/ha-bt-audio)](https://github.com/jtk-works/ha-bt-audio/releases/latest)
+[![CI](https://img.shields.io/github/actions/workflow/status/jtk-works/ha-bt-audio/ci.yml?branch=main&label=CI)](https://github.com/jtk-works/ha-bt-audio/actions/workflows/ci.yml)
+
+📖 [Documentation](bt_audio/DOCS.md) · [Changelog](bt_audio/CHANGELOG.md) · [Report a problem](https://github.com/jtk-works/ha-bt-audio/issues/new/choose)
 
 🌐 **English** · [Čeština](README.cs.md) · [Dansk](README.da.md) · [Deutsch](README.de.md) · [Español](README.es.md) ·
 [Français](README.fr.md) · [Italiano](README.it.md) · [Magyar](README.hu.md) · [Nederlands](README.nl.md) ·
@@ -20,14 +24,29 @@ Pair a speaker from the panel, give it a zone name, and it shows up in Music Ass
 - **One speaker = one player** in Music Assistant (a separate snapclient per Bluetooth adapter).
 - **One volume knob**: the Music Assistant slider and the buttons on the speaker stay in sync (AVRCP Absolute Volume).
 - **Speaker buttons control Music Assistant**: Play/Pause, Next, Previous.
+- **Music from your phone**: pair a phone and its music plays on the speaker in place of Music Assistant, which
+  continues when the phone stops. Phone calls stay on the phone.
 - **Automatic reconnect** when the speaker is switched on, and **resume** after a Music Assistant restart or update.
 - **The speaker stays on between songs**, and **two speakers play in sync** when you group their players in Music
   Assistant (with a latency offset per speaker).
 - **Signal strength** of every connected speaker, as a percentage, in dB or as a description.
-- **One audio device per adapter**: a second speaker or a phone on the same adapter would share its bandwidth and
+- **One audio device per adapter**: a second speaker or headphones on the same adapter would share its bandwidth and
   cause dropouts, so BT Audio refuses it and warns you (you can switch this off).
 - **Panel in your language**: follows the Home Assistant profile language (15 European languages, English fallback).
 - **Secure by default**: the panel and API are served only through Home Assistant (Ingress, behind the HA login).
+
+## How it works
+
+```mermaid
+flowchart LR
+  MA["Music Assistant<br>(Snapserver)"] -- Snapcast --> BT["BT Audio"]
+  PHONE["Phone"] -- Bluetooth --> BT
+  BT -- Bluetooth --> S1["Speaker 1"]
+  BT -- Bluetooth --> S2["Speaker 2"]
+```
+
+Every speaker has its own Bluetooth adapter and its own player in Music Assistant. Volume and buttons work in both
+directions. A phone takes over a speaker only while it plays.
 
 ## Requirements
 
@@ -37,6 +56,15 @@ Pair a speaker from the panel, give it a zone name, and it shows up in Music Ass
 | Music Assistant | with the **Snapcast** player provider (its built-in Snapserver is fine) |
 | Bluetooth adapter | one adapter per speaker that plays at the same time (built-in or USB, supported by the HAOS kernel) |
 | Speaker | any Bluetooth speaker with A2DP; AVRCP Absolute Volume for the shared volume knob |
+
+### Tested on
+
+| | |
+|---|---|
+| Computer | Dell OptiPlex 3000 with Proxmox: Home Assistant OS in a virtual machine, Bluetooth adapters passed through |
+| Bluetooth adapter | UGREEN BT5.4 Adapter |
+| Speaker | JBL Go 3, JBL GO |
+| Phone | HONOR Magic6 Pro |
 
 ## Installation
 
@@ -62,8 +90,9 @@ machine's address as the Snapserver host.
 
 ## First setup
 
-1. **⚙ Settings**: check the Snapserver (Music Assistant's Snapserver: host `127.0.0.1`, audio port `1704`, control
-   port `1705`) and enter a **Music Assistant token** (Music Assistant → your user profile → long-lived access token).
+1. **⚙ Settings → Connection**: check the Snapserver (Music Assistant's Snapserver: host `127.0.0.1`, audio port `1704`,
+   control port `1705`) and enter a **Music Assistant token** (Music Assistant → your user profile → long-lived access
+   token).
 2. **＋ Add speaker**: pick a free adapter, put the speaker in pairing mode, **Scan**, **Pair**.
 3. On the speaker card: **Enable in Snapcast / Music Assistant** and give a zone name, for example "Kitchen".
    The player "Kitchen BT" appears in Music Assistant.
@@ -82,9 +111,25 @@ Every zone is also a numbered device in Home Assistant, so your automations can 
 Volume modes, signal strength, resume, local network access and troubleshooting are described in the add-on's
 **Documentation** tab ([bt_audio/DOCS.md](bt_audio/DOCS.md)).
 
+## Music from your phone
+
+![A speaker playing music from a phone](docs/images/phone-en.png)
+
+1. Click **＋ Add phone** in the panel, then **Make visible (60 s)**. Without access to the panel, switch on
+   `switch.bt_audio_phone_pairing` in Home Assistant instead.
+2. Open the Bluetooth settings on the phone and choose the name shown in the panel.
+3. Play something. The phone takes over the speaker that played last; on its card you can choose a fixed one.
+
+Music Assistant is muted meanwhile. 2 seconds after the phone stops, the music from Music Assistant fades in again. ⚙
+Settings → **Phones** changes the times, or pauses Music Assistant instead of muting it. The volume buttons of the
+phone move the same slider, and calls stay on the phone.
+
+More: [Music from your phone](bt_audio/DOCS.md#playing-from-a-phone) in the documentation.
+
 ## Languages
 
-The panel uses the language of your Home Assistant profile. You can override it in ⚙ Settings → **Language**.
+The panel uses the language of your Home Assistant profile. You can override it in ⚙ Settings → **General** →
+**Language**.
 Available: Čeština, Dansk, Deutsch, English, Español, Français, Italiano, Magyar, Nederlands, Polski, Português,
 Română, Slovenčina, Suomi, Svenska. A missing language falls back to English.
 

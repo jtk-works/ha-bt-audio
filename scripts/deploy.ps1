@@ -9,10 +9,8 @@ if (-not $Target) {
     throw 'No target. Use -Target \\<ha-host>\addons\bt_audio or set $env:BT_AUDIO_HA_SHARE.'
 }
 
-& "$root\.venv\Scripts\python.exe" -m pytest -q
-if ($LASTEXITCODE -ne 0) { throw 'Tests failed - nothing copied.' }
-& "$root\.venv\Scripts\ruff.exe" check $root
-if ($LASTEXITCODE -ne 0) { throw 'ruff check reported errors - nothing copied.' }
+& "$PSScriptRoot\check.ps1"
+if ($LASTEXITCODE -ne 0) { throw 'Checks failed - nothing copied.' }
 
 $version = (Select-String -Path "$root\bt_audio\config.yaml" -Pattern '^version:\s*"(.+)"').Matches[0].Groups[1].Value
 # /MIR: the target becomes an exact copy of bt_audio (removes files that are gone). No Python caches.

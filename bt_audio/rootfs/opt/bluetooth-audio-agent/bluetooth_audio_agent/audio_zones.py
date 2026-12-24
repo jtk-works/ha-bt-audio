@@ -18,6 +18,8 @@ SNAPCLIENT_BIN = Path(__file__).resolve().parent.parent / "snapclient-bin"
 # which is often another Bluetooth speaker: that speaker then plays both players at once.
 PARKING_SINK = "bt_audio_parking"
 
+PHONE_ZONE = "bt_audio.phone_zone"  # stream property of a phone's loopback: the zone id
+
 KEEP_AWAKE_CLIENT = "bt-audio-keep-awake"  # pacat --client-name of keep_awake.KeepAwake (application.name)
 
 
@@ -77,11 +79,12 @@ def parse_cards(text: str) -> list[dict]:
     return [c for c in cards if c["name"]]
 
 
-def a2dp_profile(card: dict) -> str | None:
-    """The A2DP playback profile to switch the card to: None when one is active already or none is available."""
-    if (card.get("active_profile") or "").startswith("a2dp_sink"):
+def a2dp_profile(card: dict, kind: str = "a2dp_sink") -> str | None:
+    """The A2DP profile to switch the card to (`a2dp_sink`: we play to a speaker, `a2dp_source`: a phone plays to us):
+    None when one is active already or none is available."""
+    if (card.get("active_profile") or "").startswith(kind):
         return None
-    options = [p for p in card["profiles"] if p["name"].startswith("a2dp_sink") and p["available"]]
+    options = [p for p in card["profiles"] if p["name"].startswith(kind) and p["available"]]
     return max(options, key=lambda p: p["priority"])["name"] if options else None
 
 
@@ -108,6 +111,7 @@ class ZoneAudioManager:
         self.on_exit = None
         self._mixer_supported: bool | None = None
         self.spawn_sinks: dict[str, str | None] = {}  # zone_id -> sink its snapclient was started on (PULSE_SINK)
+        self.held: set[str] = set()  # zones a phone plays on: their snapclient stays on the silent output
         self._parking_error: str | None = None  # last failure to create the parking sink, so it is logged once
 
     async def mixer_supported(self) -> bool:
@@ -335,12 +339,12 @@ class ZoneAudioManager:
         key = mac.replace(":", "_").lower()
         return next((c for c in await self.cards() if key in c["name"].lower()), None)
 
-    async def ensure_a2dp_profile(self, mac: str) -> tuple[str, str | None, str] | None:
+    async def ensure_a2dp_profile(self, mac: str, kind: str = "a2dp_sink") -> tuple[str, str | None, str] | None:
         """A connected speaker without a sink: its PulseAudio card may be on `off` or a headset profile (card-restore
         re-applies whatever was set last, e.g. by another Bluetooth add-on). Switches it to A2DP playback; PulseAudio
         stores that too. Returns (card, old, new) on a switch; raises RuntimeError when pactl refuses."""
         card = await self.card_for(mac)
-        profile = a2dp_profile(card) if card else None
+        profile = a2dp_profile(card, kind) if card else None
         if not profile:
             return None
         code, _, error = await self.cmd("pactl", "set-card-profile", card["name"], profile)
@@ -357,8 +361,9 @@ class ZoneAudioManager:
         ids = await self.zone_streams(zone)
         if ids is None:
             return False, sink
+        target = (await self.ensure_parking_sink() or sink) if zone.id in self.held else sink
         for stream_id in ids:
-            await self.cmd("pactl", "move-sink-input", stream_id, sink)
+            await self.cmd("pactl", "move-sink-input", stream_id, target)
         zone.sink_name = sink
         zone.routing_ok = bool(ids)
         return bool(ids), sink
@@ -380,7 +385,7 @@ class ZoneAudioManager:
         Home Assistant's PulseAudio moves *all* streams to a Bluetooth speaker that just connected
         (module-switch-on-connect), and to the default sink when a speaker disconnects. So the first speaker's player
         could end up on the second speaker. Target: a ready zone's snapclient -> its speaker, any other zone's
-        snapclient -> the silent output, a keep-awake tone -> the sink it was started for."""
+        (or one a phone plays on) -> the silent output, a keep-awake tone -> the sink it was started for."""
         inputs = await self.sink_inputs()
         if not inputs:
             return []
@@ -393,7 +398,8 @@ class ZoneAudioManager:
         for zone in zones:
             if self.backend_for(zone) != AudioBackend.PULSE:
                 continue
-            speaker = zone.sink_name if zone.state == ZoneState.READY and zone.sink_name in by_name else None
+            ready = zone.state == ZoneState.READY and zone.id not in self.held
+            speaker = zone.sink_name if ready and zone.sink_name in by_name else None
             for item in inputs:
                 if is_snapclient_stream(item, zone):
                     target, kind = speaker or (PARKING_SINK if PARKING_SINK in by_name else None), "snapclient"
@@ -458,6 +464,66 @@ class ZoneAudioManager:
         for stream_id in ids:
             await self.cmd("pactl", "move-sink-input", stream_id, parking)
         zone.routing_ok = False
+
+    async def phone_source(self, mac: str) -> str | None:
+        """The PulseAudio source with a phone's sound. HA's PulseAudio has no module-bluetooth-policy, so nothing else
+        switches the phone's card to the profile that has one. Raises RuntimeError when pactl refuses."""
+        source = await self._source_for(mac)
+        if not source and await self.ensure_a2dp_profile(mac, "a2dp_source"):
+            for _ in range(10):
+                source = await self._source_for(mac)
+                if source:
+                    break
+                await asyncio.sleep(0.2)
+        return source
+
+    async def _source_for(self, mac: str) -> str | None:
+        if not shutil.which("pactl"):
+            return None
+        code, output, _ = await self.cmd("pactl", "list", "short", "sources")
+        prefix = f"bluez_source.{mac.replace(':', '_')}.".lower()
+        names = [parts[1] for parts in (line.split() for line in output.splitlines()) if len(parts) > 1]
+        return next((n for n in names if n.lower().startswith(prefix)), None) if code == 0 else None
+
+    async def start_loopback(self, zone_id: str, source: str, sink: str, buffer_ms: int) -> str:
+        """Plays a phone's source on a speaker; returns the PulseAudio module id."""
+        code, output, error = await self.cmd(
+            "pactl",
+            "load-module",
+            "module-loopback",
+            f"source={source}",
+            f"sink={sink}",
+            f"latency_msec={buffer_ms}",
+            "source_dont_move=true",
+            "sink_dont_move=true",
+            f'sink_input_properties="media.name=bt-audio-phone-{zone_id} {PHONE_ZONE}={zone_id}"',
+        )
+        if code != 0 or not output.strip().isdigit():
+            raise RuntimeError(error.strip() or f"pactl load-module exited with {code}")
+        return output.strip()
+
+    async def loopbacks(self) -> set[str]:
+        """Module ids of the phone loopbacks that are loaded, also those left by a BT Audio that was killed."""
+        if not shutil.which("pactl"):
+            return set()
+        code, output, _ = await self.cmd("pactl", "list", "short", "modules")
+        lines = output.splitlines() if code == 0 else []
+        return {line.split()[0] for line in lines if "module-loopback" in line and PHONE_ZONE in line}
+
+    async def stop_loopback(self, module_id: str) -> None:
+        await self.cmd("pactl", "unload-module", module_id)
+
+    async def set_loopback_volume(self, zone_id: str, percent: int) -> None:
+        for item in await self.sink_inputs() or []:
+            if item["props"].get(PHONE_ZONE) == zone_id:
+                await self.cmd("pactl", "set-sink-input-volume", item["id"], f"{percent}%")
+
+    async def set_stream_volume(self, stream_ids, percent: int) -> None:
+        for stream_id in stream_ids:
+            await self.cmd("pactl", "set-sink-input-volume", stream_id, f"{percent}%")
+
+    async def set_source_volume(self, source: str, percent: int) -> None:
+        await self.cmd("pactl", "set-source-volume", source, f"{percent}%")
 
     async def test_snapserver(self, host_value: str | None, port_value: int | None) -> dict:
         host, port = self.normalize_snapserver(host_value, port_value)

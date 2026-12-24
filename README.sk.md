@@ -2,6 +2,10 @@
 
 [![Pridať repozitár do Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fjtk-works%2Fha-bt-audio)
 [![Licencia: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/jtk-works/ha-bt-audio)](https://github.com/jtk-works/ha-bt-audio/releases/latest)
+[![CI](https://img.shields.io/github/actions/workflow/status/jtk-works/ha-bt-audio/ci.yml?branch=main&label=CI)](https://github.com/jtk-works/ha-bt-audio/actions/workflows/ci.yml)
+
+📖 [Dokumentácia](bt_audio/DOCS.md) · [Zoznam zmien](bt_audio/CHANGELOG.md) · [Nahlásiť problém](https://github.com/jtk-works/ha-bt-audio/issues/new/choose)
 
 🌐 [English](README.md) · [Čeština](README.cs.md) · [Dansk](README.da.md) · [Deutsch](README.de.md) · [Español](README.es.md) ·
 [Français](README.fr.md) · [Italiano](README.it.md) · [Magyar](README.hu.md) · [Nederlands](README.nl.md) ·
@@ -23,15 +27,30 @@ Spárujte reproduktor v paneli, dajte mu názov zóny a v Music Assistant sa obj
 - **Jeden ovládač hlasitosti**: posuvník v Music Assistant a tlačidlá reproduktora zostávajú synchronizované
   (AVRCP Absolute Volume).
 - **Tlačidlá reproduktora ovládajú Music Assistant**: Prehrať/Pozastaviť, Ďalej, Späť.
+- **Hudba z telefónu**: spárujte telefón a jeho hudba bude hrať na reproduktore namiesto Music Assistant, ktorý
+  pokračuje, keď telefón prestane. Hovory zostávajú v telefóne.
 - **Automatické pripojenie** po zapnutí reproduktora a **obnovenie prehrávania** po reštarte alebo aktualizácii Music
   Assistant.
 - **Reproduktor sa medzi skladbami nevypína** a **dva reproduktory hrajú synchrónne**, keď ich prehrávače zoskupíte v
   Music Assistant (s korekciou oneskorenia pre každý reproduktor).
 - **Sila signálu** každého pripojeného reproduktora v percentách, v dB alebo slovným popisom.
-- **Jedno zvukové zariadenie na adaptér**: druhý reproduktor alebo telefón na tom istom adaptéri by zdieľal jeho
-  šírku pásma a spôsoboval výpadky, preto to BT Audio odmietne a upozorní vás (dá sa vypnúť).
+- **Jedno zvukové zariadenie na adaptér**: druhý reproduktor alebo slúchadlá na tom istom adaptéri by zdieľali jeho
+  šírku pásma a spôsobovali výpadky, preto to BT Audio odmietne a upozorní vás (dá sa vypnúť).
 - **Panel vo vašom jazyku**: riadi sa jazykom vášho profilu Home Assistant (15 európskych jazykov, inak angličtina).
 - **Predvolene bezpečný**: panel a API sú dostupné len cez Home Assistant (Ingress, za prihlásením do HA).
+
+## Ako to funguje
+
+```mermaid
+flowchart LR
+  MA["Music Assistant<br>(Snapserver)"] -- Snapcast --> BT["BT Audio"]
+  PHONE["Telefón"] -- Bluetooth --> BT
+  BT -- Bluetooth --> S1["Reproduktor 1"]
+  BT -- Bluetooth --> S2["Reproduktor 2"]
+```
+
+Každý reproduktor má vlastný adaptér Bluetooth a vlastný prehrávač v Music Assistant. Hlasitosť a tlačidlá fungujú
+oboma smermi. Telefón prevezme reproduktor len počas prehrávania.
 
 ## Požiadavky
 
@@ -41,6 +60,15 @@ Spárujte reproduktor v paneli, dajte mu názov zóny a v Music Assistant sa obj
 | Music Assistant | s poskytovateľom prehrávačov **Snapcast** (stačí jeho vstavaný Snapserver) |
 | Adaptér Bluetooth | jeden adaptér na každý reproduktor, ktorý hrá súčasne (vstavaný alebo USB, podporovaný jadrom HAOS) |
 | Reproduktor | akýkoľvek reproduktor Bluetooth s A2DP; pre spoločný ovládač hlasitosti AVRCP Absolute Volume |
+
+### Vyskúšané na
+
+| | |
+|---|---|
+| Počítač | Dell OptiPlex 3000 s Proxmoxom: Home Assistant OS vo virtuálnom stroji, adaptéry Bluetooth doň odovzdané |
+| Adaptér Bluetooth | UGREEN BT5.4 Adapter |
+| Reproduktor | JBL Go 3, JBL GO |
+| Telefón | HONOR Magic6 Pro |
 
 ## Inštalácia
 
@@ -66,9 +94,9 @@ počítači, zadajte jeho adresu ako hostiteľa Snapservera.
 
 ## Prvé nastavenie
 
-1. **⚙ Nastavenia**: skontrolujte Snapserver (ten z Music Assistant: hostiteľ `127.0.0.1`, zvukový port `1704`,
-   riadiaci port `1705`) a zadajte **token Music Assistant** (Music Assistant → váš používateľský profil → dlhodobý
-   prístupový token).
+1. **⚙ Nastavenia → Pripojenie**: skontrolujte Snapserver (ten z Music Assistant: hostiteľ `127.0.0.1`, zvukový port
+   `1704`, riadiaci port `1705`) a zadajte **token Music Assistant** (Music Assistant → váš používateľský profil →
+   dlhodobý prístupový token).
 2. **＋ Pridať reproduktor**: zvoľte voľný adaptér, prepnite reproduktor do režimu párovania, **Hľadať**,
    **Spárovať**.
 3. Na karte reproduktora: **Zapnúť v Snapcast / Music Assistant** a zadajte názov zóny, napríklad „Kuchyňa“.
@@ -88,9 +116,25 @@ doplnok **Mosquitto broker** a integráciu **MQTT**.
 Režimy hlasitosti, sila signálu, obnovenie prehrávania, prístup z miestnej siete a riešenie problémov sú opísané na
 karte **Dokumentácia** doplnku ([bt_audio/DOCS.md](bt_audio/DOCS.md), po anglicky).
 
+## Hudba z telefónu
+
+![Reproduktor hrá hudbu z telefónu](docs/images/phone-en.png)
+
+1. V paneli kliknite na **＋ Pridať telefón** a potom na **Zviditeľniť (60 s)**. Bez prístupu k panelu namiesto toho
+   zapnite `switch.bt_audio_phone_pairing` v Home Assistant.
+2. Otvorte v telefóne nastavenia Bluetooth a vyberte názov zobrazený v paneli.
+3. Pustite hudbu. Telefón prevezme reproduktor, ktorý hral naposledy; na karte telefónu môžete zvoliť stály
+   reproduktor.
+
+Music Assistant je medzitým stlmený. 2 sekundy po tom, ako telefón prestane hrať, sa hudba z Music Assistant plynulo
+vráti. ⚙ Nastavenia → **Telefóny** mení tieto časy alebo Music Assistant namiesto stlmenia pozastaví. Tlačidlá
+hlasitosti telefónu posúvajú ten istý posúvač a hovory zostávajú v telefóne.
+
+Viac: [Hudba z telefónu](bt_audio/DOCS.md#playing-from-a-phone) v dokumentácii (po anglicky).
+
 ## Jazyky
 
-Panel používa jazyk vášho profilu Home Assistant. Zmeniť ho môžete v ⚙ Nastavenia → **Jazyk**.
+Panel používa jazyk vášho profilu Home Assistant. Zmeniť ho môžete v ⚙ Nastavenia → **Všeobecné** → **Jazyk**.
 K dispozícii: Čeština, Dansk, Deutsch, English, Español, Français, Italiano, Magyar, Nederlands, Polski, Português,
 Română, Slovenčina, Suomi, Svenska. Chýbajúci jazyk nahradí angličtina.
 
@@ -146,4 +190,4 @@ a preklady. REST API opisuje [docs/API.md](docs/API.md).
 [GPL-3.0](LICENSE). BT Audio môžete zadarmo používať, skúmať, meniť a zdieľať. Ak šírite upravenú verziu, musí zostať
 pod licenciou GPL-3.0 a s dostupným zdrojovým kódom.
 
-<!-- source: README.md c5ad9d67c9c9 -->
+<!-- source: README.md 87c54f25e72f -->

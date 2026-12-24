@@ -2,7 +2,7 @@
 
 import pytest
 
-from bluetooth_audio_agent import main  # conftest.py sets mock mode and the state paths
+from bluetooth_audio_agent import api_settings, context  # conftest.py sets mock mode and the state paths
 from bluetooth_audio_agent.adapter_info import adapter_info, describe
 from bluetooth_audio_agent.models import Settings, SettingsUpdate
 
@@ -42,14 +42,14 @@ def test_missing_sysfs_is_neither():
 
 
 async def test_given_names_are_cleaned_and_exported():
-    main.store.settings = Settings()
+    context.store.settings = Settings()
     names = {'00:11:22:33:44:aa': ' Okno ', '00:11:22:33:44:BB': '  '}
     try:
-        out = await main.put_settings(SettingsUpdate(adapter_names=names))
+        out = await api_settings.put_settings(SettingsUpdate(adapter_names=names))
         assert out['adapter_names'] == {'00:11:22:33:44:AA': 'Okno'}
-        await main.put_settings(SettingsUpdate(scan_seconds=20))  # omitted = unchanged
-        assert (await main.export_config())['settings']['adapter_names'] == {'00:11:22:33:44:AA': 'Okno'}
-        out = await main.put_settings(SettingsUpdate(adapter_names={}))
+        await api_settings.put_settings(SettingsUpdate(scan_seconds=20))  # omitted = unchanged
+        assert (await api_settings.export_config())['settings']['adapter_names'] == {'00:11:22:33:44:AA': 'Okno'}
+        out = await api_settings.put_settings(SettingsUpdate(adapter_names={}))
         assert out['adapter_names'] == {}
     finally:
-        main.store.settings = Settings()
+        context.store.settings = Settings()
