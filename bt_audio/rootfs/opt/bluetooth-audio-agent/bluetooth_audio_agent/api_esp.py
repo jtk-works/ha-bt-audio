@@ -86,6 +86,8 @@ async def usb(action):
     except FlashError as e:
         if e.code == 'confirm':
             raise api_error(409, 'esp_usb_confirm', 'The device on this port was there before; confirm it') from e
+        if e.code == 'radio':
+            raise api_error(409, 'esp_usb_radio', 'This is another radio, such as a Zigbee stick') from e
         if e.code == 'busy':
             raise api_error(409, 'esp_usb_busy', 'An ESP32 is being written or set up right now') from e
         if e.code in ('board', 'no_program'):

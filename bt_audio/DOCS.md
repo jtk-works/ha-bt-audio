@@ -160,7 +160,9 @@ reach. It can serve a speaker, a phone, or both.
 
 Never plug USB into the Bluetooth board while its 5V wire is connected. A Zigbee or Z-Wave stick has the same USB chip as an ESP32.
 BT Audio therefore opens a USB port by itself only for a board that you plug in while the window is open, and asks before it uses one that
-was plugged in before. Do not plug in such a stick while the window is open.
+was plugged in before. Sticks that it knows by their name, such as Sonoff, ConBee, SkyConnect, ZBT-2 and ZWA-2, are grey in the list and
+cannot be chosen. A stick without a name of its own cannot be told from a board, so do not plug one in while the window is open.
+If a real board is blocked because of its name, write it on the web page.
 [The full instructions](https://github.com/jtk-works/ha-bt-audio-esp32-bluetooth-adapter#readme) list the tested boards and say what to do when writing
 fails.
 

@@ -76,6 +76,10 @@ virker begge veje. En telefon overtager kun en højttaler, mens den spiller.
 | Højttaler | JBL Go 3, JBL GO |
 | Telefon | HONOR Magic6 Pro |
 
+BT Audio bygges og startes også automatisk på `aarch64`, f.eks. til en Raspberry Pi, men ingen har endnu bekræftet
+musik på sådan en computer. Bruger du en, så [fortæl, hvordan det
+virker](https://github.com/jtk-works/ha-bt-audio/issues).
+
 ## Installation
 
 1. Klik på knappen **Tilføj depot** ovenfor, eller tilføj det manuelt: Home Assistant → **Indstillinger →
@@ -216,4 +220,4 @@ den forblive under GPL-3.0 med kildekoden tilgængelig.
 
 Andres software i BT Audio: [THIRD-PARTY.md](THIRD-PARTY.md).
 
-<!-- source: README.md 6c3af968cd0c -->
+<!-- source: README.md 71f48c51d2f1 -->

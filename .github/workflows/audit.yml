@@ -1,0 +1,22 @@
+# requirements.txt has fixed versions, so a security fix comes only with a new version of BT Audio. Red = raise the package
+# (CONTRIBUTING.md, Dependencies).
+name: Known vulnerabilities
+
+on:
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"  # as in the image: the list has packages for this version
+      - run: python -m pip install pip-audit
+      - run: pip-audit --disable-pip --require-hashes -r bt_audio/rootfs/opt/bluetooth-audio-agent/requirements.txt

@@ -10,7 +10,7 @@ import serial
 from fastapi import HTTPException
 
 from bluetooth_audio_agent import api_esp, context, esp_adapters, esp_catalog, esp_flash, status
-from bluetooth_audio_agent.esp_flash import EspFlash, FlashError
+from bluetooth_audio_agent.esp_flash import OTHER_RADIO, EspFlash, FlashError
 from bluetooth_audio_agent.esp_protocol import board_tag
 from test_esp_adapters import ADDRESS, Network, catalog, codes, until
 from test_esp_adapters import esp as esp_fixture
@@ -119,13 +119,14 @@ async def ended(usb):
 
 
 async def test_a_port_that_was_there_is_not_touched_without_a_confirmation(usb, board):
-    usb.plugged['zigbee'] = {'port': '/dev/ttyUSB0', 'name': 'ITEAD SONOFF Zigbee 3.0 USB Dongle Plus V2'}
+    usb.plugged['zigbee'] = {'port': '/dev/ttyUSB0', 'name': 'Itead Sonoff Zigbee 3.0 USB Dongle Plus V2'}
     await usb.open()
     assert [p['new'] for p in await usb.ports()] == [False, False]
-    for job in (usb.write('/dev/ttyUSB0', 'wifi', 's3'), usb.set_up('/dev/ttyUSB1')):
+    for job in (usb.write('/dev/ttyUSB1', 'wifi', 's3'), usb.set_up('/dev/ttyUSB1')):
         with pytest.raises(FlashError) as e:
             await job
         assert e.value.code == 'confirm'
+    await refused(usb, '/dev/ttyUSB0')
     # Unplugged and plugged in again: the ESP32 is recognised, another radio is not.
     here, usb.plugged = usb.plugged, {}
     assert await usb.ports() == []
@@ -138,6 +139,86 @@ async def test_a_port_that_was_there_is_not_touched_without_a_confirmation(usb, 
     with pytest.raises(FlashError) as e:
         await usb.write('/dev/ttyUSB7', 'wifi', 's3', confirmed=True)
     assert e.value.code == 'gone'
+
+
+async def refused(usb, port):
+    """Another radio: a confirmation does not help."""
+    for job in (usb.write(port, 'wifi', 's3', confirmed=True), usb.set_up(port, confirmed=True)):
+        with pytest.raises(FlashError) as e:
+            await job
+        assert e.value.code == 'radio'
+    assert not usb.busy and not usb.orders.exists()
+
+
+@pytest.mark.parametrize(
+    'name',
+    [
+        # manufacturer and product; what Home Assistant looks for: homeassistant/generated/usb.py
+        'Nabu Casa ZBT-2',
+        'Nabu Casa ZWA-2',
+        'Nabu Casa Home Assistant Connect ZBT-1',
+        'Nabu Casa SkyConnect v1.0',
+        'Itead Sonoff Zigbee 3.0 USB Dongle Plus V2',
+        'SONOFF SONOFF Dongle Max CC2674P10',
+        'SONOFF SONOFF Dongle Lite MG21',
+        'SONOFF SONOFF ZWave Dongle',
+        'dresden elektronik ConBee III',
+        'SMLIGHT SMLIGHT SLZB-07',
+        'Silicon Labs slae.sh cc2652rb stick',
+        'TubesZB TubesZB-CC',
+        'zigstar.com ZigStar LAN',
+        'FTDI ZiGate',
+        'Silicon Labs HubZ Smart Home Controller Z-Wave',
+        'Silicon Labs BV 2010/10',
+        'EnOcean GmbH EnOcean USB 300 DB',
+        'Rainforest Automation, Inc. RFA-Z105-2 HW2.7.3 EMU-2 RAVEn',
+    ],
+)
+def test_the_sticks_that_home_assistant_knows_are_other_radios(name):
+    assert OTHER_RADIO.search(name)
+
+
+@pytest.mark.parametrize(
+    'name',
+    [
+        'Silicon Labs CP2102 USB to UART Bridge Controller',
+        'Silicon Labs CP2102N USB to UART Bridge Controller',
+        'QinHeng Electronics USB Serial',
+        'USB Single Serial',
+        'FTDI FT232R USB UART',
+        'Espressif USB JTAG/serial debug unit',
+        'CH340',
+    ],
+)
+def test_the_usb_chips_of_boards_are_not_other_radios(name):
+    assert not OTHER_RADIO.search(name)
+
+
+async def test_a_stick_with_an_esp32_inside_is_not_opened(usb, board):
+    # ESP32-S3 inside: esptool would find the right chip and write it.
+    usb.plugged = {}
+    await usb.open()
+    usb.plugged = {'303a:831a|x|1': {'port': '/dev/ttyACM0', 'name': 'Nabu Casa ZBT-2'}}
+    assert (await usb.public())['ports'][0] | {'port': ''} == {
+        'port': '',
+        'name': 'Nabu Casa ZBT-2',
+        'new': False,
+        'other_radio': True,
+    }
+    await refused(usb, '/dev/ttyACM0')
+
+    # A name we have never heard of: not opened by itself, but it may be a board after another project.
+    for number in ('4001', '831a'):
+        usb.plugged = {f'303a:{number}|x|1': {'port': '/dev/ttyACM0', 'name': 'Somebody Something'}}
+        shown = (await usb.public())['ports'][0]
+        assert (shown['new'], shown['other_radio'], usb.state['step']) == (False, False, 'idle')
+        with pytest.raises(FlashError) as e:
+            await usb.write('/dev/ttyACM0', 'wifi', 's3')
+        assert e.value.code == 'confirm'
+    assert not usb.orders.exists() and not board['opened']
+
+    usb.plugged = {'303a:1001|x|1': {'port': '/dev/ttyACM0', 'name': 'Espressif USB JTAG/serial debug unit'}}
+    assert (await usb.public())['ports'][0]['new'] and usb.state['step'] == 'looking'
 
 
 async def test_from_an_empty_board_to_an_adapter(usb, esp, store, board, monkeypatch):

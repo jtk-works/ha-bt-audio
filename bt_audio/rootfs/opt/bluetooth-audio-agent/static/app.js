@@ -1121,9 +1121,10 @@ function drawPorts() {
   $('fPortNone').hidden = !F || ports.length > 0;
   if (document.activeElement === list) return;
   const fresh = ports.filter((p) => p.new);
-  const chosen = ports.some((p) => p.port === list.value) ? list.value : fresh.length === 1 ? fresh[0].port : '';
+  const chosen = ports.some((p) => p.port === list.value && !p.other_radio) ? list.value : fresh.length === 1 ? fresh[0].port : '';
   list.innerHTML = `<option value="">–</option>` + ports.map((p) => {
     const name = `${p.name} (${p.port})`;
+    if (p.other_radio) return `<option value="${esc(p.port)}" disabled>${esc(t('esp_flash.port_radio', { name }))}</option>`;
     return `<option value="${esc(p.port)}">${esc(p.new ? name : t('esp_flash.port_old', { name }))}</option>`;
   }).join('');
   list.value = chosen;
@@ -1227,7 +1228,7 @@ function chooseFlashNetwork() {
 }
 
 function chosenPort() {
-  const port = ((F || {}).ports || []).find((p) => p.port === $('fPort').value);
+  const port = ((F || {}).ports || []).find((p) => p.port === $('fPort').value && !p.other_radio);
   if (!port) throw new Error(t('esp_flash.port_none'));
   if (!port.new && !confirm(t('esp_flash.port_confirm', { name: `${port.name} (${port.port})` }))) return null;
   return { port: port.port, confirmed: !port.new };

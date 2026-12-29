@@ -76,6 +76,9 @@ fungujú oboma smermi. Telefón prevezme reproduktor len počas prehrávania.
 | Reproduktor | JBL Go 3, JBL GO |
 | Telefón | HONOR Magic6 Pro |
 
+BT Audio sa automaticky zostavuje a spúšťa aj na `aarch64`, napríklad pre Raspberry Pi, ale hudbu na takom počítači
+zatiaľ nikto nepotvrdil. Ak ho používate, [napíšte, ako to funguje](https://github.com/jtk-works/ha-bt-audio/issues).
+
 ## Inštalácia
 
 1. Kliknite na tlačidlo **Pridať repozitár** vyššie, alebo ho pridajte ručne: Home Assistant → **Nastavenia →
@@ -217,4 +220,4 @@ pod licenciou GPL-3.0 a s dostupným zdrojovým kódom.
 
 Cudzí softvér v BT Audio: [THIRD-PARTY.md](THIRD-PARTY.md).
 
-<!-- source: README.md 6c3af968cd0c -->
+<!-- source: README.md 71f48c51d2f1 -->

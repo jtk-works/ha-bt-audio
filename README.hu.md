@@ -77,6 +77,10 @@ a gombok mindkét irányban működnek. A telefon csak addig foglalja el a hangs
 | Hangszóró | JBL Go 3, JBL GO |
 | Telefon | HONOR Magic6 Pro |
 
+A BT Audio automatikusan `aarch64` rendszeren is elkészül és elindul, például Raspberry Pi-hez, de a zenét ilyen
+számítógépen még senki sem erősítette meg. Ha ilyet használ, [írja meg, hogyan
+működik](https://github.com/jtk-works/ha-bt-audio/issues).
+
 ## Telepítés
 
 1. Kattintson a fenti **Tároló hozzáadása** gombra, vagy adja hozzá kézzel: Home Assistant → **Beállítások →
@@ -224,4 +228,4 @@ változatot terjeszt, annak a GPL-3.0 alatt kell maradnia, elérhető forráskó
 
 Mások szoftverei a BT Audióban: [THIRD-PARTY.md](THIRD-PARTY.md).
 
-<!-- source: README.md 6c3af968cd0c -->
+<!-- source: README.md 71f48c51d2f1 -->

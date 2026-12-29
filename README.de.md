@@ -79,6 +79,10 @@ Lautstärke und Tasten wirken in beide Richtungen. Ein Telefon übernimmt einen 
 | Lautsprecher | JBL Go 3, JBL GO |
 | Telefon | HONOR Magic6 Pro |
 
+BT Audio wird automatisch auch auf `aarch64` gebaut und gestartet, zum Beispiel für einen Raspberry Pi, aber Musik auf
+einem solchen Computer hat noch niemand bestätigt. Wenn du einen verwendest, [schreib bitte, wie es
+läuft](https://github.com/jtk-works/ha-bt-audio/issues).
+
 ## Installation
 
 1. Klicke oben auf **Repository hinzufügen** oder füge es von Hand hinzu: Home Assistant → **Einstellungen →
@@ -226,4 +230,4 @@ Version verbreitest, muss sie unter der GPL-3.0 bleiben und ihr Quellcode verfü
 
 Fremde Software in BT Audio: [THIRD-PARTY.md](THIRD-PARTY.md).
 
-<!-- source: README.md 6c3af968cd0c -->
+<!-- source: README.md 71f48c51d2f1 -->

@@ -25,7 +25,7 @@ the WebSocket `/ws` (`{"type": "status", "data": …}` every ~3 s and after ever
 | GET | `/esp/catalog` | ESP32 boards that can be written: `boards` (`name`, `looks`, `chip`, `roles`, `tested`, `boot`), `version` of the firmware, `trial`, `page` (the web page that writes them), `error` (`offline`, `format`, `damaged`, otherwise `null`) |
 | GET | `/esp/wiring/{wifi}/{radio}.svg`, `/esp/wiring/{board}.svg` | drawing of the wires between two boards of the catalog, or of one that works alone |
 | POST/GET/DELETE | `/esp/usb` | start, follow and end the work with a board on a USB port of this computer, see below |
-| POST | `/esp/usb/write` | `{"port": "/dev/ttyUSB0", "role": "wifi", "board": "xiao-esp32s3", "radio": "esp32-devkitc", "erase": false, "slow": false, "confirmed": false}`: write the firmware (`role`: `radio`, `wifi`, or `single` for one board alone; both models are saved in the board); 409 `esp_usb_confirm`, `esp_usb_busy`, `esp_usb_gone`, 404 `esp_no_program` |
+| POST | `/esp/usb/write` | `{"port": "/dev/ttyUSB0", "role": "wifi", "board": "xiao-esp32s3", "radio": "esp32-devkitc", "erase": false, "slow": false, "confirmed": false}`: write the firmware (`role`: `radio`, `wifi`, or `single` for one board alone; both models are saved in the board); 409 `esp_usb_confirm`, `esp_usb_radio`, `esp_usb_busy`, `esp_usb_gone`, 404 `esp_no_program` |
 | POST | `/esp/usb/setup` | `{"port": "/dev/ttyUSB0"}`: only the Wi-Fi of a board that has the firmware |
 | POST | `/esp/usb/wifi`, `/esp/usb/networks`, `/esp/usb/keep-wifi` | `{"ssid": "…", "password": "…"}` / search again / leave the Wi-Fi as it is |
 | DELETE | `/esp/expected/{name}` | do not wait for a board that was set up over USB |
@@ -110,7 +110,7 @@ texts in all languages (`options`).
 it ended.
 
 A board on USB: `POST /esp/usb` remembers the ports that are there; they need `confirmed: true`, because opening a port resets
-the device behind it. Every answer has `ports` (`port`, `name`, `new`, `other_radio`: looks like a Zigbee or Z-Wave stick), `busy`,
+the device behind it. Every answer has `ports` (`port`, `name`, `new`, `other_radio`: a Zigbee or Z-Wave stick by its name, always refused with 409 `esp_usb_radio`), `busy`,
 `step` (`idle`, `looking`, `connecting`, `erasing`, `writing`, `starting`, `radio` (the board on the wires is being written, `radio` tells how far it is), `scanning`, `choose`, `joining`, `saving`, `done`, `failed`), `percent`,
 `error`, `params`, and `networks` while a network has to be chosen. The board gets its key over the cable.
 A board that is plugged in after `POST /esp/usb` is recognised once: `found` has `number` (of the look), `boards` (ids it can be), `certain`

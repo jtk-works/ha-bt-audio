@@ -77,6 +77,10 @@ werken in beide richtingen. Een telefoon neemt een speaker alleen over zolang hi
 | Speaker | JBL Go 3, JBL GO |
 | Telefoon | HONOR Magic6 Pro |
 
+BT Audio wordt ook op `aarch64` automatisch gebouwd en gestart, bijvoorbeeld voor een Raspberry Pi, maar niemand heeft
+muziek op zo'n computer al bevestigd. Gebruik je er een, [laat dan weten hoe het
+werkt](https://github.com/jtk-works/ha-bt-audio/issues).
+
 ## Installatie
 
 1. Klik hierboven op **Repository toevoegen**, of voeg hem met de hand toe: Home Assistant → **Instellingen →
@@ -220,4 +224,4 @@ versie, dan moet die onder de GPL-3.0 blijven met de broncode beschikbaar.
 
 Software van anderen in BT Audio: [THIRD-PARTY.md](THIRD-PARTY.md).
 
-<!-- source: README.md 6c3af968cd0c -->
+<!-- source: README.md 71f48c51d2f1 -->

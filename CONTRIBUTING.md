@@ -30,6 +30,7 @@ docs/                          API description, images
 
 ```
 py -3 -m venv .venv
+.venv\Scripts\python -m pip install -r bt_audio/rootfs/opt/bluetooth-audio-agent/requirements.txt
 .venv\Scripts\python -m pip install -r requirements-dev.txt
 .\scripts\check.ps1
 .\scripts\dev.ps1
@@ -43,6 +44,21 @@ your own in ⚙ Settings, or leave them disconnected. The panel opens straight i
 
 On Linux or macOS the same works with `python -m uvicorn bluetooth_audio_agent.main:app --port 8765` after setting
 `BT_AUDIO_MOCK=true`, `BT_AUDIO_STATE`, `BT_AUDIO_LOG` and `PYTHONPATH=bt_audio/rootfs/opt/bluetooth-audio-agent`.
+
+## Dependencies
+
+The add-on is built on the user's device, so `requirements.txt` holds exact versions with hashes: the ones that were tested. What
+we need stands in `requirements.in`. To raise the versions, with [uv](https://docs.astral.sh/uv/):
+
+```
+cd bt_audio/rootfs/opt/bluetooth-audio-agent
+uv pip compile requirements.in -o requirements.txt --upgrade --universal --python-version 3.11 --generate-hashes --no-annotate --custom-compile-command "see CONTRIBUTING.md, Dependencies"
+```
+
+Install both files again and run the tests. `test_esp_writer.py` tells whether a new esptool still fits.
+Security fixes do not come by themselves any more: once a week the workflow "Known vulnerabilities" compares the list with a public
+database. When it is red, raise the versions and release. The Debian packages of the image stay without fixed versions: Debian keeps
+only the newest build of each, with the security fixes.
 
 ## Testing on your own Home Assistant
 

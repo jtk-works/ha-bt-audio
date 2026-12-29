@@ -186,7 +186,8 @@ async def test_a_missing_bluetooth_board_is_told(esp, store, network):
     esp.processes[ADDRESS].kill()
     await until(lambda: 'esp.no_radio' in codes(store))
     await until(lambda: esp.public()[0]['radio'] == 'wires')
-    assert esp.public()[0]['state'] == 'offline' and await esp.search() == []
+    await until(lambda: esp.public()[0]['state'] == 'offline')  # between two tries it is 'connecting'
+    assert await esp.search() == []
     del network.more['address'], network.more['radio']
     await until(lambda: esp.public()[0]['state'] == 'connected' and not esp.public()[0]['radio'])
     network.more['name'], network.more['address'] = 'bt-audio-77', ''  # somebody else's board without its wires

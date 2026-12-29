@@ -78,6 +78,10 @@ os botões funcionam nos dois sentidos. Um telemóvel só ocupa uma coluna enqua
 | Coluna | JBL Go 3, JBL GO |
 | Telemóvel | HONOR Magic6 Pro |
 
+O BT Audio também é compilado e iniciado automaticamente em `aarch64`, por exemplo para um Raspberry Pi, mas ainda
+ninguém confirmou a música num computador desses. Se usa um, [conte como
+funciona](https://github.com/jtk-works/ha-bt-audio/issues).
+
 ## Instalação
 
 1. Clique no botão **Adicionar repositório** acima ou adicione-o à mão: Home Assistant → **Definições → Add-ons →
@@ -220,4 +224,4 @@ modificada, ela tem de continuar sob a GPL-3.0 e com o código-fonte disponível
 
 Software de terceiros no BT Audio: [THIRD-PARTY.md](THIRD-PARTY.md).
 
-<!-- source: README.md 6c3af968cd0c -->
+<!-- source: README.md 71f48c51d2f1 -->

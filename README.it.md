@@ -80,6 +80,10 @@ pulsanti funzionano in entrambe le direzioni. Un telefono occupa un altoparlante
 | Altoparlante | JBL Go 3, JBL GO |
 | Telefono | HONOR Magic6 Pro |
 
+BT Audio viene compilato e avviato automaticamente anche su `aarch64`, per esempio per un Raspberry Pi, ma nessuno ha
+ancora confermato la musica su un computer del genere. Se ne usi uno, [racconta come
+funziona](https://github.com/jtk-works/ha-bt-audio/issues).
+
 ## Installazione
 
 1. Fai clic sul pulsante **Aggiungi repository** qui sopra, oppure aggiungilo a mano: Home Assistant → **Impostazioni →
@@ -228,4 +232,4 @@ versione modificata, deve restare sotto GPL-3.0 con il codice sorgente disponibi
 
 Software di terzi in BT Audio: [THIRD-PARTY.md](THIRD-PARTY.md).
 
-<!-- source: README.md 6c3af968cd0c -->
+<!-- source: README.md 71f48c51d2f1 -->

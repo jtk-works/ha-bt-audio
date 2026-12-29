@@ -72,6 +72,10 @@ obie strony. Telefon przejmuje głośnik tylko na czas grania.
 | Głośnik | JBL Go 3, JBL GO |
 | Telefon | HONOR Magic6 Pro |
 
+BT Audio jest też automatycznie budowane i uruchamiane na `aarch64`, np. dla Raspberry Pi, ale nikt jeszcze nie
+potwierdził grania muzyki na takim komputerze. Jeżeli go używasz, [napisz, jak
+działa](https://github.com/jtk-works/ha-bt-audio/issues).
+
 ## Instalacja
 
 1. Kliknij przycisk **Dodaj repozytorium** powyżej albo dodaj je ręcznie: Home Assistant → **Ustawienia → Dodatki →
@@ -211,4 +215,4 @@ zmienioną wersję, musi pozostać na licencji GPL-3.0 z dostępnym kodem źród
 
 Cudze oprogramowanie w BT Audio: [THIRD-PARTY.md](THIRD-PARTY.md).
 
-<!-- source: README.md 6c3af968cd0c -->
+<!-- source: README.md 71f48c51d2f1 -->

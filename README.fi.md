@@ -79,6 +79,10 @@ painikkeet toimivat molempiin suuntiin. Puhelin ottaa kaiuttimen käyttöönsä 
 | Kaiutin | JBL Go 3, JBL GO |
 | Puhelin | HONOR Magic6 Pro |
 
+BT Audio rakennetaan ja käynnistetään automaattisesti myös `aarch64`-alustalla, esimerkiksi Raspberry Pi:lle, mutta
+kukaan ei ole vielä vahvistanut musiikin toimivan sellaisella tietokoneella. Jos käytät sellaista, [kerro, miten se
+toimii](https://github.com/jtk-works/ha-bt-audio/issues).
+
 ## Asennus
 
 1. Napsauta yllä olevaa **Lisää repositorio** -painiketta tai lisää se käsin: Home Assistant → **Asetukset →
@@ -222,4 +226,4 @@ pysyttävä GPL-3.0-lisenssin alla ja sen lähdekoodin on oltava saatavilla.
 
 Muiden ohjelmistot BT Audiossa: [THIRD-PARTY.md](THIRD-PARTY.md).
 
-<!-- source: README.md 6c3af968cd0c -->
+<!-- source: README.md 71f48c51d2f1 -->

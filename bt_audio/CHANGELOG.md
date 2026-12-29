@@ -1,5 +1,14 @@
 # Changelog
 
+## 5.0.1
+
+- **Zigbee and Z-Wave sticks are safe from the window for writing an ESP32.** Home Assistant Connect ZBT-2 and ZWA-2 have an ESP32-S3
+  inside, so BT Audio took one that was plugged in while the window was open for a board. The sticks that Home Assistant knows are now
+  grey in the list and cannot be written, not even after a confirmation. BT Audio also does not open an unknown device with an
+  ESP32-S3 by itself any more.
+- **Fixed versions of the Python packages.** The add-on is built on your device. It now installs exactly the versions that were
+  tested and checks that the files were not changed. Security fixes of these packages come with updates of BT Audio.
+
 ## 5.0.0
 
 - **An ESP32 as a Bluetooth adapter over Wi-Fi.** A board on a charger in another room plays music to a

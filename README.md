@@ -72,6 +72,10 @@ both directions. A phone takes over a speaker only while it plays.
 | Speaker | JBL Go 3, JBL GO |
 | Phone | HONOR Magic6 Pro |
 
+BT Audio is also built and started automatically on `aarch64`, for example a Raspberry Pi, but nobody has confirmed
+music on such a computer yet. If you use one, please [tell how it
+works](https://github.com/jtk-works/ha-bt-audio/issues).
+
 ## Installation
 
 1. Click the **Add repository** button above, or add it by hand: Home Assistant → **Settings → Add-ons →

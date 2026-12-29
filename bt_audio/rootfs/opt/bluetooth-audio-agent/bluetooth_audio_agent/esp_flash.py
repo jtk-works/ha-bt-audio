@@ -1,7 +1,8 @@
 """ESP32 boards on a USB port of the Home Assistant computer: writing their program, their Wi-Fi, their key.
 
 Opening a port resets what is behind it, and a Zigbee or Z-Wave stick has the same USB chips. So looking for boards only
-reads /sys, and a port that was there before the window opened is used only after the user has confirmed it.
+reads /sys, and a port that was there before the window opened is used only after the user has confirmed it. A stick that
+is known as another radio is never used: some have an ESP32-S3 inside, so looking at the chip would not save them.
 """
 
 from __future__ import annotations
@@ -17,8 +18,11 @@ from .esp_catalog import CatalogError, EspCatalog, fitting
 from .esp_protocol import BOARD_AT, board_tag
 
 CHIPS = {0x10C4: 'CP210x', 0x1A86: 'CH340', 0x0403: 'FTDI', 0x303A: 'Espressif'}  # USB vendors on ESP32 boards
+# With the names from homeassistant/generated/usb.py.
 OTHER_RADIO = re.compile(
-    r'zig-?bee|z-?wave|sonoff|skyconnect|connect zbt|conbee|raspbee|zbdongle|slzb|thread|rflink|rfxcom', re.I
+    r'zig-?bee|zigstar|zigate|z-?wave|sonoff|skyconnect|nabu casa|zbt-?\d|zwa-?\d|conbee|raspbee|zbdongle|slzb|tubeszb|2652'
+    r'|bv 2010/10|thread|enocean|rainforest|rflink|rfxcom',
+    re.I,
 )
 NAMES = {'esp32': 'ESP32', 'esp32s3': 'ESP32-S3'}
 BAUDS = (460800, 115200)
@@ -26,6 +30,13 @@ RADIO_WAIT = {'wires': 15, 'writing': 180}  # s, else 60: how long the Wi-Fi boa
 IDLE = 600  # s: a console nobody uses is closed
 AWAY = 3  # s: a board that restarts is gone for a moment; one that was unplugged stays away longer
 MOCK_PORT = {'port': '/dev/ttyUSB0', 'name': 'CP2102N USB to UART Bridge Controller', 'new': True, 'other_radio': False}
+MOCK_RADIO = {'port': '/dev/ttyUSB1', 'name': 'Sonoff Zigbee 3.0 USB Dongle Plus V2', 'new': False, 'other_radio': True}
+
+
+def foreign(device: str) -> bool:
+    """The USB of an ESP32 with the program of another maker: a finished product, or a board after some project. Only
+    303a:1001 is the USB that every ESP32-S3 has by itself."""
+    return device.startswith('303a:') and not device.startswith('303a:1001|')
 
 
 class FlashError(RuntimeError):
@@ -159,23 +170,23 @@ class EspFlash:
 
     async def ports(self) -> list[dict]:
         if self.mock:
-            return [MOCK_PORT]
+            return [MOCK_PORT, MOCK_RADIO]
         found = await asyncio.to_thread(self._ports)
         self.old &= set(found)  # unplugged: it counts as new when it comes back
-        return [
-            {
-                **p,
-                'new': key in self.ours or (key not in self.old and not OTHER_RADIO.search(p['name'])),
-                'other_radio': bool(OTHER_RADIO.search(p['name'])),
-            }
-            for key, p in found.items()
-        ]
+        shown = []
+        for key, p in found.items():
+            radio = bool(OTHER_RADIO.search(p['name']))
+            new = not radio and (key in self.ours or (key not in self.old and not foreign(key)))
+            shown.append({**p, 'new': new, 'other_radio': radio})
+        return shown
 
     async def _allowed(self, port: str, confirmed: bool) -> str:
         """Identity of the device on the port. Raises FlashError."""
         shown = next((p for p in await self.ports() if p['port'] == port), None)
         if not shown:
             raise FlashError('gone')
+        if shown['other_radio']:
+            raise FlashError('radio')
         if not shown['new'] and not confirmed:
             raise FlashError('confirm')
         if self.mock:

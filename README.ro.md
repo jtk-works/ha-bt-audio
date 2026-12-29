@@ -76,6 +76,10 @@ funcționează în ambele sensuri. Un telefon preia o boxă doar cât timp redă
 | Boxă | JBL Go 3, JBL GO |
 | Telefon | HONOR Magic6 Pro |
 
+BT Audio este construit și pornit automat și pe `aarch64`, de exemplu pentru un Raspberry Pi, dar nimeni nu a
+confirmat încă muzica pe un astfel de calculator. Dacă folosiți unul, [spuneți cum
+funcționează](https://github.com/jtk-works/ha-bt-audio/issues).
+
 ## Instalare
 
 1. Faceți clic pe butonul **Adaugă depozit** de mai sus sau adăugați-l manual: Home Assistant → **Setări →
@@ -219,4 +223,4 @@ modificată, aceasta trebuie să rămână sub GPL-3.0, cu codul sursă disponib
 
 Software al altora în BT Audio: [THIRD-PARTY.md](THIRD-PARTY.md).
 
-<!-- source: README.md 6c3af968cd0c -->
+<!-- source: README.md 71f48c51d2f1 -->

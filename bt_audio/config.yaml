@@ -1,5 +1,5 @@
 name: BT Audio
-version: "5.0.0"
+version: "5.0.1"
 slug: bt_audio
 description: Play Music Assistant, or your phone, on Bluetooth speakers
 url: https://github.com/jtk-works/ha-bt-audio
