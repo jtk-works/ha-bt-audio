@@ -4,7 +4,8 @@ from __future__ import annotations
 
 
 from . import __version__
-from .context import ma, phones, snapcast, store
+from .context import esp, ma, phones, snapcast, store, usb_watch
+from .link_quality import all_near
 from .music_assistant import is_grouped, ma_player_id, now_playing
 from .naming import player_name
 from .adapters import audio_lists, shared_adapters, update_counts
@@ -18,6 +19,7 @@ def status():
         'version': __version__,
         'settings': store.settings.public(),
         'adapters': [x.model_dump() for x in store.adapters.values()],
+        'adapter_addresses': store.adapter_addresses,  # also of adapters that are away now
         'paired_audio_devices': [x.model_dump() for x in paired],
         'new_audio_devices': [x.model_dump() for x in new],
         'discovery': store.discovery.model_dump(),
@@ -25,6 +27,12 @@ def status():
             {'adapter': a, 'devices': [{'mac': d.mac, 'name': d.alias or d.name} for d in ds]}
             for a, ds in shared_adapters().items()
         ],
+        'sound_breaks': [  # adapters with breaks in the sound, and why
+            {**w, 'cause': 'radio'} if w['cause'] == 'bluetooth' and all_near(store, w['adapter']) else w
+            for w in esp.warnings() + usb_watch.warnings()
+        ],
+        'esp_adapters': esp.public(),
+        'esp_expected': esp.expected(),
         'phones': phones.public(),
         'phone_pairing': phones.pairing_status(),
         'zones': [

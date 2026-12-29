@@ -1,5 +1,7 @@
 # BT Audio til Home Assistant
 
+by Wojtek
+
 [![Tilføj depotet til Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fjtk-works%2Fha-bt-audio)
 [![Licens: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
 [![Release](https://img.shields.io/github/v/release/jtk-works/ha-bt-audio)](https://github.com/jtk-works/ha-bt-audio/releases/latest)
@@ -34,8 +36,12 @@ Par en højttaler fra panelet, giv den et zonenavn, og den dukker op i Music Ass
 - **Højttaleren forbliver tændt mellem numrene**, og **to højttalere spiller synkront**, når deres afspillere
   grupperes i Music Assistant (med forsinkelseskorrektion pr. højttaler).
 - **Signalstyrke** for hver forbundet højttaler, i procent, i dB eller som beskrivelse.
-- **Én lydenhed pr. adapter**: en ekstra højttaler eller hovedtelefoner på samme adapter ville dele dens båndbredde og
-  give udfald, så BT Audio afviser det og advarer dig (kan slås fra).
+- **Én adapter, én eller flere enheder**: som standard har hver adapter én højttaler, og det giver den mest stabile
+  lyd. Du kan lade én adapter betjene flere højttalere, eller en højttaler og en telefon. Bluetooth overfører en
+  begrænset mængde data, så lyden kan da falde ud.
+- **En ESP32 som Bluetooth-adapter over Wi-Fi**: et [kort på en
+  oplader](https://github.com/jtk-works/ha-bt-audio-esp32-bluetooth-adapter) i et andet rum spiller på en højttaler
+  dér eller modtager musikken fra en telefon. BT Audio skriver firmwaren via USB og opdaterer den over Wi-Fi.
 - **Panelet på dit sprog**: følger sproget i din Home Assistant-profil (15 europæiske sprog, ellers engelsk).
 - **Sikkert som standard**: panelet og API'et kan kun nås via Home Assistant (Ingress, bag HA-login).
 
@@ -49,8 +55,8 @@ flowchart LR
   BT -- Bluetooth --> S2["Højttaler 2"]
 ```
 
-Hver højttaler har sin egen Bluetooth-adapter og sin egen afspiller i Music Assistant. Lydstyrke og knapper virker
-begge veje. En telefon overtager kun en højttaler, mens den spiller.
+Hver højttaler har sin egen afspiller i Music Assistant og som regel sin egen Bluetooth-adapter. Lydstyrke og knapper
+virker begge veje. En telefon overtager kun en højttaler, mens den spiller.
 
 ## Krav
 
@@ -58,7 +64,7 @@ begge veje. En telefon overtager kun en højttaler, mens den spiller.
 |---|---|
 | Home Assistant | Home Assistant OS eller Supervised (tilføjelser kræver Supervisor); `amd64` eller `aarch64` |
 | Music Assistant | med afspillerudbyderen **Snapcast** (den indbyggede Snapserver er nok) |
-| Bluetooth-adapter | én adapter pr. højttaler, der spiller samtidig (indbygget eller USB, understøttet af HAOS-kernen) |
+| Bluetooth-adapter | indbygget eller USB, understøttet af HAOS-kernen; helst én for hver højttaler, der spiller samtidig, men én kan betjene flere |
 | Højttaler | enhver Bluetooth-højttaler med A2DP; AVRCP Absolute Volume til den fælles lydstyrkeknap |
 
 ### Testet på
@@ -66,7 +72,7 @@ begge veje. En telefon overtager kun en højttaler, mens den spiller.
 | | |
 |---|---|
 | Computer | Dell OptiPlex 3000 med Proxmox: Home Assistant OS i en virtuel maskine, som Bluetooth-adapterne er videregivet til |
-| Bluetooth-adapter | UGREEN BT5.4 Adapter |
+| Bluetooth-adapter | UGREEN BT5.4 Adapter; ESP32-S3 + ESP32 (Wi-Fi) |
 | Højttaler | JBL Go 3, JBL GO |
 | Telefon | HONOR Magic6 Pro |
 
@@ -74,6 +80,7 @@ begge veje. En telefon overtager kun en højttaler, mens den spiller.
 
 1. Klik på knappen **Tilføj depot** ovenfor, eller tilføj det manuelt: Home Assistant → **Indstillinger →
    Tilføjelser → Tilføjelsesbutik → ⋮ → Depoter** → indsæt `https://github.com/jtk-works/ha-bt-audio` → **Tilføj**.
+   Siden Home Assistant 2026.2 hedder tilføjelser **Apps**.
 2. Find **BT Audio** i tilføjelsesbutikken, og klik på **Installer**. Billedet bygges på din enhed, så den første
    installation tager et par minutter.
 3. Klik på **Start**, slå **Vis i sidepanel** til, og åbn **BT Audio** fra sidepanelet.
@@ -129,6 +136,25 @@ blødt ind igen. ⚙ Indstillinger → **Telefoner** ændrer tiderne eller sætt
 lydløs. Telefonens lydstyrkeknapper flytter den samme skyder, og opkald bliver på telefonen.
 
 Mere: [Musik fra telefonen](bt_audio/DOCS.md#playing-from-a-phone) i dokumentationen (på engelsk).
+
+## En højttaler i et andet rum: ESP32
+
+Adapterne i Home Assistant-computeren når ikke alle rum. En ESP32 på en telefonoplader fungerer dér som endnu en
+Bluetooth-adapter via Wi-Fi: til en højttaler, til en telefon eller til begge.
+
+<img src="docs/images/esp-write-en.png" width="49%" alt="Skrivning af en ESP32 fra panelet"> <img src="docs/images/adapters-en.png" width="49%" alt="Indstillinger for en ESP32-adapter">
+
+1. Tag to printkort (ESP32-S3 + ESP32 eller to ESP32) og seks korte ledninger for høj kvalitet, eller en enkelt ESP32
+   uden ledninger.
+2. Sæt printkortet i USB på Home Assistant-computeren, og klik på ⚙ Indstillinger → **Adaptere** → **Skriv en ESP32
+   via USB**. Panelet viser ledningerne til dine printkort og sætter Wi-Fi op. Er printkortet ved en anden computer,
+   så brug [websiden](https://jtk-works.github.io/ha-bt-audio-esp32-bluetooth-adapter/); intet skal installeres.
+3. Sæt printkortet i en oplader i dets rum. Det vises blandt adapterne med sit eget navn, for eksempel "Luna ESP32
+   Wi-Fi", og senere opdateringer kommer via Wi-Fi.
+
+Mere: [Adapter via Wi-Fi](bt_audio/DOCS.md#adapter-over-wi-fi-esp32) i dokumentationen (på engelsk); afprøvede
+printkort og ledninger findes i [firmwarens
+repository](https://github.com/jtk-works/ha-bt-audio-esp32-bluetooth-adapter).
 
 ## Sprog
 
@@ -188,4 +214,6 @@ oversættelser. REST-API'et er beskrevet i [docs/API.md](docs/API.md).
 [GPL-3.0](LICENSE). Du må bruge, studere, ændre og dele BT Audio gratis. Hvis du distribuerer en ændret version, skal
 den forblive under GPL-3.0 med kildekoden tilgængelig.
 
-<!-- source: README.md 87c54f25e72f -->
+Andres software i BT Audio: [THIRD-PARTY.md](THIRD-PARTY.md).
+
+<!-- source: README.md 6c3af968cd0c -->

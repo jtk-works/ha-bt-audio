@@ -97,6 +97,7 @@ class Device(BaseModel):
     link_percent: Optional[int] = None
     link_quality: Optional[str] = None
     link_updated_at: Optional[str] = None
+    link_central: Optional[bool] = None  # our adapter sets the pace of the connection
     audio_classification: AudioClassification = AudioClassification.UNKNOWN
     audio_profiles: list[str] = Field(default_factory=list)
     audio_reasons: list[str] = Field(default_factory=list)
@@ -120,6 +121,32 @@ class Phone(BaseModel):
     adapter_id: str
     name: str = ''
     zone_id: Optional[str] = None  # its own zone; None or a switched-off speaker = Settings.phone_target decides
+
+
+class EspAdapter(BaseModel):
+    """An ESP32 that serves as a Bluetooth adapter over Wi-Fi (esp_adapters.py)."""
+
+    address: str  # its Bluetooth address
+    name: str = ''  # what the board calls itself; known also while its Bluetooth address is not
+    label: str = ''  # "Luna" (naming.board_name); a name given in ⚙ comes first
+    host: str  # last known address in the network
+    key: str  # hex; the board accepts only who has it. Never leaves through the API.
+    buffer_ms: int = 200  # music for a speaker waits this long in the board, so a shorter Wi-Fi pause is not heard
+    quality: Literal['high', 'medium', 'low'] = 'medium'  # bitrate; Wi-Fi and Bluetooth share one radio
+
+    @property
+    def title(self) -> str:
+        """What the panel and the phones show: it also tells which of the adapters is the ESP32."""
+        return f'{self.label} ESP32 Wi-Fi'.strip()
+
+
+class EspExpected(BaseModel):
+    """An ESP32 set up over USB that has not shown its Bluetooth address yet: its wires are not connected."""
+
+    name: str
+    host: str = ''
+    key: str  # like EspAdapter.key
+    since: float  # time.time()
 
 
 class Zone(BaseModel):
@@ -190,6 +217,7 @@ class Settings(BaseModel):
     # Adapter address -> name given in ⚙. By address, because hci0/hci1 may change places after a restart.
     adapter_names: dict[str, str] = Field(default_factory=dict)
     ha_entities: bool = True  # zones as Home Assistant entities over MQTT (ha_mqtt.py)
+    esp_beta: bool = False  # trial versions of the ESP32 firmware (esp_catalog.py)
     single_device_per_adapter: bool = True  # a second audio device on an adapter is refused / disconnected
     phone_target: Literal['last', 'all', 'zone'] = 'last'  # zones a phone without its own zone plays on (phones.py)
     phone_zone_id: str = ''  # for phone_target 'zone'
@@ -223,6 +251,7 @@ class SettingsUpdate(BaseModel):
     allow_lan_api: Optional[bool] = None
     signal_unit: Optional[Literal['percent', 'db', 'label']] = None
     single_device_per_adapter: Optional[bool] = None
+    esp_beta: Optional[bool] = None
     ha_entities: Optional[bool] = None
     phone_target: Optional[Literal['last', 'all', 'zone']] = None
     phone_zone_id: Optional[str] = None

@@ -6,7 +6,7 @@ import asyncio
 import time
 
 
-from .context import audio, bluez, broadcast, keep_awake, ma, phones, resume, snapcast, store
+from .context import audio, bluez, broadcast, esp, esp_flash, keep_awake, ma, phones, resume, snapcast, store, usb_watch
 from .models import now_iso
 from .music_assistant import player_state
 from .naming import player_name
@@ -25,6 +25,23 @@ MONITOR_FIELDS = (
 
 
 monitor_errors = {}
+esp_latency: set[str] = set()  # snapclients whose latency we set only because of an ESP32
+
+
+def wanted_latencies(zones) -> dict[str, int]:
+    """The zone's own offset plus the sound buffer of its ESP32, so the speaker stays in time with the others."""
+    out = {}
+    for z in zones:
+        if not z.snapclient_id:
+            continue
+        delay = esp.delay(z.adapter_id)
+        if z.latency_ms is not None or delay:
+            out[z.snapclient_id] = (z.latency_ms or 0) + delay
+        elif z.snapclient_id in esp_latency:
+            out[z.snapclient_id] = 0
+        if delay:
+            esp_latency.add(z.snapclient_id)
+    return out
 
 
 async def sync_snapcast_clients():
@@ -53,7 +70,7 @@ async def sync_snapcast_clients():
                 error=str(e),
             )
         monitor_errors['names'] = str(e)
-    latencies = {z.snapclient_id: z.latency_ms for z in zones if z.snapclient_id and z.latency_ms is not None}
+    latencies = wanted_latencies(zones)
     try:
         for client_id in await snapcast.sync_latencies(latencies):
             store.event(
@@ -84,6 +101,9 @@ async def monitor():
         if time.monotonic() >= next_link:
             next_link = time.monotonic() + LINK_INTERVAL
             await refresh_link_quality()
+            await esp_flash.tick()
+            boards = {b['adapter_id'] for b in esp.public()}
+            usb_watch.tick({d.adapter_id for d in store.devices.values() if d.connected and d.adapter_id} - boards)
         for z in list(store.zones.values()):
             before = tuple(getattr(z, f) for f in MONITOR_FIELDS)
             was_streaming = z.streaming

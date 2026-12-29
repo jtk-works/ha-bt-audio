@@ -5,6 +5,7 @@ from test_v33 import MAC, SINK, FakePactl, FakeZoneAudio, _start_fake_snapclient
 
 from bluetooth_audio_agent.audio_zones import PARKING_SINK
 from bluetooth_audio_agent.models import AudioBackend, ZoneState
+from bluetooth_audio_agent.supervisor import ZoneSupervisor
 
 INPUTS = """Sink Input #211
 \tDriver: protocol-native.c
@@ -68,8 +69,11 @@ class SpeakerComesBackAudio(FakeZoneAudio):
 
 async def test_snapclient_restarts_on_the_speaker_when_its_output_appears(store, monkeypatch):
     audio = SpeakerComesBackAudio()
+    announced = []
+    monkeypatch.setattr(ZoneSupervisor, 'before_restart', announced.append, raising=False)
     sup, zone = await run_zone(store, audio, monkeypatch)
     assert await wait_until(lambda: zone.state == ZoneState.READY, timeout=4)
+    assert announced == [zone]  # so the music that this stops in Music Assistant goes on
     assert audio.starts == 2 and audio.spawn_sinks[zone.id] == SINK
     [event] = [e for e in store.events if e.code == 'snapclient.sink_restart']
     assert event.data == {'old': PARKING_SINK, 'new': SINK}

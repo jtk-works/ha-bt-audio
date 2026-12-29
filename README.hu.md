@@ -1,5 +1,7 @@
 # BT Audio Home Assistanthez
 
+by Wojtek
+
 [![Tároló hozzáadása a Home Assistanthez](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fjtk-works%2Fha-bt-audio)
 [![Licenc: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
 [![Release](https://img.shields.io/github/v/release/jtk-works/ha-bt-audio)](https://github.com/jtk-works/ha-bt-audio/releases/latest)
@@ -34,8 +36,12 @@ Párosítson egy hangszórót a panelen, adjon neki zónanevet, és megjelenik a
 - **A hangszóró a számok között is bekapcsolva marad**, és **két hangszóró szinkronban szól**, ha lejátszóikat
   csoportosítja a Music Assistantban (hangszórónkénti késleltetés-korrekcióval).
 - **Jelerősség** minden csatlakoztatott hangszóróhoz, százalékban, dB-ben vagy szöveges leírásként.
-- **Adapterenként egy audioeszköz**: egy második hangszóró vagy fejhallgató ugyanazon az adapteren megosztaná annak
-  sávszélességét és kimaradásokat okozna, ezért a BT Audio ezt nem engedi, és figyelmeztet (kikapcsolható).
+- **Egy adapter, egy vagy több eszköz**: alapértelmezés szerint minden adapteren egy hangszóró van, így a legstabilabb
+  a hang. Egy adapter kiszolgálhat több hangszórót is, vagy egy hangszórót és egy telefont. A Bluetooth korlátozott
+  mennyiségű adatot visz át, ilyenkor a hang akadozhat.
+- **ESP32 Bluetooth-adapterként Wi-Fin keresztül**: egy [töltőre kötött
+  panel](https://github.com/jtk-works/ha-bt-audio-esp32-bluetooth-adapter) egy másik szobában az ottani hangszórón
+  játszik, vagy fogadja a telefon zenéjét. A BT Audio USB-n írja rá a firmware-t, és Wi-Fin frissíti.
 - **Panel az Ön nyelvén**: követi a Home Assistant-profilja nyelvét (15 európai nyelv, egyébként angol).
 - **Alapból biztonságos**: a panel és az API csak a Home Assistanton keresztül érhető el (Ingress, a HA-bejelentkezés
   mögött).
@@ -50,8 +56,8 @@ flowchart LR
   BT -- Bluetooth --> S2["Hangszóró 2"]
 ```
 
-Minden hangszórónak saját Bluetooth-adaptere és saját lejátszója van a Music Assistantben. A hangerő és a gombok
-mindkét irányban működnek. A telefon csak addig foglalja el a hangszórót, amíg zenét játszik.
+Minden hangszórónak saját lejátszója van a Music Assistantben, és általában saját Bluetooth-adaptere is. A hangerő és
+a gombok mindkét irányban működnek. A telefon csak addig foglalja el a hangszórót, amíg zenét játszik.
 
 ## Követelmények
 
@@ -59,7 +65,7 @@ mindkét irányban működnek. A telefon csak addig foglalja el a hangszórót, 
 |---|---|
 | Home Assistant | Home Assistant OS vagy Supervised (a bővítményekhez Supervisor kell); `amd64` vagy `aarch64` |
 | Music Assistant | a **Snapcast** lejátszószolgáltatóval (a beépített Snapserver elég) |
-| Bluetooth-adapter | egy adapter minden egyszerre szóló hangszóróhoz (beépített vagy USB, a HAOS-kernel által támogatott) |
+| Bluetooth-adapter | beépített vagy USB, a HAOS-kernel által támogatott; legjobb egy minden egyszerre szóló hangszóróhoz, de egy többet is kiszolgálhat |
 | Hangszóró | bármilyen A2DP-képes Bluetooth-hangszóró; a közös hangerőszabályzóhoz AVRCP Absolute Volume |
 
 ### Kipróbálva ezeken
@@ -67,7 +73,7 @@ mindkét irányban működnek. A telefon csak addig foglalja el a hangszórót, 
 | | |
 |---|---|
 | Számítógép | Dell OptiPlex 3000 Proxmoxszal: Home Assistant OS virtuális gépben, amely megkapja a Bluetooth-adaptereket |
-| Bluetooth-adapter | UGREEN BT5.4 Adapter |
+| Bluetooth-adapter | UGREEN BT5.4 Adapter; ESP32-S3 + ESP32 (Wi-Fi) |
 | Hangszóró | JBL Go 3, JBL GO |
 | Telefon | HONOR Magic6 Pro |
 
@@ -76,6 +82,7 @@ mindkét irányban működnek. A telefon csak addig foglalja el a hangszórót, 
 1. Kattintson a fenti **Tároló hozzáadása** gombra, vagy adja hozzá kézzel: Home Assistant → **Beállítások →
    Bővítmények → Bővítmény áruház → ⋮ → Tárolók** → illessze be: `https://github.com/jtk-works/ha-bt-audio` →
    **Hozzáadás**.
+   A Home Assistant 2026.2 óta a bővítmények neve **Apps** (alkalmazások).
 2. Keresse meg a **BT Audio**-t a bővítmény áruházban, és kattintson a **Telepítés** gombra. A lemezkép az Ön
    eszközén készül, ezért az első telepítés néhány percig tart.
 3. Kattintson az **Indítás** gombra, kapcsolja be a **Megjelenítés az oldalsávon** opciót, és nyissa meg a
@@ -136,6 +143,26 @@ maradnak.
 
 Bővebben: [Zene a telefonról](bt_audio/DOCS.md#playing-from-a-phone) a dokumentációban (angolul).
 
+## Hangszóró egy másik szobában: ESP32
+
+A Home Assistant számítógépének adapterei nem érnek el minden szobába. Egy telefontöltőre csatlakoztatott ESP32 ott
+további Bluetooth-adapterként működik Wi-Fin keresztül: hangszóróhoz, telefonhoz vagy mindkettőhöz.
+
+<img src="docs/images/esp-write-en.png" width="49%" alt="ESP32 írása a panelről"> <img src="docs/images/adapters-en.png" width="49%" alt="Egy ESP32 adapter beállításai">
+
+1. A magas minőséghez vegyen két panelt (ESP32-S3 + ESP32 vagy két ESP32) és hat rövid vezetéket, vagy egyetlen
+   ESP32-t vezetékek nélkül.
+2. Csatlakoztassa a panelt a Home Assistant számítógépének USB-portjára, és kattintson a ⚙ Beállítások → **Adapterek**
+   → **ESP32 írása USB-n** lehetőségre. A felület megmutatja a paneljeihez tartozó bekötést, és beállítja a Wi-Fit. Ha
+   a panel egy másik számítógépnél van, használja a
+   [weboldalt](https://jtk-works.github.io/ha-bt-audio-esp32-bluetooth-adapter/); semmit sem kell telepíteni.
+3. Csatlakoztassa a panelt egy töltőre a saját szobájában. Megjelenik az adapterek között saját névvel, például „Luna
+   ESP32 Wi-Fi”, a későbbi frissítések pedig Wi-Fin érkeznek.
+
+Bővebben: [Adapter Wi-Fin keresztül](bt_audio/DOCS.md#adapter-over-wi-fi-esp32) a dokumentációban (angolul); a
+kipróbált panelek és a bekötés a [firmware
+tárolójában](https://github.com/jtk-works/ha-bt-audio-esp32-bluetooth-adapter) találhatók.
+
 ## Nyelvek
 
 A panel a Home Assistant-profilja nyelvét használja. Ezt a ⚙ Beállítások → **Általános** → **Nyelv** alatt módosíthatja.
@@ -195,4 +222,6 @@ fordítások. A REST API leírása: [docs/API.md](docs/API.md).
 [GPL-3.0](LICENSE). A BT Audio-t ingyen használhatja, tanulmányozhatja, módosíthatja és megoszthatja. Ha módosított
 változatot terjeszt, annak a GPL-3.0 alatt kell maradnia, elérhető forráskóddal.
 
-<!-- source: README.md 87c54f25e72f -->
+Mások szoftverei a BT Audióban: [THIRD-PARTY.md](THIRD-PARTY.md).
+
+<!-- source: README.md 6c3af968cd0c -->

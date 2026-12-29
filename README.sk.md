@@ -1,5 +1,7 @@
 # BT Audio pre Home Assistant
 
+by Wojtek
+
 [![Pridať repozitár do Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fjtk-works%2Fha-bt-audio)
 [![Licencia: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
 [![Release](https://img.shields.io/github/v/release/jtk-works/ha-bt-audio)](https://github.com/jtk-works/ha-bt-audio/releases/latest)
@@ -34,8 +36,12 @@ Spárujte reproduktor v paneli, dajte mu názov zóny a v Music Assistant sa obj
 - **Reproduktor sa medzi skladbami nevypína** a **dva reproduktory hrajú synchrónne**, keď ich prehrávače zoskupíte v
   Music Assistant (s korekciou oneskorenia pre každý reproduktor).
 - **Sila signálu** každého pripojeného reproduktora v percentách, v dB alebo slovným popisom.
-- **Jedno zvukové zariadenie na adaptér**: druhý reproduktor alebo slúchadlá na tom istom adaptéri by zdieľali jeho
-  šírku pásma a spôsobovali výpadky, preto to BT Audio odmietne a upozorní vás (dá sa vypnúť).
+- **Jeden adaptér, jedno alebo viac zariadení**: predvolene má každý adaptér jeden reproduktor, zvuk je tak
+  najstabilnejší. Jeden adaptér však môže obsluhovať aj viac reproduktorov, alebo reproduktor a telefón. Bluetooth
+  prenesie len obmedzené množstvo dát, zvuk potom môže vypadávať.
+- **ESP32 ako adaptér Bluetooth cez Wi-Fi**: [doska na
+  nabíjačke](https://github.com/jtk-works/ha-bt-audio-esp32-bluetooth-adapter) v inej miestnosti hrá na tamojšom
+  reproduktore alebo prijíma hudbu z telefónu. BT Audio do nej nahrá firmvér cez USB a aktualizuje ho cez Wi-Fi.
 - **Panel vo vašom jazyku**: riadi sa jazykom vášho profilu Home Assistant (15 európskych jazykov, inak angličtina).
 - **Predvolene bezpečný**: panel a API sú dostupné len cez Home Assistant (Ingress, za prihlásením do HA).
 
@@ -49,8 +55,8 @@ flowchart LR
   BT -- Bluetooth --> S2["Reproduktor 2"]
 ```
 
-Každý reproduktor má vlastný adaptér Bluetooth a vlastný prehrávač v Music Assistant. Hlasitosť a tlačidlá fungujú
-oboma smermi. Telefón prevezme reproduktor len počas prehrávania.
+Každý reproduktor má vlastný prehrávač v Music Assistant a zvyčajne aj vlastný adaptér Bluetooth. Hlasitosť a tlačidlá
+fungujú oboma smermi. Telefón prevezme reproduktor len počas prehrávania.
 
 ## Požiadavky
 
@@ -58,7 +64,7 @@ oboma smermi. Telefón prevezme reproduktor len počas prehrávania.
 |---|---|
 | Home Assistant | Home Assistant OS alebo Supervised (doplnky vyžadujú Supervisor); `amd64` alebo `aarch64` |
 | Music Assistant | s poskytovateľom prehrávačov **Snapcast** (stačí jeho vstavaný Snapserver) |
-| Adaptér Bluetooth | jeden adaptér na každý reproduktor, ktorý hrá súčasne (vstavaný alebo USB, podporovaný jadrom HAOS) |
+| Adaptér Bluetooth | vstavaný alebo USB, podporovaný jadrom HAOS; najlepšie jeden na každý reproduktor, ktorý hrá súčasne, ale jeden zvládne aj viac |
 | Reproduktor | akýkoľvek reproduktor Bluetooth s A2DP; pre spoločný ovládač hlasitosti AVRCP Absolute Volume |
 
 ### Vyskúšané na
@@ -66,7 +72,7 @@ oboma smermi. Telefón prevezme reproduktor len počas prehrávania.
 | | |
 |---|---|
 | Počítač | Dell OptiPlex 3000 s Proxmoxom: Home Assistant OS vo virtuálnom stroji, adaptéry Bluetooth doň odovzdané |
-| Adaptér Bluetooth | UGREEN BT5.4 Adapter |
+| Adaptér Bluetooth | UGREEN BT5.4 Adapter; ESP32-S3 + ESP32 (Wi-Fi) |
 | Reproduktor | JBL Go 3, JBL GO |
 | Telefón | HONOR Magic6 Pro |
 
@@ -74,6 +80,7 @@ oboma smermi. Telefón prevezme reproduktor len počas prehrávania.
 
 1. Kliknite na tlačidlo **Pridať repozitár** vyššie, alebo ho pridajte ručne: Home Assistant → **Nastavenia →
    Doplnky → Obchod s doplnkami → ⋮ → Repozitáre** → vložte `https://github.com/jtk-works/ha-bt-audio` → **Pridať**.
+   Od verzie Home Assistant 2026.2 sa doplnky volajú **Apps** (aplikácie).
 2. Nájdite **BT Audio** v obchode s doplnkami a kliknite na **Inštalovať**. Obraz sa zostavuje na vašom zariadení,
    takže prvá inštalácia trvá niekoľko minút.
 3. Kliknite na **Spustiť**, zapnite **Zobraziť na bočnom paneli** a otvorte **BT Audio** z bočného panela.
@@ -131,6 +138,24 @@ vráti. ⚙ Nastavenia → **Telefóny** mení tieto časy alebo Music Assistant
 hlasitosti telefónu posúvajú ten istý posúvač a hovory zostávajú v telefóne.
 
 Viac: [Hudba z telefónu](bt_audio/DOCS.md#playing-from-a-phone) v dokumentácii (po anglicky).
+
+## Reproduktor v inej miestnosti: ESP32
+
+Adaptéry počítača s Home Assistant nedosiahnu do každej miestnosti. ESP32 na nabíjačke telefónu tam funguje ako ďalší
+adaptér Bluetooth cez Wi-Fi: pre reproduktor, pre telefón alebo pre oboje.
+
+<img src="docs/images/esp-write-en.png" width="49%" alt="Nahratie ESP32 z panela"> <img src="docs/images/adapters-en.png" width="49%" alt="Nastavenia adaptéra ESP32">
+
+1. Vezmite dve dosky (ESP32-S3 + ESP32 alebo dve ESP32) a šesť krátkych vodičov pre vysokú kvalitu, alebo jediné ESP32
+   bez vodičov.
+2. Pripojte dosku k USB počítača s Home Assistant a kliknite na ⚙ Nastavenia → **Adaptéry** → **Nahrať ESP32 cez
+   USB**. Panel ukáže zapojenie pre vaše dosky a nastaví Wi-Fi. Ak je doska pri inom počítači, použite [webovú
+   stránku](https://jtk-works.github.io/ha-bt-audio-esp32-bluetooth-adapter/); nič sa neinštaluje.
+3. Pripojte dosku k nabíjačke v jej miestnosti. Objaví sa medzi adaptérmi s vlastným menom, napríklad „Luna ESP32
+   Wi-Fi“, a ďalšie aktualizácie prichádzajú cez Wi-Fi.
+
+Viac: [Adaptér cez Wi-Fi](bt_audio/DOCS.md#adapter-over-wi-fi-esp32) v dokumentácii (po anglicky); vyskúšané dosky a
+zapojenie sú v [repozitári firmvéru](https://github.com/jtk-works/ha-bt-audio-esp32-bluetooth-adapter).
 
 ## Jazyky
 
@@ -190,4 +215,6 @@ a preklady. REST API opisuje [docs/API.md](docs/API.md).
 [GPL-3.0](LICENSE). BT Audio môžete zadarmo používať, skúmať, meniť a zdieľať. Ak šírite upravenú verziu, musí zostať
 pod licenciou GPL-3.0 a s dostupným zdrojovým kódom.
 
-<!-- source: README.md 87c54f25e72f -->
+Cudzí softvér v BT Audio: [THIRD-PARTY.md](THIRD-PARTY.md).
+
+<!-- source: README.md 6c3af968cd0c -->

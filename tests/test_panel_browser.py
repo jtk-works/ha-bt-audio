@@ -3,12 +3,16 @@
 There is no JavaScript toolchain in the project, so this is the only test that runs app.js.
 """
 
+import html as html_module
 import json
 import re
 import shutil
 import sys
+import time
 from concurrent.futures import ThreadPoolExecutor
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from threading import Thread
 
 import pytest
 
@@ -23,6 +27,8 @@ WINDOWS = {
     'add': 'addModal',
     'phone': 'phoneModal',
     'events': 'eventsModal',
+    'esp': 'espModal',
+    'report': 'reportModal',
 }
 
 
@@ -67,6 +73,12 @@ def test_every_view_is_drawn_without_errors(tmp_path):
     categories = ['general', 'phones', 'adapters', 'ha', 'connection', 'advanced', 'help']
     assert visible['settings'] == categories
     assert visible['settings-connection'] == ['connection']
+    warning = KEYS['banner.breaks_wifi'].replace('{adapter}', 'Luna ESP32 Wi-Fi')
+    assert warning in html_module.unescape(pages['cards'][0])
+    window = html_module.unescape(pages['report'][0])
+    assert '3:15 / 10:00' in window and 'Music: 3.2 min from a phone' in window
+    assert re.search(r'id="rForm"[^>]* href="https://github.com/jtk-works/[^"]*board=ESP32-S3\+DevKit', window)
+    assert '<b>ESP32-S3 DevKit, 42 pins</b>' in window and KEYS['esp_report.unknown'] in window
 
 
 @pytest.mark.skipif(not preview.find_browser(), reason='no Edge or Chrome')
@@ -88,6 +100,79 @@ const waitForLive = setInterval(() => {
     assert '<html lang="pl"' in html
     polish = json.loads((agent / 'static/i18n/pl.json').read_text('utf-8'))
     assert re.search(r'id="live"[^>]*>([^<]*)<', html)[1] == polish['live.connected']
+
+
+WIZARD = """
+const seen = {};
+const until = async (ready) => {
+  while (!ready()) {
+    await fetch('CLOCK', { mode: 'no-cors' });
+    await new Promise((done) => setTimeout(done, 500));
+  }
+};
+const click = (selector) => document.querySelector(selector).click();
+(async () => {
+  await until(() => $('fPort').value && $('fFound').querySelector('b') && !document.querySelector('.flash-write').disabled);
+  seen.found = [$('fFound').textContent, $('fWifi').value];
+  seen.wires = $('fDrawing').offsetTop < document.querySelector('[data-role=wifi]').offsetTop;
+  click('[data-role=radio]');
+  await until(() => $('fRadioState').textContent === t('esp_flash.done'));
+  click('[data-role=wifi]');
+  await until(() => $('fArrival').textContent === t('esp_flash.wait_writing') && $('fArrival').querySelector('progress'));
+  await until(() => !$('fNetwork').hidden);
+  $('fSsid').value = '0';
+  $('fPassword').value = 'wrongpassword';
+  click('[data-action=flash-join]');
+  await until(() => $('fWifiState').textContent === t('esp_flash.error_wifi_password'));
+  seen.again = !$('fNetwork').hidden;
+  await until(() => !document.querySelector('[data-action=flash-join]').disabled);
+  $('fSsid').value = '0';
+  $('fPassword').value = 'secret password';
+  click('[data-action=flash-join]');
+  await until(() => $('fArrival').textContent === t('esp_flash.wait_wires'));
+  await until(() => $('fArrival').textContent.startsWith(t('esp_flash.added')));
+  seen.boards = S.esp_adapters.length;
+  document.body.dataset.seen = JSON.stringify(seen);
+})();
+"""
+
+
+@pytest.fixture
+def clock():
+    """The clock of the headless browser runs ahead, but it waits for an answer: this server takes 0.1 s for one."""
+
+    class Slow(BaseHTTPRequestHandler):
+        def do_GET(self):
+            time.sleep(0.1)
+            self.send_response(204)
+            self.end_headers()
+
+        def log_message(self, *args):
+            pass
+
+    server = ThreadingHTTPServer(('127.0.0.1', 0), Slow)
+    Thread(target=server.serve_forever, daemon=True).start()
+    yield f'http://127.0.0.1:{server.server_port}/'
+    server.shutdown()
+
+
+@pytest.mark.skipif(not preview.find_browser(), reason='no Edge or Chrome')
+def test_an_esp32_on_usb_becomes_an_adapter(tmp_path, monkeypatch, clock):
+    agent = tmp_path / 'agent'
+    shutil.copytree(preview.AGENT, agent)
+    monkeypatch.setattr(preview, 'AGENT', agent)
+    with open(agent / 'static/app.js', 'a', encoding='utf-8') as js:
+        js.write(WIZARD.replace('CLOCK', clock))
+    with preview.Panel(tmp_path) as panel:
+        result = panel.browse('esp', '--dump-dom', '--virtual-time-budget=90000')
+        status = panel.api('GET', '/status')
+    seen = re.search(r'data-seen="([^"]*)"', result.stdout)
+    assert seen, result.stderr[-1500:]
+    seen = json.loads(html_module.unescape(seen[1]))
+    assert seen['wires'] and seen['again'] and seen['boards'] == 2
+    assert 'ESP32-S3 DevKit' in seen['found'][0] and seen['found'][1] == 'esp32s3-devkit-42'
+    assert len(status['esp_adapters']) == 2 and not status['esp_expected']
+    assert 'secret password' not in result.stdout + str(status)
 
 
 def test_every_setting_is_in_one_category():

@@ -1,5 +1,7 @@
 # BT Audio pour Home Assistant
 
+by Wojtek
+
 [![Ajouter le dépôt à Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fjtk-works%2Fha-bt-audio)
 [![Licence : GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
 [![Release](https://img.shields.io/github/v/release/jtk-works/ha-bt-audio)](https://github.com/jtk-works/ha-bt-audio/releases/latest)
@@ -36,8 +38,13 @@ module et son panneau de la barre latérale.
 - **L’enceinte reste allumée entre les morceaux**, et **deux enceintes jouent en synchronisation** quand leurs
   lecteurs sont groupés dans Music Assistant (avec une correction de latence par enceinte).
 - **Force du signal** de chaque enceinte connectée, en pourcentage, en dB ou sous forme de description.
-- **Un seul appareil audio par adaptateur** : une deuxième enceinte ou un casque sur le même adaptateur partagerait
-  sa bande passante et provoquerait des coupures ; BT Audio le refuse donc et vous avertit (désactivable).
+- **Un adaptateur, un ou plusieurs appareils** : par défaut, chaque adaptateur sert une enceinte, ce qui donne le son
+  le plus stable. Un adaptateur peut aussi servir plusieurs enceintes, ou une enceinte et un téléphone. Le Bluetooth
+  transmet une quantité limitée de données ; le son peut alors se couper.
+- **Un ESP32 comme adaptateur Bluetooth par Wi-Fi** : une [carte branchée sur un
+  chargeur](https://github.com/jtk-works/ha-bt-audio-esp32-bluetooth-adapter) dans une autre pièce joue sur une
+  enceinte de cette pièce ou reçoit la musique d’un téléphone. BT Audio y écrit le firmware par USB et le met à jour
+  par Wi-Fi.
 - **Panneau dans votre langue** : suit la langue de votre profil Home Assistant (15 langues européennes, anglais par
   défaut).
 - **Sécurisé par défaut** : le panneau et l’API ne sont servis que via Home Assistant (Ingress, derrière la connexion
@@ -53,8 +60,8 @@ flowchart LR
   BT -- Bluetooth --> S2["Enceinte 2"]
 ```
 
-Chaque enceinte a son propre adaptateur Bluetooth et son propre lecteur dans Music Assistant. Le volume et les boutons
-fonctionnent dans les deux sens. Un téléphone n’occupe une enceinte que pendant qu’il joue.
+Chaque enceinte a son propre lecteur dans Music Assistant et, en général, son propre adaptateur Bluetooth. Le volume
+et les boutons fonctionnent dans les deux sens. Un téléphone n’occupe une enceinte que pendant qu’il joue.
 
 ## Prérequis
 
@@ -62,7 +69,7 @@ fonctionnent dans les deux sens. Un téléphone n’occupe une enceinte que pend
 |---|---|
 | Home Assistant | Home Assistant OS ou Supervised (les modules complémentaires exigent le Supervisor) ; `amd64` ou `aarch64` |
 | Music Assistant | avec le fournisseur de lecteurs **Snapcast** (son Snapserver intégré suffit) |
-| Adaptateur Bluetooth | un adaptateur par enceinte qui joue en même temps (intégré ou USB, pris en charge par le noyau HAOS) |
+| Adaptateur Bluetooth | intégré ou USB, pris en charge par le noyau HAOS ; idéalement un par enceinte qui joue en même temps, mais un seul peut en servir plusieurs |
 | Enceinte | toute enceinte Bluetooth avec A2DP ; AVRCP Absolute Volume pour le bouton de volume commun |
 
 ### Testé avec
@@ -70,7 +77,7 @@ fonctionnent dans les deux sens. Un téléphone n’occupe une enceinte que pend
 | | |
 |---|---|
 | Ordinateur | Dell OptiPlex 3000 avec Proxmox : Home Assistant OS dans une machine virtuelle à laquelle les adaptateurs Bluetooth sont transmis |
-| Adaptateur Bluetooth | UGREEN BT5.4 Adapter |
+| Adaptateur Bluetooth | UGREEN BT5.4 Adapter; ESP32-S3 + ESP32 (Wi-Fi) |
 | Enceinte | JBL Go 3, JBL GO |
 | Téléphone | HONOR Magic6 Pro |
 
@@ -79,6 +86,7 @@ fonctionnent dans les deux sens. Un téléphone n’occupe une enceinte que pend
 1. Cliquez sur le bouton **Ajouter le dépôt** ci-dessus, ou ajoutez-le à la main : Home Assistant → **Paramètres →
    Modules complémentaires → Boutique des modules complémentaires → ⋮ → Dépôts** → collez
    `https://github.com/jtk-works/ha-bt-audio` → **Ajouter**.
+   Depuis Home Assistant 2026.2, les modules complémentaires s’appellent **Apps** (applications).
 2. Trouvez **BT Audio** dans la boutique et cliquez sur **Installer**. L’image est construite sur votre appareil, la
    première installation prend donc quelques minutes.
 3. Cliquez sur **Démarrer**, activez **Afficher dans la barre latérale** et ouvrez **BT Audio** depuis la barre
@@ -139,6 +147,27 @@ téléphone.
 
 En savoir plus : [La musique de votre téléphone](bt_audio/DOCS.md#playing-from-a-phone) dans la documentation (en
 anglais).
+
+## Une enceinte dans une autre pièce : ESP32
+
+Les adaptateurs de l’ordinateur Home Assistant n’atteignent pas toutes les pièces. Un ESP32 sur un chargeur de
+téléphone y sert d’adaptateur Bluetooth supplémentaire, par Wi-Fi : pour une enceinte, pour un téléphone ou pour les
+deux.
+
+<img src="docs/images/esp-write-en.png" width="49%" alt="Écrire un ESP32 depuis le panneau"> <img src="docs/images/adapters-en.png" width="49%" alt="Paramètres d’un adaptateur ESP32">
+
+1. Prenez deux cartes (ESP32-S3 + ESP32, ou deux ESP32) et six fils courts pour une haute qualité, ou un seul ESP32
+   sans fils.
+2. Branchez la carte sur un port USB de l’ordinateur Home Assistant et cliquez sur ⚙ Paramètres → **Adaptateurs** →
+   **Écrire un ESP32 par USB**. Le panneau montre le câblage de vos cartes et configure le Wi-Fi. Si la carte est près
+   d’un autre ordinateur, utilisez la [page web](https://jtk-works.github.io/ha-bt-audio-esp32-bluetooth-adapter/) ;
+   il n’y a rien à installer.
+3. Branchez la carte sur un chargeur dans sa pièce. Elle apparaît parmi les adaptateurs avec son propre nom, par
+   exemple « Luna ESP32 Wi-Fi », et les mises à jour suivantes passent par le Wi-Fi.
+
+En savoir plus : [Adaptateur par Wi-Fi](bt_audio/DOCS.md#adapter-over-wi-fi-esp32) dans la documentation (en anglais)
+; les cartes testées et le câblage se trouvent dans le [dépôt du
+firmware](https://github.com/jtk-works/ha-bt-audio-esp32-bluetooth-adapter).
 
 ## Langues
 
@@ -202,4 +231,6 @@ traductions. L’API REST est décrite dans [docs/API.md](docs/API.md).
 [GPL-3.0](LICENSE). Vous pouvez utiliser, étudier, modifier et partager BT Audio gratuitement. Si vous distribuez une
 version modifiée, elle doit rester sous GPL-3.0 avec son code source disponible.
 
-<!-- source: README.md 87c54f25e72f -->
+Logiciels tiers dans BT Audio: [THIRD-PARTY.md](THIRD-PARTY.md).
+
+<!-- source: README.md 6c3af968cd0c -->

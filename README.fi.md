@@ -1,5 +1,7 @@
 # BT Audio Home Assistantille
 
+by Wojtek
+
 [![Lisää repositorio Home Assistantiin](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fjtk-works%2Fha-bt-audio)
 [![Lisenssi: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
 [![Release](https://img.shields.io/github/v/release/jtk-works/ha-bt-audio)](https://github.com/jtk-works/ha-bt-audio/releases/latest)
@@ -34,8 +36,13 @@ Parita kaiutin paneelista, anna sille vyöhykkeen nimi, niin se näkyy Music Ass
 - **Kaiutin pysyy päällä kappaleiden välissä**, ja **kaksi kaiutinta soi tahdissa**, kun niiden soittimet ryhmitetään
   Music Assistantissa (viiveen korjaus kaiutinkohtaisesti).
 - **Signaalin voimakkuus** jokaiselle yhdistetylle kaiuttimelle prosentteina, desibeleinä (dB) tai sanallisesti.
-- **Yksi äänilaite sovitinta kohden**: toinen kaiutin tai kuulokkeet samassa sovittimessa jakaisi sen kaistan ja
-  aiheuttaisi katkoja, joten BT Audio estää sen ja varoittaa (voidaan poistaa käytöstä).
+- **Yksi sovitin, yksi tai useampi laite**: oletuksena jokaisella sovittimella on yksi kaiutin, jolloin ääni on
+  vakain. Yksi sovitin voi halutessasi palvella myös useaa kaiutinta tai kaiutinta ja puhelinta. Bluetooth siirtää
+  rajallisen määrän dataa, joten ääni voi silloin pätkiä.
+- **ESP32 Bluetooth-sovittimena Wi-Fin kautta**: [laturiin kytketty
+  kortti](https://github.com/jtk-works/ha-bt-audio-esp32-bluetooth-adapter) toisessa huoneessa soittaa siellä olevaan
+  kaiuttimeen tai vastaanottaa musiikin puhelimesta. BT Audio kirjoittaa laiteohjelmiston USB:n kautta ja päivittää
+  sen Wi-Fin kautta.
 - **Paneeli omalla kielelläsi**: seuraa Home Assistant -profiilisi kieltä (15 eurooppalaista kieltä, muuten
   englanti).
 - **Oletuksena turvallinen**: paneeli ja API ovat käytettävissä vain Home Assistantin kautta (Ingress, HA-kirjautumisen
@@ -51,8 +58,8 @@ flowchart LR
   BT -- Bluetooth --> S2["Kaiutin 2"]
 ```
 
-Jokaisella kaiuttimella on oma Bluetooth-sovitin ja oma soitin Music Assistantissa. Äänenvoimakkuus ja painikkeet
-toimivat molempiin suuntiin. Puhelin ottaa kaiuttimen käyttöönsä vain soittaessaan.
+Jokaisella kaiuttimella on oma soitin Music Assistantissa ja yleensä myös oma Bluetooth-sovitin. Äänenvoimakkuus ja
+painikkeet toimivat molempiin suuntiin. Puhelin ottaa kaiuttimen käyttöönsä vain soittaessaan.
 
 ## Vaatimukset
 
@@ -60,7 +67,7 @@ toimivat molempiin suuntiin. Puhelin ottaa kaiuttimen käyttöönsä vain soitta
 |---|---|
 | Home Assistant | Home Assistant OS tai Supervised (lisäosat tarvitsevat Supervisorin); `amd64` tai `aarch64` |
 | Music Assistant | **Snapcast**-soitintarjoajan kanssa (sisäänrakennettu Snapserver riittää) |
-| Bluetooth-sovitin | yksi sovitin jokaista samanaikaisesti soivaa kaiutinta kohden (sisäinen tai USB, HAOS-ytimen tukema) |
+| Bluetooth-sovitin | sisäinen tai USB, HAOS-ytimen tukema; mieluiten yksi jokaista samanaikaisesti soivaa kaiutinta kohden, mutta yksi voi palvella useaa |
 | Kaiutin | mikä tahansa Bluetooth-kaiutin, jossa on A2DP; yhteiseen äänenvoimakkuuden säätimeen AVRCP Absolute Volume |
 
 ### Testattu laitteilla
@@ -68,7 +75,7 @@ toimivat molempiin suuntiin. Puhelin ottaa kaiuttimen käyttöönsä vain soitta
 | | |
 |---|---|
 | Tietokone | Dell OptiPlex 3000 ja Proxmox: Home Assistant OS virtuaalikoneessa, johon Bluetooth-sovittimet on liitetty |
-| Bluetooth-sovitin | UGREEN BT5.4 Adapter |
+| Bluetooth-sovitin | UGREEN BT5.4 Adapter; ESP32-S3 + ESP32 (Wi-Fi) |
 | Kaiutin | JBL Go 3, JBL GO |
 | Puhelin | HONOR Magic6 Pro |
 
@@ -76,6 +83,7 @@ toimivat molempiin suuntiin. Puhelin ottaa kaiuttimen käyttöönsä vain soitta
 
 1. Napsauta yllä olevaa **Lisää repositorio** -painiketta tai lisää se käsin: Home Assistant → **Asetukset →
    Lisäosat → Lisäosakauppa → ⋮ → Repositoriot** → liitä `https://github.com/jtk-works/ha-bt-audio` → **Lisää**.
+   Home Assistant 2026.2:sta alkaen lisäosien nimi on **Apps** (sovellukset).
 2. Etsi **BT Audio** lisäosakaupasta ja napsauta **Asenna**. Levykuva rakennetaan laitteellasi, joten ensimmäinen
    asennus kestää muutaman minuutin.
 3. Napsauta **Käynnistä**, ota käyttöön **Näytä sivupalkissa** ja avaa **BT Audio** sivupalkista.
@@ -132,6 +140,25 @@ palaa pehmeästi voimistuen. ⚙ Asetukset → **Puhelimet** muuttaa aikoja tai 
 sijaan. Puhelimen äänenvoimakkuuspainikkeet liikuttavat samaa liukusäädintä, ja puhelut pysyvät puhelimessa.
 
 Lisää: [Musiikkia puhelimesta](bt_audio/DOCS.md#playing-from-a-phone) dokumentaatiossa (englanniksi).
+
+## Kaiutin toisessa huoneessa: ESP32
+
+Home Assistant -tietokoneen sovittimet eivät yllä jokaiseen huoneeseen. Puhelimen laturiin kytketty ESP32 toimii
+siellä yhtenä Bluetooth-sovittimena lisää Wi-Fin kautta: kaiuttimelle, puhelimelle tai molemmille.
+
+<img src="docs/images/esp-write-en.png" width="49%" alt="ESP32:n kirjoittaminen paneelista"> <img src="docs/images/adapters-en.png" width="49%" alt="ESP32-sovittimen asetukset">
+
+1. Ota kaksi korttia (ESP32-S3 + ESP32 tai kaksi ESP32:ta) ja kuusi lyhyttä johtoa, kun haluat korkean laadun, tai
+   yksi ESP32 ilman johtoja.
+2. Kytke kortti Home Assistant -tietokoneen USB-porttiin ja napsauta ⚙ Asetukset → **Sovittimet** → **Kirjoita ESP32
+   USB:n kautta**. Paneeli näyttää korttiesi johdotuksen ja määrittää Wi-Fin. Jos kortti on toisen tietokoneen luona,
+   käytä [verkkosivua](https://jtk-works.github.io/ha-bt-audio-esp32-bluetooth-adapter/); mitään ei tarvitse asentaa.
+3. Kytke kortti laturiin omassa huoneessaan. Se näkyy sovittimien joukossa omalla nimellään, esimerkiksi ”Luna ESP32
+   Wi-Fi”, ja myöhemmät päivitykset tulevat Wi-Fin kautta.
+
+Lisää: [Sovitin Wi-Fin kautta](bt_audio/DOCS.md#adapter-over-wi-fi-esp32) dokumentaatiossa (englanniksi); kokeillut
+kortit ja johdotus ovat [laiteohjelmiston
+repositoriossa](https://github.com/jtk-works/ha-bt-audio-esp32-bluetooth-adapter).
 
 ## Kielet
 
@@ -193,4 +220,6 @@ julkaisut ja käännökset. REST-API on kuvattu tiedostossa [docs/API.md](docs/A
 [GPL-3.0](LICENSE). Saat käyttää, tutkia, muuttaa ja jakaa BT Audiota maksutta. Jos levität muutettua versiota, sen on
 pysyttävä GPL-3.0-lisenssin alla ja sen lähdekoodin on oltava saatavilla.
 
-<!-- source: README.md 87c54f25e72f -->
+Muiden ohjelmistot BT Audiossa: [THIRD-PARTY.md](THIRD-PARTY.md).
+
+<!-- source: README.md 6c3af968cd0c -->

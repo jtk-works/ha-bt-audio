@@ -15,7 +15,12 @@ class ZoneSupervisor:
     BACKOFF = [2, 5, 10, 20, 30, 60]  # other errors (sink, routing, snapclient)
     HEALTH_INTERVAL = 10  # s: light check of a zone in the READY state
     SINK_WAIT_STEPS = 20  # x 0.5 s
+    RECONNECT_PAUSE = 2  # s
     POWER_ON_EVERY = 60  # s between attempts to switch on a zone's adapter
+
+    @staticmethod
+    def before_restart(zone) -> None:
+        """snapclient goes away for a moment, which stops the music in Music Assistant. Set in context.py."""
 
     def __init__(self, store, bluez, audio, notify, volume=None):
         self.store = store
@@ -74,6 +79,7 @@ class ZoneSupervisor:
             exit_code=code,
             stderr=zone.snapclient_last_error,
         )
+        self.before_restart(zone)
         self.wakeups.setdefault(zone_id, asyncio.Event()).set()
 
     async def _sleep(self, zone, seconds: float) -> None:
@@ -257,6 +263,7 @@ class ZoneSupervisor:
                     zone.state == ZoneState.READY
                     and sink == zone.sink_name
                     and (zone.snapclient_policy.value == "disabled" or await self.audio.process_alive(zone))
+                    and not (pulse and self.volume and await self.volume.outdated(zone))
                 ):
                     if pulse and not zone.routing_ok and zone.snapclient_policy.value != "disabled":
                         # snapclient opens its stream when playback starts; it may land on the default sink.
@@ -268,8 +275,11 @@ class ZoneSupervisor:
                     continue
 
                 zone.sink_name = sink
-                if pulse and self.volume:
-                    await self.volume.apply_on_connect(zone, device)
+                if pulse and self.volume and await self.volume.apply_on_connect(zone, device):
+                    await self.audio.park(zone)  # first, so PulseAudio does not move the stream to another speaker
+                    await self.bluez.disconnect(zone.adapter_id, zone.device_mac)
+                    await asyncio.sleep(self.RECONNECT_PAUSE)
+                    continue
                 if zone.snapclient_policy.value != "disabled":
                     wanted_mixer = await self.audio.mixer_arg(zone) or "software"
                     if await self.audio.process_alive(zone) and zone.snapclient_mixer != wanted_mixer:
@@ -282,6 +292,7 @@ class ZoneSupervisor:
                             old=zone.snapclient_mixer,
                             new=wanted_mixer,
                         )
+                        self.before_restart(zone)
                         await self.audio.stop(zone.id)
                     spawned_on = self.audio.spawn_sinks.get(zone.id)
                     if pulse and spawned_on and spawned_on != sink and await self.audio.process_alive(zone):
@@ -295,6 +306,7 @@ class ZoneSupervisor:
                             old=spawned_on,
                             new=sink,
                         )
+                        self.before_restart(zone)
                         await self.audio.stop(zone.id)
                     if not await self.audio.process_alive(zone):
                         await self.audio.ensure_snapclient(zone)

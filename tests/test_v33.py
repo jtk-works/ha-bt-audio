@@ -220,7 +220,8 @@ async def test_resume_after_ma_restart(store, monkeypatch):
     assert zone.ma_was_playing is True
     assert await wait_until(lambda: c.connected, timeout=10)  # the client reconnects
     assert await wait_until(lambda: ("players/cmd/play", {"player_id": "ma_bamsalon"}) in fake.commands, timeout=5)
-    assert any(e.type == "resume" and e.code == "resume.done" for e in store.events)
+    # Written after the answer to the command, so a moment later.
+    assert await wait_until(lambda: any(e.type == "resume" and e.code == "resume.done" for e in store.events))
     c._task.cancel()
     await fake.stop()
 
@@ -362,7 +363,105 @@ async def test_volume_software_mode_pins_sink_to_100(store):
     assert audio.sink_volumes == [100]
 
 
+async def test_speaker_known_to_report_its_volume_gets_a_moment(store):
+    audio = FakeAudio(hw=False, volume=13)
+    sync = VolumeSync(store, audio, SnapcastControl(store, lambda: ("127.0.0.1", 1), None))
+    zone = make_zone(store, sink_name=SINK, effective_volume_mode=VolumeMode.ABSOLUTE)
+    device = store.upsert(Device(mac=MAC, adapter_id="hci0", paired=True, connected=True, hw_volume=True))
+    task = asyncio.create_task(sync.apply_on_connect(zone, device))
+    await asyncio.sleep(0.1)
+    audio.info = {**audio.info, "hw_volume": True, "volume_percent": 46}
+    await task
+    assert zone.effective_volume_mode == VolumeMode.ABSOLUTE and zone.volume == 46
+    assert audio.sink_volumes == []  # not set to 100 % in between
+
+
+async def test_a_speaker_that_stays_silent_is_connected_again_once(store, monkeypatch):
+    monkeypatch.setattr(VolumeSync, "HW_WAIT", 0.02)
+    monkeypatch.setattr(VolumeSync, "HW_STEP", 0.01)
+    audio = FakeAudio(hw=False, volume=13)
+    sync = VolumeSync(store, audio, SnapcastControl(store, lambda: ("127.0.0.1", 1), None))
+    zone = make_zone(store, sink_name=SINK, effective_volume_mode=VolumeMode.ABSOLUTE)
+    device = store.upsert(Device(mac=MAC, adapter_id="hci0", paired=True, connected=True, hw_volume=True))
+
+    assert await sync.apply_on_connect(zone, device)
+    assert zone.effective_volume_mode == VolumeMode.ABSOLUTE and audio.sink_volumes == []
+    assert store.events[-1].code == "volume.reconnect"
+    audio.info = {**audio.info, "hw_volume": True}
+    assert not await sync.apply_on_connect(zone, device) and zone.volume == 13
+
+    # Silent twice in a row: it plays in software mode, and is not connected again and again.
+    audio.info = {**audio.info, "hw_volume": False}
+    assert await sync.apply_on_connect(zone, device)
+    assert not await sync.apply_on_connect(zone, device)
+    assert zone.effective_volume_mode == VolumeMode.SOFTWARE and audio.sink_volumes == [100]
+
+    zone.phone = "Phone"  # its music must not stop
+    assert not await sync.apply_on_connect(zone, device)
+    zone.phone, device.hw_volume = None, False  # never had a volume of its own
+    assert not await sync.apply_on_connect(zone, device)
+
+
+async def test_volume_reported_late_changes_the_mode(store):
+    audio = FakeAudio(hw=False, volume=46)
+    sync = VolumeSync(store, audio, SnapcastControl(store, lambda: ("127.0.0.1", 1), None))
+    zone = make_zone(store, sink_name=SINK)
+    device = store.upsert(Device(mac=MAC, adapter_id="hci0", paired=True, connected=True))
+    woken, phone = [], []
+
+    async def to_phone(zone, percent):
+        phone.append(percent)
+
+    sync.on_outdated, sync.on_zone_volume = woken.append, to_phone
+    await sync.apply_on_connect(zone, device)
+    assert zone.effective_volume_mode == VolumeMode.SOFTWARE and not await sync.outdated(zone)
+
+    audio.info = {**audio.info, "hw_volume": True}
+    store.get("hci0", MAC).transport_volume_supported = True
+    await sync.on_transport_volume("hci0", MAC, 46)
+    assert woken == [zone.id] and await sync.outdated(zone)
+    await sync.apply_on_connect(zone, device)
+    assert zone.effective_volume_mode == VolumeMode.ABSOLUTE and zone.volume == 46 and phone == [46]
+    assert store.get("hci0", MAC).hw_volume is True and not await sync.outdated(zone)
+
+
 # ---------------------------------------------------------------- supervisor
+
+
+class LateVolume:
+    """The speaker reports its volume only after the zone is ready."""
+
+    def __init__(self):
+        self.late = False
+
+    async def outdated(self, zone):
+        return self.late and zone.effective_volume_mode != VolumeMode.ABSOLUTE
+
+    async def apply_on_connect(self, zone, device):
+        zone.effective_volume_mode = VolumeMode.ABSOLUTE if self.late else VolumeMode.SOFTWARE
+
+
+async def test_supervisor_takes_over_a_volume_reported_late(store, monkeypatch):
+    monkeypatch.setattr(ZoneSupervisor, "HEALTH_INTERVAL", 0.05)
+    store.upsert(Device(mac=MAC, adapter_id="hci0", paired=True, trusted=True, connected=True), True)
+    audio, volume = FakeZoneAudio(), LateVolume()
+    audio.store_device = store.get("hci0", MAC)
+
+    async def notify():
+        pass
+
+    sup = ZoneSupervisor(store, FakeBluez(store, available=True), audio, notify, volume)
+    restarts = []
+    sup.before_restart = restarts.append
+    zone = make_zone(store)
+    sup.start(zone.id)
+    assert await wait_until(lambda: zone.state == ZoneState.READY)
+    volume.late = True
+    assert await wait_until(lambda: zone.snapclient_mixer == "none" and zone.state == ZoneState.READY)
+    assert restarts == [zone]
+    await asyncio.sleep(0.2)
+    assert restarts == [zone]  # once
+    await sup.stop(zone.id)
 
 
 class FakeBluez:
@@ -423,6 +522,37 @@ class FakeZoneAudio:
         self.route_calls += 1
         zone.routing_ok = True  # like ZoneAudioManager.route
         return True, SINK
+
+
+async def test_supervisor_connects_a_silent_speaker_again(store, monkeypatch):
+    monkeypatch.setattr(ZoneSupervisor, "RECONNECT_PAUSE", 0)
+
+    class Volume(LateVolume):
+        silent = True
+
+        async def apply_on_connect(self, zone, device):
+            await super().apply_on_connect(zone, device)
+            again, self.silent = self.silent, False
+            return again
+
+    class Bluez(FakeBluez):
+        async def disconnect(self, adapter_id, mac):
+            assert audio.parked
+            self.store.get(adapter_id, mac).connected = False
+
+    store.upsert(Device(mac=MAC, adapter_id="hci0", paired=True, trusted=True, connected=True), True)
+    audio, bluez = FakeZoneAudio(), Bluez(store, available=True)
+    audio.store_device = store.get("hci0", MAC)
+
+    async def notify():
+        pass
+
+    sup = ZoneSupervisor(store, bluez, audio, notify, Volume())
+    zone = make_zone(store)
+    sup.start(zone.id)
+    assert await wait_until(lambda: zone.state == ZoneState.READY)
+    assert bluez.connect_calls == 1 and audio.store_device.connected
+    await sup.stop(zone.id)
 
 
 async def test_supervisor_reconnect_and_ready_without_loop(store, monkeypatch):

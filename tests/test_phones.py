@@ -16,6 +16,7 @@ from bluetooth_audio_agent.bluez import (
     BluezManager,
     TitleCheck,
     active_players,
+    plays_audio_to_us,
     track_info,
 )
 from bluetooth_audio_agent.models import (
@@ -538,6 +539,9 @@ async def test_pairing_window_adopts_only_a_phone_and_closes(app, monkeypatch):
     assert r['running'] and r['visible_as'] == 'Homeassistant - TP-Link UB500 Adapter' and visible == [('hci1', 60)]
 
     app.upsert(Device(mac=FLIP, adapter_id='hci1', paired=True, raw={'uuids': [A2DP_SINK_UUID]}))  # a speaker
+    both = [A2DP_SOURCE_UUID, A2DP_SINK_UUID]
+    assert plays_audio_to_us(Device(mac=OTHER, raw={'uuids': both, 'icon': 'computer'}))
+    assert not plays_audio_to_us(Device(mac=OTHER, raw={'uuids': both, 'icon': 'audio-card'}))
     assert not await context.phones._adopt()  # nor the phone that was paired before and did not connect
     app.upsert(Device(mac=MAGIC, name='Magic6 Pro', adapter_id='hci1', paired=True, raw={'uuids': [A2DP_SOURCE_UUID]}))
     for _ in range(30):
@@ -828,3 +832,94 @@ async def test_idle_phone_is_disconnected(rig):
     await wait(0)
     await wait(7)
     assert rig.store.events[-1].code == 'phone.idle_failed'
+
+
+# ---------------------------------------------------------------- a phone that does not use our volume
+
+
+@pytest.fixture
+def silent_phone(rig, monkeypatch):
+    rig.renewed = []
+
+    async def renew(adapter_id, mac):
+        rig.renewed.append((adapter_id, mac))
+
+    monkeypatch.setattr(rig.bluez, 'renew_remote_control', renew)
+
+    async def tell(what, kind, seconds=0.0, direction='from'):
+        rig.phones.on_volume_message('hci1', {'device': MAGIC, 'direction': direction, 'what': what, 'kind': kind})
+        rig.now[0] += seconds
+        await rig.phones.reconcile()
+        await asyncio.sleep(0.01)
+
+    rig.tell = tell
+    return rig
+
+
+async def test_silent_phone_gets_its_remote_control_again_once(silent_phone):
+    r = silent_phone
+    await r.tell('events', 'notify', 60)
+    assert not r.renewed  # it plays somewhere else, so it has no reason to tell its volume here
+    await play(r)
+    await r.tell('events', 'interim', 1, direction='to')
+    assert not r.renewed
+    r.now[0] += 4
+    await r.phones.reconcile()
+    await asyncio.sleep(0.01)
+    assert r.renewed == [('hci1', MAGIC)] and r.store.events[-1].code == 'phone.volume_renewed'
+    await r.tell('events', 'notify', 60)
+    assert len(r.renewed) == 1  # it did not help: not again and again
+    r.store.get('hci1', MAGIC).connected = False
+    await r.phones.reconcile()
+    r.store.get('hci1', MAGIC).connected = True
+    await play(r)
+    await r.tell('events', 'notify', 5)
+    assert len(r.renewed) == 2
+
+
+async def test_phone_that_tells_its_volume_is_left_alone(silent_phone):
+    r = silent_phone
+    await play(r)
+    await r.tell('events', 'notify')
+    await r.tell('set', 'control', 60)
+    await r.tell('events', 'notify', 60)  # after every change of ours
+    assert not r.renewed
+
+
+async def test_failed_renewal_is_reported(silent_phone, monkeypatch):
+    r = silent_phone
+
+    async def broken(adapter_id, mac):
+        raise RuntimeError('gone')
+
+    monkeypatch.setattr(r.bluez, 'renew_remote_control', broken)
+    await play(r)
+    await r.tell('events', 'notify', 5)
+    assert r.store.events[-1].code == 'phone.volume_renew_failed' and r.store.events[-1].data['error'] == 'gone'
+
+
+async def test_a_shortcut_only_for_one_speaker_on_the_same_adapter(rig):
+    told = []
+    rig.phones.on_shortcut = told.append
+    await play(rig)
+    assert told[-1] == {}  # another adapter
+    rig.flip.adapter_id = 'hci1'
+    await rig.phones.reconcile()
+    assert told[-1] == {'hci1': (MAGIC, FLIP)}
+    rig.flip.effective_volume_mode = VolumeMode.SOFTWARE  # the phone would play at full volume
+    await rig.phones.reconcile()
+    assert told[-1] == {}
+    rig.flip.effective_volume_mode = VolumeMode.ABSOLUTE
+    await rig.phones.reconcile()
+    assert told[-1]
+
+    route = rig.audio.route
+
+    async def routed(zone):
+        assert told[-1] == {}  # before Music Assistant plays there again
+        told.append('routed')
+        await route(zone)
+
+    rig.audio.route = routed
+    await stop(rig)
+    assert 'routed' in told and told[-1] == {}

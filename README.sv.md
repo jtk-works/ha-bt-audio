@@ -1,5 +1,7 @@
 # BT Audio för Home Assistant
 
+by Wojtek
+
 [![Lägg till förrådet i Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fjtk-works%2Fha-bt-audio)
 [![Licens: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
 [![Release](https://img.shields.io/github/v/release/jtk-works/ha-bt-audio)](https://github.com/jtk-works/ha-bt-audio/releases/latest)
@@ -33,8 +35,12 @@ Parkoppla en högtalare i panelen, ge den ett zonnamn, så dyker den upp i Music
 - **Högtalaren förblir på mellan låtarna**, och **två högtalare spelar synkront** när deras spelare grupperas i Music
   Assistant (med fördröjningskorrigering per högtalare).
 - **Signalstyrka** för varje ansluten högtalare, i procent, i dB eller som beskrivning.
-- **En ljudenhet per adapter**: en andra högtalare eller hörlurar på samma adapter skulle dela på bandbredden och
-  ge avbrott, så BT Audio nekar det och varnar dig (kan stängas av).
+- **En adapter, en eller flera enheter**: som standard har varje adapter en högtalare, vilket ger det stabilaste
+  ljudet. Du kan låta en adapter betjäna flera högtalare, eller en högtalare och en telefon. Bluetooth överför en
+  begränsad mängd data, så ljudet kan då hacka.
+- **En ESP32 som Bluetooth-adapter via Wi-Fi**: ett [kort på en
+  laddare](https://github.com/jtk-works/ha-bt-audio-esp32-bluetooth-adapter) i ett annat rum spelar på en högtalare
+  där eller tar emot musiken från en telefon. BT Audio skriver dess firmware via USB och uppdaterar den via Wi-Fi.
 - **Panelen på ditt språk**: följer språket i din Home Assistant-profil (15 europeiska språk, annars engelska).
 - **Säkert som standard**: panelen och API:t nås bara via Home Assistant (Ingress, bakom HA-inloggningen).
 
@@ -48,8 +54,8 @@ flowchart LR
   BT -- Bluetooth --> S2["Högtalare 2"]
 ```
 
-Varje högtalare har sin egen Bluetooth-adapter och sin egen spelare i Music Assistant. Volym och knappar fungerar åt
-båda hållen. En telefon tar bara över en högtalare medan den spelar.
+Varje högtalare har sin egen spelare i Music Assistant och oftast sin egen Bluetooth-adapter. Volym och knappar
+fungerar åt båda hållen. En telefon tar bara över en högtalare medan den spelar.
 
 ## Krav
 
@@ -57,7 +63,7 @@ båda hållen. En telefon tar bara över en högtalare medan den spelar.
 |---|---|
 | Home Assistant | Home Assistant OS eller Supervised (tillägg kräver Supervisor); `amd64` eller `aarch64` |
 | Music Assistant | med spelarleverantören **Snapcast** (den inbyggda Snapservern räcker) |
-| Bluetooth-adapter | en adapter per högtalare som spelar samtidigt (inbyggd eller USB, som stöds av HAOS-kärnan) |
+| Bluetooth-adapter | inbyggd eller USB, som stöds av HAOS-kärnan; helst en för varje högtalare som spelar samtidigt, men en kan betjäna flera |
 | Högtalare | vilken Bluetooth-högtalare som helst med A2DP; AVRCP Absolute Volume för den gemensamma volymratten |
 
 ### Testat på
@@ -65,7 +71,7 @@ båda hållen. En telefon tar bara över en högtalare medan den spelar.
 | | |
 |---|---|
 | Dator | Dell OptiPlex 3000 med Proxmox: Home Assistant OS i en virtuell maskin som Bluetooth-adaptrarna är vidarekopplade till |
-| Bluetooth-adapter | UGREEN BT5.4 Adapter |
+| Bluetooth-adapter | UGREEN BT5.4 Adapter; ESP32-S3 + ESP32 (Wi-Fi) |
 | Högtalare | JBL Go 3, JBL GO |
 | Telefon | HONOR Magic6 Pro |
 
@@ -73,6 +79,7 @@ båda hållen. En telefon tar bara över en högtalare medan den spelar.
 
 1. Klicka på knappen **Lägg till förråd** ovan, eller lägg till det för hand: Home Assistant → **Inställningar →
    Tillägg → Tilläggsbutik → ⋮ → Förråd** → klistra in `https://github.com/jtk-works/ha-bt-audio` → **Lägg till**.
+   Sedan Home Assistant 2026.2 heter tillägg **Apps**.
 2. Leta upp **BT Audio** i tilläggsbutiken och klicka på **Installera**. Avbildningen byggs på din enhet, så den
    första installationen tar några minuter.
 3. Klicka på **Starta**, slå på **Visa i sidofältet** och öppna **BT Audio** från sidofältet.
@@ -129,6 +136,24 @@ in igen. ⚙ Inställningar → **Telefoner** ändrar tiderna eller pausar Music
 Telefonens volymknappar flyttar samma reglage, och samtal stannar i telefonen.
 
 Mer: [Musik från telefonen](bt_audio/DOCS.md#playing-from-a-phone) i dokumentationen (på engelska).
+
+## En högtalare i ett annat rum: ESP32
+
+Adaptrarna i Home Assistant-datorn når inte alla rum. En ESP32 på en telefonladdare fungerar där som ytterligare en
+Bluetooth-adapter via Wi-Fi: för en högtalare, för en telefon eller för båda.
+
+<img src="docs/images/esp-write-en.png" width="49%" alt="Skriva en ESP32 från panelen"> <img src="docs/images/adapters-en.png" width="49%" alt="Inställningar för en ESP32-adapter">
+
+1. Ta två kort (ESP32-S3 + ESP32 eller två ESP32) och sex korta kablar för hög kvalitet, eller en enda ESP32 utan
+   kablar.
+2. Anslut kortet till USB på Home Assistant-datorn och klicka på ⚙ Inställningar → **Adaptrar** → **Skriv en ESP32 via
+   USB**. Panelen visar kablarna för dina kort och ställer in Wi-Fi. Om kortet finns vid en annan dator, använd
+   [webbsidan](https://jtk-works.github.io/ha-bt-audio-esp32-bluetooth-adapter/); inget behöver installeras.
+3. Anslut kortet till en laddare i dess rum. Det visas bland adaptrarna med ett eget namn, till exempel ”Luna ESP32
+   Wi-Fi”, och senare uppdateringar kommer via Wi-Fi.
+
+Mer: [Adapter via Wi-Fi](bt_audio/DOCS.md#adapter-over-wi-fi-esp32) i dokumentationen (på engelska); provade kort och
+kablar finns i [den fasta programvarans repository](https://github.com/jtk-works/ha-bt-audio-esp32-bluetooth-adapter).
 
 ## Språk
 
@@ -189,4 +214,6 @@ Se [CONTRIBUTING.md](CONTRIBUTING.md): lokal simulerad server utan Bluetooth-hå
 [GPL-3.0](LICENSE). Du får använda, studera, ändra och dela BT Audio gratis. Om du sprider en ändrad version måste
 den förbli under GPL-3.0 med källkoden tillgänglig.
 
-<!-- source: README.md 87c54f25e72f -->
+Andras programvara i BT Audio: [THIRD-PARTY.md](THIRD-PARTY.md).
+
+<!-- source: README.md 6c3af968cd0c -->

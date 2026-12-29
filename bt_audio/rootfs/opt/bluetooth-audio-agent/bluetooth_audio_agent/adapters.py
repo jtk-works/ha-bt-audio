@@ -4,11 +4,12 @@ from __future__ import annotations
 
 import asyncio
 import time
+from collections import deque
 
 from dbus_next.errors import DBusError
 
 from . import link_quality
-from .context import bluez, connected_at, phones, store
+from .context import bluez, connected_at, esp, phones, store
 from .adapter_info import adapter_info
 from .bluez import unwrap
 from .models import Adapter, AudioClassification, now_iso
@@ -94,34 +95,79 @@ def report_shared_adapters():
 LINK_INTERVAL = 15  # s between signal readings of connected devices
 
 
-link_errors = {}  # adapter_id -> last error, so a failing adapter is reported once and not every cycle
+link_errors = {}  # (adapter, MAC) -> last error, so it is reported once and not every cycle
+ghosts = set()  # (adapter, MAC) that BlueZ calls connected and the kernel does not know, at the last reading
 
 
-def set_link(d, rssi):
-    d.link_rssi = rssi
+link_history = deque(maxlen=720)  # an hour or more of readings, for the diagnostics
+
+
+def set_link(d, rssi, central=None, **more):
+    d.link_rssi, d.link_central = rssi, central
     d.link_percent = None if rssi is None else link_quality.percent_from_link(rssi)
     d.link_quality = None if rssi is None else link_quality.label(d.link_percent)
     if rssi is not None:
         d.link_updated_at = now_iso()
+        phone = phones.is_phone(d.adapter_id, d.mac)
+        link_history.append(
+            {'time': now_iso(), 'adapter': d.adapter_id, 'phone': phone, 'rssi': rssi, 'central': central, **more}
+        )
+
+
+async def end_ghost(d):
+    """The kernel sometimes gives up a connection without telling BlueZ. The device then looks connected and cannot come
+    back. At the second reading in a row, because one may fall between two changes."""
+    key = (d.adapter_id, d.mac)
+    if key not in ghosts:
+        ghosts.add(key)
+        return
+    ghosts.discard(key)
+    try:
+        await bluez.disconnect(*key)
+    except (DBusError, asyncio.TimeoutError, RuntimeError) as e:
+        if link_errors.get(key) != str(e):
+            link_errors[key] = str(e)
+            store.event(
+                'warning',
+                'signal',
+                'Cannot read the signal of a connected device',
+                code='signal.unavailable',
+                adapter=d.adapter_id,
+                error=str(e),
+            )
+        return
+    store.event(
+        'warning',
+        'bluetooth',
+        'A device counted as connected although it was gone',
+        code='bluetooth.ghost',
+        name=d.alias or d.name or d.mac,
+    )
 
 
 async def refresh_link_quality():
     """Signal of connected audio devices. A failure is reported once per adapter and hides the value."""
     for d in list(store.devices.values()):
-        if not (d.connected and d.adapter_id and (is_audio(d) or d.audio_profiles)):
+        if not (
+            d.connected and d.adapter_id and (is_audio(d) or d.audio_profiles or phones.is_phone(d.adapter_id, d.mac))
+        ):
             set_link(d, None)
             continue
         if bluez.mock:
             set_link(d, -4)
             continue
         try:
-            set_link(d, await asyncio.to_thread(link_quality.read_link_rssi, d.adapter_id, d.mac))
-            link_errors.pop(d.adapter_id, None)
+            set_link(d, **await asyncio.to_thread(link_quality.read_link, d.adapter_id, d.mac))
+            link_errors.pop((d.adapter_id, d.mac), None)
+            ghosts.discard((d.adapter_id, d.mac))
+        except FileNotFoundError:
+            set_link(d, None)
+            await end_ghost(d)
         except (OSError, link_quality.LinkQualityError) as e:
             set_link(d, None)
             error = f'{type(e).__name__}: {e}'
-            if link_errors.get(d.adapter_id) != error:
-                link_errors[d.adapter_id] = error
+            if link_errors.get((d.adapter_id, d.mac)) != error:
+                link_errors[d.adapter_id, d.mac] = error
                 store.event(
                     'warning',
                     'signal',
@@ -256,6 +302,54 @@ async def name_adapters():
         a.alias = store.adapter_aliases[address] = name
 
 
+def away_id(address):
+    """In the place of hciN while an adapter is away and its number belongs to another one. Valid in a D-Bus path."""
+    return address.replace(':', '_')
+
+
+def adapter_moves(known, adapters):
+    """Old adapter id -> the one to use now. `known`: number -> address of its last adapter; brought up to date."""
+    current = {a.id: a.address.upper() for a in adapters if a.address}
+    numbers = {address: i for i, address in current.items()}
+    moves = {away_id(address): i for address, i in numbers.items()}
+    for i, address in list(known.items()):
+        if current.get(i, address) == address and (i in current or address not in numbers):
+            continue
+        moves[i] = numbers.get(address) or away_id(address)
+        del known[i]
+    known.update(current)
+    return moves
+
+
+async def follow_adapters():
+    """Zones and phones stay with their adapter: the numbers may change places after a restart, or when an ESP32 goes
+    away and comes back. The pairing keys belong to the adapter, so with another one nothing would connect."""
+    moves = adapter_moves(store.adapter_addresses, store.adapters.values())
+    for z in store.zones.values():
+        z.adapter_id = moves.get(z.adapter_id, z.adapter_id)
+    if any(p.adapter_id in moves for p in store.phones.values()):
+        for p in store.phones.values():
+            p.adapter_id = moves.get(p.adapter_id, p.adapter_id)
+        store.phones = {store.key(p.adapter_id, p.mac): p for p in store.phones.values()}
+    if not any(d.adapter_id in moves for d in store.devices.values()):
+        return
+    await bluez.refresh_devices()  # what BlueZ has now is right already; only the rest is left from before
+    for key, d in list(store.devices.items()):
+        if d.adapter_id in moves and not d.available:
+            del store.devices[key]
+            d.adapter_id, d.connected = moves[d.adapter_id], False
+            fresh = store.devices.setdefault(store.key(d.adapter_id, d.mac), d)
+            fresh.hw_volume = fresh.hw_volume or d.hw_volume
+
+
+def take_over_zone(adapter_id, mac):
+    """The speaker was paired again on this adapter, because the adapter of its zone is gone."""
+    for z in store.zones.values():
+        if z.device_mac.upper() == mac.upper() and z.adapter_id not in store.adapters and not adapter_taken(adapter_id):
+            z.adapter_id = adapter_id
+            store.save()
+
+
 async def refresh_adapters():
     current = {}
     if bluez.mock:  # two adapters, like a typical test HAOS: click through the UI locally without hardware
@@ -272,11 +366,24 @@ async def refresh_adapters():
                 builtin=not hw,
                 powered=True,
             )
+        for board in esp.public():
+            if board['adapter_id']:
+                i = board['adapter_id']
+                current[i] = Adapter(
+                    id=i,
+                    path='/mock/' + i,
+                    address=board['address'],
+                    name='homeassistant #3',
+                    hardware=board['label'],
+                    powered=True,
+                )
     for path, ifs in ({} if bluez.mock else await bluez.objects()).items():
         p = unwrap(ifs.get('org.bluez.Adapter1', {})) if isinstance(ifs, dict) else {}
         if p:
             i = path.rsplit('/', 1)[-1]
             hardware, builtin = adapter_info(i)
+            if board := store.esp_adapters.get((p.get('Address') or '').upper()):
+                hardware = board.title
             current[i] = Adapter(
                 hardware=hardware,
                 builtin=builtin,
@@ -290,10 +397,33 @@ async def refresh_adapters():
                 pairable=bool(p.get('Pairable')),
                 discoverable=bool(p.get('Discoverable')),
             )
+    store.adapters = current
+    await follow_adapters()
     for z in store.zones.values():
         if z.enabled and z.adapter_id in current and not current[z.adapter_id].zone_id:
             current[z.adapter_id].zone_id = z.id
-    store.adapters = current
     await name_adapters()
     store.save()
     await bluez.register_media_players(list(current))
+
+
+async def esp_adapters_changed():
+    """An ESP32 connected or went away. BlueZ needs a few seconds for a new adapter, and may leave it switched off."""
+    wanted = {
+        live['adapter_id'] for live in esp.live.values() if live.get('state') == 'connected' and 'adapter_id' in live
+    }
+    for _ in range(10):
+        try:
+            await refresh_adapters()
+        except (DBusError, asyncio.TimeoutError):  # BlueZ is busy with the new adapter
+            await asyncio.sleep(1)
+            continue
+        off = [a for a in wanted if a in store.adapters and not store.adapters[a].powered]
+        if wanted <= store.adapters.keys() and not off:
+            return
+        for adapter_id in off:
+            try:
+                await bluez.power_on(adapter_id)
+            except (DBusError, asyncio.TimeoutError, RuntimeError):  # still starting: the next round tries again
+                pass
+        await asyncio.sleep(1)

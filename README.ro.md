@@ -1,5 +1,7 @@
 # BT Audio pentru Home Assistant
 
+by Wojtek
+
 [![Adaugă depozitul în Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fjtk-works%2Fha-bt-audio)
 [![Licență: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
 [![Release](https://img.shields.io/github/v/release/jtk-works/ha-bt-audio)](https://github.com/jtk-works/ha-bt-audio/releases/latest)
@@ -33,8 +35,12 @@ Asociați o boxă din panou, dați-i un nume de zonă și va apărea în Music A
 - **Boxa rămâne pornită între melodii**, iar **două boxe cântă sincronizat** când playerele lor sunt grupate în Music
   Assistant (cu corecție de latență pentru fiecare boxă).
 - **Puterea semnalului** pentru fiecare boxă conectată, în procente, în dB sau ca descriere.
-- **Un singur dispozitiv audio pe adaptor**: o a doua boxă sau niște căști pe același adaptor i-ar împărți lățimea de
-  bandă și ar produce întreruperi, așa că BT Audio refuză acest lucru și vă avertizează (se poate dezactiva).
+- **Un adaptor, unul sau mai multe dispozitive**: implicit, fiecare adaptor deservește o boxă, ceea ce dă cel mai
+  stabil sunet. Un adaptor poate deservi și mai multe boxe, sau o boxă și un telefon. Bluetooth transmite o cantitate
+  limitată de date, așa că sunetul se poate întrerupe.
+- **Un ESP32 ca adaptor Bluetooth prin Wi-Fi**: o [placă alimentată de la un
+  încărcător](https://github.com/jtk-works/ha-bt-audio-esp32-bluetooth-adapter) în altă cameră redă pe o boxă de acolo
+  sau primește muzica de la un telefon. BT Audio îi scrie firmware-ul prin USB și îl actualizează prin Wi-Fi.
 - **Panou în limba dumneavoastră**: urmează limba profilului Home Assistant (15 limbi europene, altfel engleza).
 - **Sigur în mod implicit**: panoul și API-ul sunt servite doar prin Home Assistant (Ingress, în spatele autentificării
   HA).
@@ -49,8 +55,8 @@ flowchart LR
   BT -- Bluetooth --> S2["Boxă 2"]
 ```
 
-Fiecare boxă are propriul adaptor Bluetooth și propriul player în Music Assistant. Volumul și butoanele funcționează
-în ambele sensuri. Un telefon preia o boxă doar cât timp redă.
+Fiecare boxă are propriul player în Music Assistant și, de obicei, propriul adaptor Bluetooth. Volumul și butoanele
+funcționează în ambele sensuri. Un telefon preia o boxă doar cât timp redă.
 
 ## Cerințe
 
@@ -58,7 +64,7 @@ Fiecare boxă are propriul adaptor Bluetooth și propriul player în Music Assis
 |---|---|
 | Home Assistant | Home Assistant OS sau Supervised (suplimentele au nevoie de Supervisor); `amd64` sau `aarch64` |
 | Music Assistant | cu furnizorul de playere **Snapcast** (Snapserverul integrat este suficient) |
-| Adaptor Bluetooth | câte un adaptor pentru fiecare boxă care cântă simultan (integrat sau USB, suportat de nucleul HAOS) |
+| Adaptor Bluetooth | integrat sau USB, suportat de nucleul HAOS; cel mai bine câte unul pentru fiecare boxă care cântă simultan, dar unul poate deservi mai multe |
 | Boxă | orice boxă Bluetooth cu A2DP; AVRCP Absolute Volume pentru butonul de volum comun |
 
 ### Testat pe
@@ -66,7 +72,7 @@ Fiecare boxă are propriul adaptor Bluetooth și propriul player în Music Assis
 | | |
 |---|---|
 | Calculator | Dell OptiPlex 3000 cu Proxmox: Home Assistant OS într-o mașină virtuală căreia îi sunt transmise adaptoarele Bluetooth |
-| Adaptor Bluetooth | UGREEN BT5.4 Adapter |
+| Adaptor Bluetooth | UGREEN BT5.4 Adapter; ESP32-S3 + ESP32 (Wi-Fi) |
 | Boxă | JBL Go 3, JBL GO |
 | Telefon | HONOR Magic6 Pro |
 
@@ -75,6 +81,7 @@ Fiecare boxă are propriul adaptor Bluetooth și propriul player în Music Assis
 1. Faceți clic pe butonul **Adaugă depozit** de mai sus sau adăugați-l manual: Home Assistant → **Setări →
    Suplimente → Magazin de suplimente → ⋮ → Depozite** → lipiți `https://github.com/jtk-works/ha-bt-audio` →
    **Adaugă**.
+   Începând cu Home Assistant 2026.2, suplimentele se numesc **Apps** (aplicații).
 2. Găsiți **BT Audio** în magazinul de suplimente și faceți clic pe **Instalează**. Imaginea se construiește pe
    dispozitivul dumneavoastră, așa că prima instalare durează câteva minute.
 3. Faceți clic pe **Pornește**, activați **Afișează în bara laterală** și deschideți **BT Audio** din bara laterală.
@@ -130,6 +137,25 @@ Assistant revine treptat. ⚙ Setări → **Telefoane** schimbă acești timpi s
 oprească sunetul. Butoanele de volum ale telefonului mișcă același cursor, iar apelurile rămân pe telefon.
 
 Mai multe: [Muzică de pe telefon](bt_audio/DOCS.md#playing-from-a-phone) în documentație (în engleză).
+
+## O boxă în altă cameră: ESP32
+
+Adaptoarele calculatorului cu Home Assistant nu ajung în fiecare cameră. Un ESP32 pe un încărcător de telefon
+funcționează acolo ca un adaptor Bluetooth în plus, prin Wi-Fi: pentru o boxă, pentru un telefon sau pentru ambele.
+
+<img src="docs/images/esp-write-en.png" width="49%" alt="Scrierea unui ESP32 din panou"> <img src="docs/images/adapters-en.png" width="49%" alt="Setările unui adaptor ESP32">
+
+1. Luați două plăci (ESP32-S3 + ESP32 sau două ESP32) și șase fire scurte pentru calitate înaltă, sau un singur ESP32
+   fără fire.
+2. Conectați placa la USB-ul calculatorului cu Home Assistant și faceți clic pe ⚙ Setări → **Adaptoare** → **Scrie un
+   ESP32 prin USB**. Panoul arată firele pentru plăcile dumneavoastră și configurează Wi-Fi. Dacă placa este lângă alt
+   calculator, folosiți [pagina web](https://jtk-works.github.io/ha-bt-audio-esp32-bluetooth-adapter/); nu trebuie
+   instalat nimic.
+3. Conectați placa la un încărcător în camera ei. Apare printre adaptoare cu un nume propriu, de exemplu „Luna ESP32
+   Wi-Fi”, iar actualizările ulterioare vin prin Wi-Fi.
+
+Mai multe: [Adaptor prin Wi-Fi](bt_audio/DOCS.md#adapter-over-wi-fi-esp32) în documentație (în engleză); plăcile
+testate și firele sunt în [depozitul firmware-ului](https://github.com/jtk-works/ha-bt-audio-esp32-bluetooth-adapter).
 
 ## Limbi
 
@@ -191,4 +217,6 @@ traduceri. API-ul REST este descris în [docs/API.md](docs/API.md).
 [GPL-3.0](LICENSE). Puteți folosi, studia, modifica și distribui BT Audio gratuit. Dacă distribuiți o versiune
 modificată, aceasta trebuie să rămână sub GPL-3.0, cu codul sursă disponibil.
 
-<!-- source: README.md 87c54f25e72f -->
+Software al altora în BT Audio: [THIRD-PARTY.md](THIRD-PARTY.md).
+
+<!-- source: README.md 6c3af968cd0c -->

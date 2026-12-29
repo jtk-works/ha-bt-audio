@@ -1,4 +1,4 @@
-"""Player name of a zone in Snapcast / Music Assistant, and the name phones see for an adapter.
+"""Player name of a zone in Snapcast / Music Assistant, names of ESP32 boards, and the name phones see for an adapter.
 
 Without a player name MA shows the add-on container hostname (e.g. "local-bt-audio"), because snapclient only sets --hostID.
 """
@@ -10,6 +10,21 @@ import re
 AUTO_NAME = 'BT Audio'
 DEFAULT_SUFFIX = 'BT'  # the "Player name suffix" setting (Settings.player_name_suffix)
 VISIBLE_BYTES = 48  # the kernel sends no more of the name to a phone that searches
+
+# Names of ESP32 boards, in the order they are given: stars and myths. Short, the same in every language, and nobody in
+# the house is called like that, so they do not mix with "Anna's phone" or with a zone.
+BOARD_NAMES = (
+    'Luna Atlas Nova Orion Iris Titan Vega Apollo Juno Zeus Stella Mars Aurora Hector Diana Neptun Lyra Castor Flora '
+    'Triton Maia Helios Venus Ajax Clio Saturn Hera Perseus Selene Pluto Daphne Argo Gaia Hermes Calypso Pollux Rhea '
+    'Altair Minerva Jason Electra Uranus Thalia Rigel Pandora Hades Medea Cosmo Fortuna Phoenix'
+).split()
+
+
+def board_name(taken) -> str:
+    """The first free name; after 50 boards only a number."""
+    taken = {name.casefold() for name in taken}
+    names = [*BOARD_NAMES, *(str(n) for n in range(len(BOARD_NAMES) + 1, len(BOARD_NAMES) + len(taken) + 2))]
+    return next(name for name in names if name.casefold() not in taken)
 
 
 def player_name(zone, zones, suffix: str = DEFAULT_SUFFIX) -> str:

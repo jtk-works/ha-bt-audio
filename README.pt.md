@@ -1,5 +1,7 @@
 # BT Audio para Home Assistant
 
+by Wojtek
+
 [![Adicionar o repositório ao Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fjtk-works%2Fha-bt-audio)
 [![Licença: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
 [![Release](https://img.shields.io/github/v/release/jtk-works/ha-bt-audio)](https://github.com/jtk-works/ha-bt-audio/releases/latest)
@@ -34,8 +36,12 @@ lateral.
 - **A coluna mantém-se ligada entre músicas**, e **duas colunas tocam em sincronia** quando os seus leitores são
   agrupados no Music Assistant (com correção de latência por coluna).
 - **Intensidade do sinal** de cada coluna ligada, em percentagem, em dB ou como descrição.
-- **Um dispositivo de áudio por adaptador**: uma segunda coluna ou uns auscultadores no mesmo adaptador partilharia a sua
-  largura de banda e causaria cortes, por isso o BT Audio impede-o e avisa (pode ser desativado).
+- **Um adaptador, um ou mais dispositivos**: por predefinição, cada adaptador serve uma coluna, o que dá o som mais
+  estável. Um adaptador também pode servir várias colunas, ou uma coluna e um telemóvel. O Bluetooth transmite uma
+  quantidade limitada de dados, por isso o som pode então falhar.
+- **Um ESP32 como adaptador Bluetooth por Wi-Fi**: uma [placa ligada a um
+  carregador](https://github.com/jtk-works/ha-bt-audio-esp32-bluetooth-adapter) noutra divisão toca numa coluna que lá
+  esteja ou recebe a música de um telemóvel. O BT Audio grava o firmware por USB e atualiza-o por Wi-Fi.
 - **Painel no seu idioma**: segue o idioma do seu perfil do Home Assistant (15 idiomas europeus; caso contrário,
   inglês).
 - **Seguro por predefinição**: o painel e a API só são servidos através do Home Assistant (Ingress, atrás do início de
@@ -51,8 +57,8 @@ flowchart LR
   BT -- Bluetooth --> S2["Coluna 2"]
 ```
 
-Cada coluna tem o seu próprio adaptador Bluetooth e o seu próprio leitor no Music Assistant. O volume e os botões
-funcionam nos dois sentidos. Um telemóvel só ocupa uma coluna enquanto reproduz.
+Cada coluna tem o seu próprio leitor no Music Assistant e, normalmente, o seu próprio adaptador Bluetooth. O volume e
+os botões funcionam nos dois sentidos. Um telemóvel só ocupa uma coluna enquanto reproduz.
 
 ## Requisitos
 
@@ -60,7 +66,7 @@ funcionam nos dois sentidos. Um telemóvel só ocupa uma coluna enquanto reprodu
 |---|---|
 | Home Assistant | Home Assistant OS ou Supervised (os add-ons precisam do Supervisor); `amd64` ou `aarch64` |
 | Music Assistant | com o fornecedor de leitores **Snapcast** (o Snapserver integrado chega) |
-| Adaptador Bluetooth | um adaptador por cada coluna que toque ao mesmo tempo (integrado ou USB, suportado pelo kernel do HAOS) |
+| Adaptador Bluetooth | integrado ou USB, suportado pelo kernel do HAOS; de preferência um por cada coluna que toque ao mesmo tempo, mas um pode servir várias |
 | Coluna | qualquer coluna Bluetooth com A2DP; AVRCP Absolute Volume para o controlo de volume partilhado |
 
 ### Testado com
@@ -68,7 +74,7 @@ funcionam nos dois sentidos. Um telemóvel só ocupa uma coluna enquanto reprodu
 | | |
 |---|---|
 | Computador | Dell OptiPlex 3000 com Proxmox: Home Assistant OS numa máquina virtual à qual os adaptadores Bluetooth são passados |
-| Adaptador Bluetooth | UGREEN BT5.4 Adapter |
+| Adaptador Bluetooth | UGREEN BT5.4 Adapter; ESP32-S3 + ESP32 (Wi-Fi) |
 | Coluna | JBL Go 3, JBL GO |
 | Telemóvel | HONOR Magic6 Pro |
 
@@ -76,6 +82,7 @@ funcionam nos dois sentidos. Um telemóvel só ocupa uma coluna enquanto reprodu
 
 1. Clique no botão **Adicionar repositório** acima ou adicione-o à mão: Home Assistant → **Definições → Add-ons →
    Loja de add-ons → ⋮ → Repositórios** → cole `https://github.com/jtk-works/ha-bt-audio` → **Adicionar**.
+   Desde o Home Assistant 2026.2, os add-ons chamam-se **Apps** (aplicações).
 2. Encontre **BT Audio** na loja de add-ons e clique em **Instalar**. A imagem é construída no seu dispositivo, por
    isso a primeira instalação demora alguns minutos.
 3. Clique em **Iniciar**, ative **Mostrar na barra lateral** e abra **BT Audio** a partir da barra lateral.
@@ -132,6 +139,25 @@ gradualmente. ⚙ Definições → **Telemóveis** altera estes tempos ou coloca
 tirar o som. Os botões de volume do telemóvel movem o mesmo controlo, e as chamadas ficam no telemóvel.
 
 Mais: [Música do telemóvel](bt_audio/DOCS.md#playing-from-a-phone) na documentação (em inglês).
+
+## Uma coluna noutra divisão: ESP32
+
+Os adaptadores do computador do Home Assistant não chegam a todas as divisões. Um ESP32 num carregador de telemóvel
+funciona lá como mais um adaptador Bluetooth, por Wi-Fi: para uma coluna, para um telemóvel ou para ambos.
+
+<img src="docs/images/esp-write-en.png" width="49%" alt="Gravar um ESP32 a partir do painel"> <img src="docs/images/adapters-en.png" width="49%" alt="Definições de um adaptador ESP32">
+
+1. Use duas placas (ESP32-S3 + ESP32, ou dois ESP32) e seis fios curtos para ter alta qualidade, ou um único ESP32 sem
+   fios.
+2. Ligue a placa ao USB do computador do Home Assistant e clique em ⚙ Definições → **Adaptadores** → **Gravar um ESP32
+   por USB**. O painel mostra as ligações para as suas placas e configura o Wi-Fi. Se a placa estiver junto de outro
+   computador, use a [página web](https://jtk-works.github.io/ha-bt-audio-esp32-bluetooth-adapter/); não é preciso
+   instalar nada.
+3. Ligue a placa a um carregador na sua divisão. Aparece entre os adaptadores com um nome próprio, por exemplo "Luna
+   ESP32 Wi-Fi", e as atualizações seguintes chegam por Wi-Fi.
+
+Mais: [Adaptador por Wi-Fi](bt_audio/DOCS.md#adapter-over-wi-fi-esp32) na documentação (em inglês); as placas testadas
+e as ligações estão no [repositório do firmware](https://github.com/jtk-works/ha-bt-audio-esp32-bluetooth-adapter).
 
 ## Idiomas
 
@@ -192,4 +218,6 @@ traduções. A API REST está descrita em [docs/API.md](docs/API.md).
 [GPL-3.0](LICENSE). Pode usar, estudar, alterar e partilhar o BT Audio gratuitamente. Se distribuir uma versão
 modificada, ela tem de continuar sob a GPL-3.0 e com o código-fonte disponível.
 
-<!-- source: README.md 87c54f25e72f -->
+Software de terceiros no BT Audio: [THIRD-PARTY.md](THIRD-PARTY.md).
+
+<!-- source: README.md 6c3af968cd0c -->

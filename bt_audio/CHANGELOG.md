@@ -1,5 +1,38 @@
 # Changelog
 
+## 5.0.0
+
+- **An ESP32 as a Bluetooth adapter over Wi-Fi.** A board on a charger in another room plays music to a
+  speaker there, or takes the music from a phone. Two boards connected with six wires (ESP32-S3 + ESP32, or two ESP32) play
+  in high quality; one ESP32 alone works too. The music of a phone that plays on a speaker of the same ESP32 does not cross
+  Wi-Fi: the board passes it on. ⚙ Settings → **Adapters** → **Write an ESP32 over USB** writes the
+  firmware, sets up Wi-Fi, shows the wires for your boards and adds the adapter. Later firmware and another Wi-Fi need no
+  cable. Each board has its **Sound buffer for the speaker**, **Sound quality**, and the power of Bluetooth and Wi-Fi there. Tested boards, instructions and a page that
+  writes a board at any computer: [the repository of the firmware](https://github.com/jtk-works/ha-bt-audio-esp32-bluetooth-adapter).
+- **Adapters are easier to tell apart.** ⚙ Settings → **Adapters** is now one list; a click on an adapter opens its settings. Each ESP32
+  gets a name by itself, such as "Luna ESP32 Wi-Fi", and you can still give your own.
+- **One adapter for several devices is your choice.** The texts now say clearly what **One audio device per adapter** does, and what to expect when
+  several speakers, or a speaker and a phone, share an adapter.
+- **Breaks in the sound are explained.** When the music breaks 3 times in a minute, the top of the panel names the
+  adapter, the likely cause (Wi-Fi, Bluetooth, wires, two streams at once, a busy computer) and what to do. This works for
+  every adapter.
+- **Board test result.** 10 minutes of music through an ESP32 give a short report that you can attach to an issue on GitHub, so
+  that your boards get on the list of tested ones. The boards tell their model and chip themselves. The report holds nothing
+  personal, and BT Audio sends nothing by itself.
+- **Speakers and phones stay with their adapter.** When `hci0` and `hci1` changed places after a restart, a zone looked
+  for its speaker on the wrong adapter. A zone whose adapter is unplugged now shows **Adapter offline**.
+- **Music goes on when a speaker is switched on again.** Sometimes BT Audio restarted the player of the zone at that
+  moment, and Music Assistant then stopped the music. BT Audio now starts it again.
+- **Volume of a speaker that reports it late.** Such a speaker sometimes kept its own volume, apart from the slider, until
+  it was switched off and on again, or played very quietly. BT Audio now waits for the volume, and connects the speaker once again
+  when it does not come.
+- **Volume of a phone connected through an ESP32.** A phone that started to play right after connecting sometimes did not
+  use the shared volume. BT Audio now notices it and connects the phone's remote control again; the music goes on.
+- The add-on now has the `NET_ADMIN` permission, which the system requires to add a Bluetooth adapter, and access to USB serial
+  ports, for writing an ESP32. It opens a port only while the window for writing is open: one that you choose, or a board that you
+  plug in then, to recognise it.
+- As long as an ESP32 is added, BT Audio asks GitHub once a day whether there is new firmware for it.
+
 ## 4.7.0
 
 - **Play music from a phone.** Pair a phone with **＋ Add phone** and start, for example, YouTube Music: the phone takes

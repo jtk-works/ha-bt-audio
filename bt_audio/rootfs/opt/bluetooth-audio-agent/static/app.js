@@ -162,8 +162,10 @@ const key = (adapterId, mac) => `${adapterId}|${String(mac).toUpperCase()}`;
 const numOrNull = (v) => (v === '' || v == null ? null : Number(v));
 const today = () => new Date().toISOString().slice(0, 10);
 
-function downloadJson(filename, data) {
-  const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+const downloadJson = (filename, data) => download(filename, JSON.stringify(data, null, 2), 'application/json');
+
+function download(filename, text, type) {
+  const url = URL.createObjectURL(new Blob([text], { type }));
   const a = document.createElement('a');
   a.href = url;
   a.download = filename;
@@ -197,12 +199,19 @@ function title(item) {
 const autoAdapterName = (a) => a.hardware || t(a.builtin ? 'adapter.builtin' : 'adapter.generic');
 const givenAdapterName = (a) => ((S.settings || {}).adapter_names || {})[String(a.address || '').toUpperCase()];
 
+// An adapter that is away now: its id is the last number, or its address with _ when another adapter got the number.
+function awayAdapterName(adapterId) {
+  const address = (S.adapter_addresses || {})[adapterId] || (adapterId.includes('_') ? adapterId.replaceAll('_', ':') : '');
+  const esp = (S.esp_adapters || []).find((b) => b.address === address);
+  return givenAdapterName({ address }) || (esp && esp.label) || address || adapterId;
+}
+
 /** Name for people instead of "hci1"; two adapters with the same name keep the id in brackets. */
 function adapterName(adapterId) {
   const name = (a) => givenAdapterName(a) || autoAdapterName(a);
   const adapters = S.adapters || [];
   const adapter = adapters.find((a) => a.id === adapterId);
-  if (!adapter) return adapterId || '';
+  if (!adapter) return awayAdapterName(adapterId || '');
   const twins = adapters.filter((a) => name(a) === name(adapter)).length > 1;
   return twins ? `${name(adapter)} (${adapterId})` : name(adapter);
 }
@@ -222,7 +231,10 @@ const adapterBlocked = (adapterId) => (S.settings || {}).single_device_per_adapt
 function zoneState(z) {
   if (!z.enabled) return [t('state.disabled'), ''];
   if (z.state === 'READY') return [t('state.ready'), 'ok'];
-  if (z.state === 'UNAVAILABLE' && z.state_reason === 'speaker_off_or_out_of_range') return [t('state.speaker_off'), ''];
+  if (z.state === 'UNAVAILABLE' && z.state_reason === 'speaker_off_or_out_of_range') {
+    const away = !(S.adapters || []).some((a) => a.id === z.adapter_id);
+    return away ? [t('state.adapter_away'), 'warn'] : [t('state.speaker_off'), ''];
+  }
   if (z.manual_disconnect) return [releasedLabel(z), ''];
   if (z.state === 'ERROR' || z.state === 'BACKOFF') return [t('state.error_retrying'), 'bad'];
   const busy = {
@@ -283,8 +295,15 @@ function render() {
   if (!choosing) renderPhones();
   if ($('phoneModal').classList.contains('show')) renderPhoneModal();
   if ($('addModal').classList.contains('show')) renderAddModal();
+  if ($('settingsModal').classList.contains('show')) renderEsp();
+  drawReport();
   if ($('eventsModal').classList.contains('show')) renderEvents();
 }
+
+const BREAKS = {
+  wifi: 'banner.breaks_wifi', bluetooth: 'banner.breaks_bluetooth', wires: 'banner.breaks_wires',
+  busy: 'banner.breaks_busy', computer: 'banner.breaks_computer', radio: 'banner.breaks_radio',
+};
 
 function renderServices() {
   const services = S.services || {};
@@ -303,6 +322,11 @@ function renderServices() {
   }
   for (const s of S.shared_adapters || []) {
     banners.push(t('banner.adapter_shared', { adapter: adapterName(s.adapter), count: s.devices.length, devices: s.devices.map((d) => d.name).join(', ') }));
+  }
+  const shared = (S.shared_adapters || []).map((s) => s.adapter);
+  for (const b of S.sound_breaks || []) {
+    if (b.cause === 'busy' && shared.includes(b.adapter)) continue;  // said above
+    banners.push(t(BREAKS[b.cause], { adapter: adapterName(b.adapter) }));
   }
   $('banners').innerHTML = banners.map((b) => `<div class="banner">⚠ ${esc(b)}</div>`).join('');
 }
@@ -734,6 +758,7 @@ function openSettings() {
   fillSettings();
   show('settingsModal');
   $('settingsModal').scrollTop = 0;
+  loadOptionTexts().catch(() => {});  // without them the names are English
 }
 
 function fillSettings() {
@@ -761,16 +786,539 @@ function fillSettings() {
   $('sMaState').innerHTML = ma.connected ? `<span class="good">${esc(t('settings.ma_connected', { version: ma.server_version || '' }))}</span>`
     : `<span class="bad">✕ ${esc(ma.error || t('svc.not_connected'))}</span>`;
   $('sTest').textContent = '';
-  $('sAdapters').innerHTML = (S.adapters || []).map((a) => {
-    const names = adapterZones(a.id).map((z) => z.player_name).join(', ');
-    return `<div class="adapter"><div class="grow"><input data-adapter-address="${esc(a.address || '')}" maxlength="40" value="${esc(givenAdapterName(a) || '')}"
-        placeholder="${esc(autoAdapterName(a))}" aria-label="${esc(t('settings.adapter_name'))}">
+  const own = new Set((S.esp_adapters || []).map((b) => b.address));  // they are in the list below, also while they are away
+  const others = (S.adapters || []).filter((a) => !own.has(String(a.address || '').toUpperCase()));
+  $('sAdapters').innerHTML = others.map((a) => adapterBox({
+    id: a.address || a.id, name: adapterName(a.id), use: adapterUse(a.id),
+    state: a.powered ? esc(t('settings.adapter_on')) : `<span class="badge warn">${esc(t('settings.adapter_off'))}</span>`,
+    body: `${nameField(a.address, givenAdapterName(a) || '', autoAdapterName(a))}
       <div class="sub"><span class="mono">${esc(a.id)} · ${esc(a.address || '')}</span>${a.hardware ? ' · ' + esc(a.hardware) : ''}</div>
-      <div class="sub">${esc(names ? t('settings.adapter_zone', { name: names }) : t('settings.adapter_free'))}</div>
-      ${a.alias ? `<div class="sub">${esc(t('settings.adapter_visible', { name: a.alias }))}</div>` : ''}</div>
-      <span class="badge ${a.powered ? 'ok' : ''}">${esc(a.powered ? t('settings.adapter_on') : t('settings.adapter_off'))}</span></div>`;
-  }).join('') || `<div class="empty">${esc(t('settings.no_adapters'))}</div>`;
+      ${a.alias ? `<div class="sub">${esc(t('settings.adapter_visible', { name: a.alias }))}</div>` : ''}`,
+  })).join('') || (own.size ? '' : `<div class="empty">${esc(t('settings.no_adapters'))}</div>`);
+  typedNames = {};
+  espFound = null;
+  openEspWifi(null);
   drawSettings();
+}
+
+// An adapter in the settings: one line that opens, because there may be ten of them.
+const openBoxes = new Set();
+let typedNames = {};  // address of an ESP32 -> the name that is typed and not saved yet: its row is drawn again and again
+
+const adapterBox = ({ id, name, use, state, body, data = '' }) => `<details class="adapter-box" data-box="${esc(id)}" ${data} ${openBoxes.has(id) ? 'open' : ''}>
+  <summary><span class="grow"><b>${esc(name)}</b><span class="sub"> · ${esc(use)}</span></span><span class="state">${state}</span></summary>
+  <div class="adapter-body">${body}</div></details>`;
+
+const nameField = (address, value, automatic) => `<label>${esc(t('settings.adapter_name'))}<input data-adapter-address="${esc(address || '')}"
+  maxlength="40" value="${esc(value)}" placeholder="${esc(automatic)}"></label>`;
+
+function adapterUse(adapterId) {
+  const names = [...adapterZones(adapterId).map((z) => z.player_name), ...(S.phones || []).filter((p) => p.adapter_id === adapterId).map((p) => p.name)];
+  return names.length ? names.join(', ') : t('settings.adapter_free');
+}
+
+// ESP32 boards. Only this part of the settings follows the live state: the fields above must not lose what is typed.
+const ESP_STATE = {
+  connected: ['ok', 'settings.esp_connected'], connecting: ['', 'settings.esp_connecting'],
+  offline: ['warn', 'settings.esp_offline'], error: ['bad', 'settings.esp_error'],
+  changing_wifi: ['', 'settings.esp_changing_wifi'],
+  updating: ['', 'settings.esp_updating'], restarting: ['', 'settings.esp_restarting'],
+};
+let espFound = null;  // result of the last search, null = not searched yet
+let espWifiFor = null;  // address of the board whose Wi-Fi form is open
+
+function espFacts(board) {
+  const facts = [
+    board.wifi_dbm ? t('settings.esp_wifi', { dbm: board.wifi_dbm }) : '',
+    board.dropped ? t('settings.esp_dropped', { count: board.dropped }) : '',
+    board.late ? t('settings.esp_late', { count: board.late }) : '',
+    board.shortcut ? t('settings.esp_shortcut') : '',
+  ].filter(Boolean).join(' · ');
+  return `<div class="sub mono">${esc(board.host)} · ${esc(board.address)}${board.adapter_id ? ' · ' + esc(board.adapter_id) : ''}${board.version ? ' · ' + esc(board.version) : ''}</div>
+    ${facts ? `<div class="sub">${esc(facts)}</div>` : ''}`;
+}
+
+const foundRow = (board, right) => `<div class="adapter" data-host="${esc(board.host)}"><div class="grow">ESP32 ${espFacts(board)}</div>${right}</div>`;
+
+/** An update takes a minute without music: it must be seen at once, and nobody should pull the plug. */
+function espBusy(board) {
+  if (!['updating', 'restarting'].includes(board.state)) return '';
+  const percent = Number(board.progress || 0), writing = board.state === 'updating';
+  return `<div class="banner busy"><b>${esc(t(ESP_STATE[board.state][1], { percent }))}</b>
+    <progress max="100" ${writing && percent ? `value="${percent}"` : ''}></progress>
+    <div class="sub">${esc(t('settings.esp_busy'))}</div></div>`;
+}
+
+function espBox(board) {
+  const [style, text] = ESP_STATE[board.state] || ESP_STATE.error;
+  const given = givenAdapterName(board) || '', adapter = (S.adapters || []).find((a) => a.id === board.adapter_id) || {};
+  const busy = ['updating', 'restarting', 'changing_wifi'].includes(board.state);
+  // Only what needs attention gets a colour.
+  const warns = !!board.radio || !!board.wire_errors || !board.wait_wire;
+  const state = [
+    board.new_version && !busy ? `<span class="badge info">${esc(t('settings.esp_update'))}</span>` : '',
+    ['warn', 'bad'].includes(style) || warns ? `<span class="badge ${style === 'bad' ? 'bad' : 'warn'}">${esc(warns && style === 'ok' ? '⚠' : t(text))}</span>`
+      : busy ? `<span class="badge info">${esc(t(text, { percent: board.progress || 0 }))}</span>` : esc(t(text)),
+  ].join(' ');
+  return adapterBox({
+    id: board.address, name: given || board.label, use: board.adapter_id ? adapterUse(board.adapter_id) : t('settings.adapter_free'), state,
+    data: `data-esp="${esc(board.address)}"`,
+    body: espBusy(board) + nameField(board.address, typedNames[board.address] ?? given, board.label) + espFacts(board)
+      + (adapter.alias ? `<div class="sub">${esc(t('settings.adapter_visible', { name: adapter.alias }))}</div>` : '')
+      + (busy ? '' : `${espWires(board)}${espUpdate(board)}${espTuning(board)}<div class="hint">${esc(t('settings.esp_tuning_hint'))}</div>
+        <div class="row">${board.state === 'connected' && !board.needs_cable ? `<button class="secondary" data-action="esp-wifi">${esc(t('settings.esp_wifi_change'))}</button>` : ''}
+          <button class="secondary" data-action="open-report">${esc(t('esp_report.title'))}</button>
+          <button class="danger" data-action="esp-remove">${esc(t('settings.esp_remove'))}</button></div>`),
+  });
+}
+
+let optionTexts = {};  // texts for the settings of a board, from the page of the firmware
+
+const ESP_BUFFERS = [0, 100, 150, 200, 250, 300];  // ms
+
+function espTuning(board) {
+  const select = (name, label, options) => `<div><label>${esc(t(label))}<select data-esp-setting="${name}">${options.map(([value, text]) =>
+    `<option value="${value}" ${value === board[name] ? 'selected' : ''}>${esc(text)}</option>`).join('')}</select></label></div>`;
+  return `<div class="esp-tuning" data-esp="${esc(board.address)}">
+    ${select('buffer_ms', 'settings.esp_buffer', ESP_BUFFERS.map((ms) => [ms, `${ms} ms`]))}
+    ${select('quality', 'settings.esp_quality', ['high', 'medium', 'low'].map((q) => [q, t(`settings.esp_quality_${q}`)]))}
+    ${(board.options || []).map(espOption).join('')}</div>`;
+}
+
+const inMyLanguage = (texts) => (texts || {})[LANG] || (texts || {}).en || '';
+
+/** Whatever the board offers is shown: new firmware brings new settings without a new version of BT Audio. */
+function espOption(option) {
+  const about = optionTexts[option.id] || {};
+  const values = option.values.includes(option.value) ? option.values : [...option.values, option.value].sort((a, b) => a - b);
+  const text = (value) => inMyLanguage((about.values || {})[value]) || `${value} ${option.unit}`.trim();
+  return `<div><label>${esc(inMyLanguage(about.name) || option.name)}<select data-esp-setting="option" data-option="${esc(option.id)}">${values.map((v) =>
+    `<option value="${Number(v)}" ${v === option.value ? 'selected' : ''}>${esc(v === option.default ? t('settings.esp_option_default', { value: text(v) }) : text(v))}</option>`).join('')}</select></label>
+    <div class="hint">${esc(inMyLanguage(about.hint))}</div></div>`;
+}
+
+async function loadOptionTexts() {
+  if (!(S.esp_adapters || []).length) return;
+  optionTexts = (await api('/api/v1/esp/catalog')).options || {};
+  renderEsp();
+}
+
+function espUpdate(board) {
+  if (!board.new_version) return '';
+  if (board.needs_cable) return `<div class="hint">${esc(t('settings.esp_needs_cable'))}</div>`;
+  return `<div class="adapter" data-esp="${esc(board.address)}"><div class="grow hint">${esc(t('settings.esp_new_version', { version: board.new_version }))}</div>
+    <button data-action="esp-update">${esc(t('settings.esp_update'))}</button></div>`;
+}
+
+async function saveEspOption(select) {
+  const address = select.closest('[data-esp]').dataset.esp;
+  select.disabled = true;  // some take 3 s, until the board has shown that it is still there
+  try {
+    await api(`/api/v1/esp/${encodeURIComponent(address)}/option`, json('POST', { id: select.dataset.option, value: Number(select.value) }));
+    toast(t('settings.saved'));
+  } catch (err) {
+    toast(err.message, true);
+  }
+  select.blur();
+  renderEsp();
+}
+
+async function saveEspSetting(select) {
+  if (select.dataset.espSetting === 'option') { await saveEspOption(select); return; }
+  const value = select.dataset.espSetting === 'buffer_ms' ? Number(select.value) : select.value;
+  select.blur();  // the list follows the live state again
+  try {
+    await api(`/api/v1/esp/${encodeURIComponent(select.closest('[data-esp]').dataset.esp)}`, json('PATCH', { [select.dataset.espSetting]: value }));
+  } catch (err) {
+    toast(err.message, true);
+  }
+}
+
+function renderEsp() {
+  const active = document.activeElement;
+  if (active && active.matches('input, select') && active.closest('#espList')) return;  // an open list must not close, nor a name lose its letters
+  if (document.querySelector('#espList [data-esp-setting]:disabled')) return;  // being saved
+  const own = [...(S.esp_adapters || [])].sort((a, b) => a.label.localeCompare(b.label, LANG, { numeric: true }));
+  const form = $('espWifi');  // it moves into the row of its board, with what is typed in it
+  $('espExpected').after(form);
+  $('espList').innerHTML = own.map(espBox).join('');
+  const box = espWifiFor && [...$('espList').children].find((el) => el.dataset.esp === espWifiFor);
+  if (box) box.querySelector('.adapter-body').append(form);
+  $('espExpected').innerHTML = (S.esp_expected || []).map((b) => `<div class="adapter" data-name="${esc(b.name)}"><div class="grow">ESP32
+    <div class="sub mono">${esc(b.name)}${b.host ? ' · ' + esc(b.host) : ''}</div><div class="sub">${esc(expectedText(b))}</div></div>
+    <button class="danger" data-action="esp-forget">${esc(t('settings.esp_remove'))}</button></div>`).join('');
+  const found = (espFound || []).filter((b) => !own.some((o) => o.address === b.address));
+  $('espFound').innerHTML = found.map((b) => (b.radio ? foundRow(b, '') + espWires(b) : b.claimed ? foundRow(b, '') + `<div class="hint">${esc(t('settings.esp_claimed'))}</div>`
+    : foundRow(b, `<button data-action="esp-add">${esc(t('settings.esp_add'))}</button>`))).join('')
+    || (espFound && !espFound.length ? `<div class="empty">${esc(t('settings.esp_none'))}</div>` : '');
+  $('espManual').hidden = !espFound || found.some((b) => !b.claimed);
+}
+
+function espWires(board) {
+  if (board.radio) return `<div class="hint bad">⚠ ${esc(expectedText({ answers: true, radio: board.radio }))}</div>`;
+  return board.wire_errors || !board.wait_wire ? `<div class="hint bad">⚠ ${esc(t('settings.esp_wires'))}</div>` : '';
+}
+
+function openEspWifi(address) {
+  espWifiFor = address;
+  $('espSsid').value = $('espPassword').value = '';
+  $('espLater').checked = false;
+  $('espWifi').hidden = !address;
+  renderEsp();
+  if (address) listEspNetworks(address);
+}
+
+const ESP_OTHER = 'other';  // the option for a name that is not on the list; the others are numbers
+let espNetworks = [];
+
+async function listEspNetworks(address) {
+  const list = $('espNetwork');
+  espNetworks = [];
+  list.innerHTML = `<option value="">${esc(t('settings.esp_wifi_searching'))}</option>`;
+  list.disabled = true;
+  chooseEspNetwork();
+  try {
+    espNetworks = (await api(`/api/v1/esp/${encodeURIComponent(address)}/networks`)).networks;
+  } catch { /* the name can be typed */ }
+  if (espWifiFor !== address) return;
+  list.disabled = false;
+  list.innerHTML = networkOptions(espNetworks);
+  chooseEspNetwork();
+}
+
+function chooseEspNetwork() {
+  const value = $('espNetwork').value;
+  $('espSsid').hidden = value !== ESP_OTHER;
+  $('espPasswordRow').hidden = !!(espNetworks[value] || {}).open;
+}
+
+async function sendEspWifi() {
+  const network = espNetworks[$('espNetwork').value];
+  const ssid = network ? network.ssid : $('espNetwork').value === ESP_OTHER ? $('espSsid').value : '';
+  const password = network && network.open ? '' : $('espPassword').value;
+  if (!ssid || (password && password.length < 8)) { toast(t('settings.esp_wifi_invalid'), true); return; }
+  await api(`/api/v1/esp/${encodeURIComponent(espWifiFor)}/wifi`, json('POST', { ssid, password, later: $('espLater').checked }));
+  openEspWifi(null);
+}
+
+async function searchEsp() {
+  const button = $('espSearch');
+  button.disabled = true;
+  button.textContent = t('settings.esp_searching');
+  try {
+    espFound = (await api('/api/v1/esp/search')).found;
+  } finally {
+    button.disabled = false;
+    button.textContent = t('settings.esp_search');
+  }
+  renderEsp();
+}
+
+async function addEsp(host) {
+  if (!host) return;
+  await api('/api/v1/esp', json('POST', { host }));
+  espFound = null;
+  $('espHost').value = '';
+  renderEsp();
+  toast(t('settings.esp_added'));
+}
+
+async function removeEsp(address) {
+  if (confirm(t('settings.esp_remove_confirm'))) await api(`/api/v1/esp/${encodeURIComponent(address)}`, { method: 'DELETE' });
+}
+
+async function updateEsp(address) {
+  if (confirm(t('settings.esp_update_confirm'))) await api(`/api/v1/esp/${encodeURIComponent(address)}/update`, { method: 'POST' });
+}
+
+// ------------------------------------------------------------------ an ESP32 on USB
+
+const FLASH_POLL = 1000;  // ms
+let F = null;             // GET /esp/usb while the window is open
+let boards = {};          // the catalog
+let flashVersion = '';
+let flashStep = '';       // the last step drawn: a form must not lose what is typed
+let flashTimer = null;
+let flashBoard = null;    // name of the board that was set up here
+let flashFound = null;    // the last answer to "which board is it" that was used
+const flashResult = {};   // role -> [text, class] of its last job
+
+const flashSingle = () => document.querySelector('[name=fCount]:checked').value === '1';
+const flashRole = (role) => (role === 'wifi' && flashSingle() ? 'single' : role);
+
+async function openFlash() {
+  closeModals();
+  F = null;
+  flashStep = '';
+  flashBoard = flashFound = null;
+  $('fFound').textContent = t('esp_flash.found_hint');
+  delete flashResult.radio;
+  delete flashResult.wifi;
+  $('fErase').checked = $('fSlow').checked = false;
+  $('fBeta').checked = !!(S.settings || {}).esp_beta;
+  show('espModal');
+  $('espModal').scrollTop = 0;
+  drawFlash();
+  await Promise.all([loadCatalog(), api('/api/v1/esp/usb', { method: 'POST' }).then((state) => { F = state; })]);
+  drawFlash();
+  clearTimeout(flashTimer);  // of a window that was closed a moment ago
+  flashTimer = setTimeout(pollFlash, FLASH_POLL);
+}
+
+async function loadCatalog() {
+  const catalog = await api('/api/v1/esp/catalog');
+  boards = catalog.boards;
+  flashVersion = catalog.version || '';
+  $('fOffline').hidden = !catalog.error;
+  $('fPage').dataset.page = catalog.page;
+  fillBoards();
+}
+
+async function pollFlash() {
+  if (!$('espModal').classList.contains('show')) {
+    await api('/api/v1/esp/usb', { method: 'DELETE' }).catch(() => {});
+    return;
+  }
+  try { F = await api('/api/v1/esp/usb'); } catch { /* the next one */ }
+  drawFlash();
+  clearTimeout(flashTimer);  // of a window that was closed a moment ago
+  flashTimer = setTimeout(pollFlash, FLASH_POLL);
+}
+
+function fillBoards() {
+  for (const [id, role] of [['fWifi', flashRole('wifi')], ['fRadio', 'radio']]) {
+    const tested = (b) => b.tested.includes(role);
+    const chosen = $(id).value;
+    const found = Object.entries(boards).filter(([, b]) => b.roles.includes(role)).sort((a, b) => tested(b[1]) - tested(a[1]));
+    $(id).innerHTML = found.map(([name, b]) => `<option value="${esc(name)}">${esc(b.name)}</option>`).join('');
+    if (found.some(([name]) => name === chosen)) $(id).value = chosen;
+  }
+  drawBoards();
+}
+
+function drawBoards() {
+  const single = flashSingle(), wifi = boards[$('fWifi').value] || {}, radio = boards[$('fRadio').value] || {};
+  for (const id of ['fRadioColumn', 'fRadioStep', 'fWires']) $(id).hidden = single;
+  $('fAlone').hidden = !single;
+  $('fWifiTitle').textContent = single ? 'Wi-Fi + Bluetooth' : 'Wi-Fi';
+  $('fWifiNumber').textContent = single ? '' : '2. ';
+  $('fWifiText').textContent = t(single ? 'esp_flash.single_text' : 'esp_flash.wifi_text');
+  $('fWifiLooks').textContent = wifi.looks || '';
+  $('fRadioLooks').textContent = radio.looks || '';
+  $('fBoot').hidden = single || !!radio.boot;
+  document.querySelectorAll('.flash-write').forEach((b) => { 
+    b.textContent = t(single || b.dataset.role === 'radio' ? 'esp_flash.write' : 'esp_flash.write_both', { version: flashVersion });
+  });
+  const [a, b] = [$('fWifi').value, $('fRadio').value].map(encodeURIComponent);
+  $('fPage').href = `${$('fPage').dataset.page || ''}?${single ? `single=${a}` : `wifi=${a}&radio=${b}`}&lang=${LANG}`;
+  if (single && a) $('fAloneDrawing').src = `${base}/api/v1/esp/wiring/${a}.svg`;
+  if (!single && a && b) $('fDrawing').src = `${base}/api/v1/esp/wiring/${a}/${b}.svg`;
+}
+
+// The one new port is chosen by itself; a port that was there before only by the user.
+function drawPorts() {
+  const ports = (F || {}).ports || [], list = $('fPort');
+  $('fPortNone').hidden = !F || ports.length > 0;
+  if (document.activeElement === list) return;
+  const fresh = ports.filter((p) => p.new);
+  const chosen = ports.some((p) => p.port === list.value) ? list.value : fresh.length === 1 ? fresh[0].port : '';
+  list.innerHTML = `<option value="">–</option>` + ports.map((p) => {
+    const name = `${p.name} (${p.port})`;
+    return `<option value="${esc(p.port)}">${esc(p.new ? name : t('esp_flash.port_old', { name }))}</option>`;
+  }).join('');
+  list.value = chosen;
+}
+
+function flashText(state) {
+  if (state.error) {
+    const key = { gone: 'errors.esp_usb_gone', port: 'esp_flash.error_silent' }[state.error] || `esp_flash.error_${state.error}`;
+    return [t(hasKey(key) ? key : 'esp_flash.error_no_answer', state.params || {}), 'bad'];
+  }
+  const steps = {
+    connecting: 'settings.esp_connecting', erasing: 'esp_flash.erasing', writing: 'settings.esp_updating', starting: 'settings.esp_connecting',
+    saving: 'settings.esp_connecting', scanning: 'settings.esp_wifi_searching', choose: 'settings.esp_wifi_choose',
+    joining: 'settings.esp_connecting', done: state.role === 'radio' ? 'esp_flash.done' : '',
+  };
+  return [steps[state.step] ? t(steps[state.step], { percent: state.percent || 0 }) : '', state.step === 'done' ? 'good' : ''];
+}
+
+function drawFlash() {
+  drawPorts();
+  const state = F || {}, choosing = state.step === 'choose';
+  const role = state.role === 'radio' ? 'radio' : 'wifi';
+  if (state.role && state.step !== 'idle') flashResult[role] = flashText(state);
+  for (const [id, name] of [['fRadioState', 'radio'], ['fWifiState', 'wifi']]) {
+    const [text, style] = flashResult[name] || ['', ''];
+    const bar = state.busy && role === name && ['writing', 'erasing'].includes(state.step);
+    $(id).innerHTML = `<span class="${style}">${esc(text)}</span>`
+      + (bar ? `<progress max="100" ${state.step === 'writing' ? `value="${Number(state.percent || 0)}"` : ''}></progress>` : '');
+  }
+  document.querySelectorAll('.flash-write, [data-action^="flash-"]').forEach((b) => { b.disabled = !F || state.busy; });
+  if (state.step === 'looking') $('fFound').textContent = t('esp_flash.looking');
+  if (state.found && state.found.number !== flashFound && Object.keys(boards).length) useFound(state.found);
+  const step = `${state.step} ${JSON.stringify(state.networks || '')}`;
+  if (step !== flashStep) {
+    flashStep = step;
+    $('fNetwork').hidden = !choosing;
+    $('fKeep').hidden = !state.wifi_saved;
+    if (choosing) {
+      $('fSsid').innerHTML = networkOptions(state.networks);
+      $('fPassword').value = '';
+      chooseFlashNetwork();
+    }
+  }
+  if (state.step === 'done' && state.board) flashBoard = state.board;
+  drawArrival();
+}
+
+/** A board that was plugged in: chosen when it is certain or fits only one, otherwise the user chooses by its look. */
+function useFound(found) {
+  flashFound = found.number;
+  const ids = found.boards.filter((id) => boards[id]), names = ids.map((id) => boards[id].name);
+  if (!ids.length) {
+    $('fFound').innerHTML = found.chip ? `<span class="bad">${esc(t('esp_flash.found_chip', { found: found.chip }))}</span>` : esc(t('esp_flash.found_none'));
+    return;
+  }
+  // Only the ESP32 can work alone, and in a pair the ESP32-S3 can only be the one with Wi-Fi.
+  const esp32 = boards[ids[0]].chip === 'esp32';
+  if ((found.radio || !esp32) && flashSingle()) {
+    document.querySelector('[name=fCount][value="2"]').checked = true;
+    fillBoards();
+  }
+  const wifi = flashSingle() || found.radio || !esp32 || (boards[$('fWifi').value] || {}).chip === 'esp32';
+  const list = $(wifi ? 'fWifi' : 'fRadio');
+  if (!ids.includes(list.value)) list.value = [...list.options].find((o) => ids.includes(o.value)).value;
+  if (found.radio) $('fRadio').value = found.radio;
+  drawBoards();
+  const board = found.radio ? `${names[0]} + ${boards[found.radio].name}` : names[0];
+  const text = found.certain ? t('esp_flash.found_known', { board }) : ids.length === 1 ? t('esp_flash.found_likely', { board })
+    : t('esp_flash.found_several', { boards: names.join('; ') });
+  $('fFound').innerHTML = `<b>${esc(text)}</b>`;
+}
+
+/** The board that was set up here, until it is an adapter. */
+function drawArrival() {
+  const expected = (S.esp_expected || []).find((b) => b.name === flashBoard);
+  const own = (S.esp_adapters || []).find((b) => b.name === flashBoard);
+  let text = '', style = '';
+  const writing = F && F.step === 'radio';  // the board on USB writes the other one
+  if (writing) text = expectedText({ answers: true, radio: F.radio });
+  else if (flashBoard && expected) text = expectedText(expected);
+  else if (flashBoard && own) {
+    text = own.state === 'connected' ? `${t('esp_flash.added')} ${t('esp_flash.done')}` : own.radio ? expectedText({ answers: true, radio: own.radio }) : t('settings.esp_connecting');
+    style = own.state === 'connected' ? 'good' : '';
+  }
+  $('fArrival').innerHTML = text ? `<div class="banner"><b class="${style}">${esc(text)}</b></div>${writing && F.radio === 'writing' ? '<progress></progress>' : ''}` : '';
+}
+
+function expectedText(b) {
+  const known = { wires: 'esp_flash.wait_wires', button: 'esp_flash.wait_button', writing: 'esp_flash.wait_writing' };
+  return t(b.answers ? known[b.radio] || 'esp_flash.wait_search' : 'esp_flash.wait_network');
+}
+
+const networkOptions = (networks) => (networks.length ? `<option value="">${esc(t('settings.esp_wifi_choose'))}</option>` : '')
+  + networks.map((n, i) => `<option value="${i}">${esc(n.ssid)} (${Number(n.rssi)} dBm)</option>`).join('')
+  + `<option value="${ESP_OTHER}">${esc(t('settings.esp_wifi_other'))}</option>`;
+
+function chooseFlashNetwork() {
+  const value = $('fSsid').value;
+  $('fOther').hidden = value !== ESP_OTHER;
+  $('fPasswordRow').hidden = !!(((F || {}).networks || [])[value] || {}).open;
+}
+
+function chosenPort() {
+  const port = ((F || {}).ports || []).find((p) => p.port === $('fPort').value);
+  if (!port) throw new Error(t('esp_flash.port_none'));
+  if (!port.new && !confirm(t('esp_flash.port_confirm', { name: `${port.name} (${port.port})` }))) return null;
+  return { port: port.port, confirmed: !port.new };
+}
+
+async function flashJob(path, body) {
+  F = await api(`/api/v1/esp/usb${path}`, body ? json('POST', body) : { method: 'POST' });
+  drawFlash();
+}
+
+async function writeFlash(role) {
+  const port = chosenPort();
+  if (!port) return;
+  if (role === 'wifi') flashBoard = null;
+  const board = $(role === 'radio' ? 'fRadio' : 'fWifi').value;
+  await flashJob('/write', { ...port, role: flashRole(role), board, radio: $('fRadio').value, erase: $('fErase').checked, slow: $('fSlow').checked });
+}
+
+async function setUpFlash() {
+  const port = chosenPort();
+  if (port) await flashJob('/setup', port);
+}
+
+async function joinFlash() {
+  const network = F.networks[$('fSsid').value];
+  const ssid = network ? network.ssid : $('fSsid').value === ESP_OTHER ? $('fOther').value : '';
+  const password = network && network.open ? '' : $('fPassword').value;
+  if (!ssid || (password && password.length < 8)) { toast(t('settings.esp_wifi_invalid'), true); return; }
+  await flashJob('/wifi', { ssid, password });
+}
+
+// ------------------------------------------------------------------ result of a board test
+
+let reportFor = null;   // address of the board whose window is open
+let reportSeen = '';    // what the shown text was made from
+let reportFile = null;  // {text, url}
+
+const reportBoard = () => (S.esp_adapters || []).find((b) => b.address === reportFor);
+
+function openReport(address) {
+  closeModals();
+  reportFor = address;
+  reportSeen = '';
+  reportFile = null;
+  show('reportModal');
+  $('reportModal').scrollTop = 0;
+  drawReport();
+}
+
+const minutes = (seconds) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+
+function drawReport() {
+  const board = reportBoard();
+  if (!board || !$('reportModal').classList.contains('show')) return;
+  const trial = board.trial;
+  const role = { wifi: 'Wi-Fi', radio: 'Bluetooth', single: 'Wi-Fi + Bluetooth' };
+  $('rBoards').innerHTML = board.boards.map((b) => `<div class="adapter"><div class="grow">${role[b.role]}:
+    ${b.name ? `<b>${esc(b.name)}</b>` : esc(t('esp_report.unknown'))}<div class="sub">${esc(b.chip || '')}</div></div></div>`).join('');
+  $('rUnknown').hidden = board.boards.every((b) => b.name);
+  $('rStart').textContent = t(trial ? 'esp_report.again' : 'esp_report.start');
+  $('rState').innerHTML = !trial ? '' : `${esc(trial.seconds || trial.breaks || trial.done
+    ? t('esp_report.music', { time: `${minutes(trial.seconds)} / ${minutes(trial.total)}`, count: trial.breaks }) : t('esp_report.wait'))}
+    <progress max="${Number(trial.total)}" value="${Number(trial.seconds)}"></progress>
+    ${trial.done ? `<b class="${trial.good ? 'good' : 'bad'}">${esc(t(trial.good ? 'esp_report.good' : 'esp_report.bad'))}</b>` : ''}`;
+  $('rFile').hidden = !reportFile;
+  // Once a minute: the board also sends its log then, while it carries the music.
+  const seen = trial && JSON.stringify([Math.floor(trial.seconds / 60), trial.done]);
+  if (trial && seen !== reportSeen) {
+    reportSeen = seen;
+    loadReport().catch((e) => toast(e.message, true));
+  }
+}
+
+async function loadReport() {
+  const address = reportFor;
+  const file = await api(`/api/v1/esp/${encodeURIComponent(address)}/report`);
+  if (address !== reportFor) return;
+  reportFile = file;
+  $('rText').textContent = file.text;
+  $('rForm').href = file.url;
+  $('rFile').hidden = false;
+}
+
+async function startTrial() {
+  reportSeen = '';
+  await api(`/api/v1/esp/${encodeURIComponent(reportFor)}/trial`, { method: 'POST' });
+}
+
+async function saveBeta(on) {
+  await api('/api/v1/settings', json('PUT', { esp_beta: on }));
+  await loadCatalog();
 }
 
 async function saveSettings(extra = {}) {
@@ -903,6 +1451,24 @@ const actions = {
   pair: (el) => { const row = el.closest('.device'); return pair(row.dataset.mac, row.dataset.adapter); },
   'save-zone': saveZone,
   'delete-zone': deleteZone,
+  'open-esp': openFlash,
+  'open-report': (el) => openReport(el.closest('[data-esp]').dataset.esp),
+  'report-start': startTrial,
+  'report-save': () => download(`bt-audio-board-test-${today()}.txt`, reportFile.text, 'text/plain'),
+  'flash-write': (el) => writeFlash(el.dataset.role),
+  'flash-setup': setUpFlash,
+  'flash-join': joinFlash,
+  'flash-again': () => flashJob('/networks'),
+  'flash-keep': () => flashJob('/keep-wifi'),
+  'esp-forget': (el) => api(`/api/v1/esp/expected/${encodeURIComponent(el.closest('.adapter').dataset.name)}`, { method: 'DELETE' }),
+  'esp-search': searchEsp,
+  'esp-add': (el) => addEsp(el.closest('.adapter').dataset.host),
+  'esp-add-host': () => addEsp($('espHost').value.trim()),
+  'esp-update': (el) => updateEsp(el.closest('[data-esp]').dataset.esp),
+  'esp-wifi': (el) => openEspWifi(el.closest('[data-esp]').dataset.esp),
+  'esp-wifi-send': sendEspWifi,
+  'esp-wifi-close': () => openEspWifi(null),
+  'esp-remove': (el) => removeEsp(el.closest('[data-esp]').dataset.esp),
   'save-settings': () => saveSettings(),
   'clear-token': async () => {
     if (!confirm(t('settings.clear_token_confirm'))) return;
@@ -939,11 +1505,29 @@ document.addEventListener('focusout', () => { choosing = false; });
 document.addEventListener('pointerup', () => { dragging = false; });
 document.addEventListener('input', (e) => {
   if (e.target.dataset.action === 'volume') e.target.nextElementSibling.textContent = e.target.value + '%';
+  if ('adapterAddress' in e.target.dataset) typedNames[e.target.dataset.adapterAddress] = e.target.value;
 });
+document.addEventListener('toggle', (e) => {
+  const id = e.target.dataset.box;
+  if (id) openBoxes[e.target.open ? 'add' : 'delete'](id);
+}, true);  // it does not bubble
 document.addEventListener('change', async (e) => {
   if (e.target.id === 'addAdapter') { addAdapter = e.target.value; renderAddModal(); return; }
   if (e.target.id === 'phoneAdapter') { phoneAdapter = e.target.value; return; }
   if ('phoneZone' in e.target.dataset) { await savePhoneZone(e.target); return; }
+  if (e.target.id === 'espNetwork') {
+    chooseEspNetwork();
+    if (!$('espSsid').hidden) $('espSsid').focus();
+    return;
+  }
+  if (e.target.name === 'fCount') { fillBoards(); return; }
+  if (e.target.id === 'fWifi' || e.target.id === 'fRadio') { drawBoards(); return; }
+  if (e.target.id === 'fSsid') { chooseFlashNetwork(); return; }
+  if (e.target.id === 'fBeta') {
+    try { await saveBeta(e.target.checked); } catch (err) { toast(err.message, true); }
+    return;
+  }
+  if ('espSetting' in e.target.dataset) { await saveEspSetting(e.target); return; }
   if (e.target.id === 'zIdle') { updateIdleMinutes(); return; }
   if (e.target.id === 'evFilter') { renderEvents(); return; }
   if (e.target.id === 'sLang') { await changeLanguage(e.target.value); return; }
@@ -980,7 +1564,7 @@ function connect() {
   };
 }
 
-// Links to windows: #add, #phone, #settings, #settings=<category>, #events, #zone=<id> (e.g. a browser bookmark or a
+// Links to windows: #add, #phone, #esp, #report, #settings, #settings=<category>, #adapter=<address>, #events, #zone=<id> (e.g. a browser bookmark or a
 // screenshot).
 function openFromHash() {
   if (location.hash.startsWith('#zone=')) return openZoneSettings(location.hash.slice(6));
@@ -988,8 +1572,14 @@ function openFromHash() {
     openSettings();
     return goToCategory(location.hash.slice(10));
   }
-  const target = { '#add': 'open-add', '#settings': 'open-settings', '#events': 'open-events', '#phone': 'open-phone' }[location.hash];
+  if (location.hash.startsWith('#adapter=')) {
+    openBoxes.add(location.hash.slice(9).toUpperCase());
+    openSettings();
+    return goToCategory('adapters');
+  }
+  const target = { '#add': 'open-add', '#settings': 'open-settings', '#events': 'open-events', '#phone': 'open-phone', '#esp': 'open-esp' }[location.hash];
   if (target) actions[target]();
+  if (location.hash === '#report' && (S.esp_adapters || []).length) return openReport(S.esp_adapters[0].address);
 }
 
 loadLanguage(chosenLanguage())

@@ -81,13 +81,15 @@ def active_players(objects) -> dict:
 
 A2DP_SINK_UUID = '0000110b-0000-1000-8000-00805f9b34fb'
 A2DP_SOURCE_UUID = '0000110a-0000-1000-8000-00805f9b34fb'
+AVRCP_TARGET_UUID = '0000110c-0000-1000-8000-00805f9b34fb'
 CALL_UUIDS = ('00001108', '0000111e', '00001112', '0000111f')  # HSP and HFP, both roles
 
 
 def plays_audio_to_us(device):
-    """A phone, tablet or laptop: an A2DP source that is not a speaker itself."""
+    """A phone, tablet or laptop: an A2DP source that is not a speaker itself. Windows can play for others too."""
     uuids = [str(u).lower() for u in device.raw.get('uuids') or []]
-    return A2DP_SOURCE_UUID in uuids and A2DP_SINK_UUID not in uuids
+    own = device.raw.get('icon') in ('phone', 'computer')
+    return A2DP_SOURCE_UUID in uuids and (own or A2DP_SINK_UUID not in uuids)
 
 
 def adapter_from_path(path):
@@ -545,6 +547,7 @@ class BluezManager:
             if key not in seen:
                 d.available = False
                 d.currently_discovered = False
+                d.connected = False  # its adapter went away
         return list(self.store.devices.values()) + list(self.store.discovered.values())
 
     async def power_on(self, adapter_id):
@@ -753,6 +756,15 @@ class BluezManager:
             if 'AlreadyConnected' not in str(e) and 'AlreadyConnected' not in str(getattr(e, 'type', '')):
                 raise
         await self.refresh_devices()
+
+    async def renew_remote_control(self, adapter_id, mac):
+        """Connects only the remote control (AVRCP) of a phone again; its music goes on."""
+        if self.mock:
+            return
+        iface, _ = await self.device_iface(adapter_id, mac)
+        await timed(iface.call_disconnect_profile(AVRCP_TARGET_UUID), 10)
+        await asyncio.sleep(1)
+        await timed(iface.call_connect_profile(AVRCP_TARGET_UUID), 20)
 
     async def player_command(self, adapter_id, mac, command):
         """play / pause / next / previous on the phone (AVRCP)."""

@@ -8,10 +8,10 @@ from pathlib import Path
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
-from . import __version__, api_devices, api_phones, api_settings, api_zones
+from . import __version__, api_devices, api_esp, api_phones, api_settings, api_zones
 from .access import IngressOnly
-from .adapters import refresh_adapters, track_connection
-from .context import audio, bluez, broadcast, ma, phones, snapcast, store, supervisors
+from .adapters import esp_adapters_changed, link_history, refresh_adapters, track_connection
+from .context import audio, bluez, broadcast, esp, esp_flash, ma, phones, snapcast, store, supervisors, usb_watch
 from .ha_entities import ha_mqtt
 from .monitor import monitor
 from .speaker_buttons import on_avrcp_command
@@ -22,6 +22,7 @@ broadcast.listeners.append(ha_mqtt.changed)
 ma.on_player_changed.append(ha_mqtt.changed)  # play/pause shows in Home Assistant at once, not at the next tick
 bluez.on_connection.append(track_connection)
 bluez.on_avrcp_command = on_avrcp_command
+esp.on_change = esp_adapters_changed
 
 
 @asynccontextmanager
@@ -31,6 +32,7 @@ async def lifespan(_app):
     await refresh_adapters()
     store.save()
     await phones.cleanup()
+    esp.start()
     ma.start()
     snapcast.start()
     ha_mqtt.start()
@@ -40,6 +42,9 @@ async def lifespan(_app):
     yield
     await phones.stop_pairing()
     await phones.cleanup()
+    usb_watch.stop()
+    await esp_flash.stop()
+    await esp.stop()
     await ha_mqtt.stop()  # marks the entities as unavailable
 
 
@@ -58,7 +63,7 @@ def panel_version(folder):
 
 
 PANEL_VERSION = panel_version(STATIC_DIR)
-for api in (api_settings, api_devices, api_phones, api_zones):
+for api in (api_settings, api_devices, api_esp, api_phones, api_zones):
     app.include_router(api.router)
 
 rejected_clients = set()
@@ -111,6 +116,10 @@ async def bundle():
     return {
         'status': status(),
         'audio': await audio.diagnostics(),
+        'esp_adapters': esp.diagnostics(),
+        'esp_logs': await esp.logs(),
+        'sound_usb': usb_watch.diagnostics(),
+        'links': list(link_history),  # signal of the connected devices
         'phone_players': await bluez.player_diagnostics(),
         'music_assistant_players': ma.summary(),
         'secrets_redacted': True,

@@ -12,7 +12,7 @@ from fastapi import APIRouter
 from .context import api_error, audio, bluez, broadcast, chime, phones, store, supervisors
 from .chime import ChimeError
 from .models import DiscoveryStatus, VolumeMode
-from .adapters import adapter_blocked_for, audio_lists, is_audio, update_counts
+from .adapters import adapter_blocked_for, audio_lists, is_audio, take_over_zone, update_counts
 from .api_zones import clear_release, delete_zone
 
 router = APIRouter()
@@ -133,6 +133,7 @@ async def pair_device(mac: str, adapter_id: str):
             f'Pairing failed ({error}). Put the speaker in pairing mode and try again.',
             error=error,
         ) from e
+    take_over_zone(adapter_id, mac)
     connected = True
     holder = adapter_blocked_for(adapter_id, mac)
     if holder:

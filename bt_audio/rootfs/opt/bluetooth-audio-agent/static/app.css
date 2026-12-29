@@ -151,6 +151,40 @@ main { max-width: 1200px; margin: 0 auto; padding: 16px; }
   border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 12px; margin: 8px 0;
   display: flex; justify-content: space-between; align-items: center; gap: 10px;
 }
+.esp-tuning { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 8px; }
+/* An adapter in the settings: one line, the rest opens. */
+.adapter-box { border: 1px solid var(--border); border-radius: var(--radius); margin: 0 0 -1px; }
+.adapter-box > summary { display: flex; align-items: center; gap: 10px; margin: 0; padding: 9px 12px; color: var(--text); list-style: none; }
+.adapter-box > summary::-webkit-details-marker { display: none; }
+.adapter-box > summary::after { content: "›"; flex: none; font-size: 20px; line-height: 1; color: var(--muted); }
+.adapter-box[open] > summary::after { transform: rotate(90deg); }
+.adapter-box > summary:hover b { color: var(--accent); }
+.adapter-box .grow { flex: 1; min-width: 0; }
+.adapter-box .state { font-size: 13px; color: var(--muted); text-align: right; }
+.adapter-body { padding: 4px 12px 12px; }
+.adapter-body .hint { margin-top: 0; }
+.banner.busy { border-left-color: var(--accent); margin: 8px 0 14px; font-size: 16px; }
+.banner.busy progress { height: 14px; margin: 8px 0; }
+.adapter-body > .sub { margin: 4px 0; overflow-wrap: anywhere; }
+.adapter-body > .esp-tuning { margin-top: 10px; }
+.adapter-body .esp-wifi { margin: 10px 0 0; }
+#sAdapters + #espList { margin-bottom: 14px; }
+.esp-wifi { border: 1px solid var(--border); border-radius: var(--radius); padding: 12px; margin-bottom: 10px; }
+.esp-wifi .hint { margin-top: 0; }
+.flash-count { margin-top: 6px; }
+.flash-count .check { margin: 4px 0; }
+.flash-count input { width: auto; margin: 0 8px 0 0; accent-color: var(--accent); }
+.flash-boards { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; }
+.flash-boards > :only-child, .flash-boards > :has(+ [hidden]) { grid-column: 1 / -1; }
+.modal p { margin: 0 0 10px; }
+.flash-state { margin: 8px 0; font-size: 14px; }
+.flash-state progress, .banner.busy progress { display: block; width: 100%; margin-top: 6px; accent-color: var(--accent); }
+.report-text {
+  max-height: 260px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; margin: 6px 0 10px; padding: 10px;
+  border: 1px solid var(--border); border-radius: var(--radius); font-size: 12px;
+}
+.flash-alone { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 10px 0; }
+.flash-drawing { display: block; width: 100%; background: #fff; border: 1px solid var(--border); }
 .empty { padding: 14px; border: 1px dashed var(--border); border-radius: var(--radius); color: var(--muted); }
 
 .events { margin-top: 10px; font-size: 13px; }

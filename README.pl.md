@@ -1,5 +1,7 @@
 # BT Audio dla Home Assistant
 
+by Wojtek
+
 [![Dodaj repozytorium do Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fjtk-works%2Fha-bt-audio)
 [![Licencja: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
 [![Release](https://img.shields.io/github/v/release/jtk-works/ha-bt-audio)](https://github.com/jtk-works/ha-bt-audio/releases/latest)
@@ -30,8 +32,12 @@ Nie trzeba instalować żadnej integracji: wszystko działa w dodatku i jego pan
 - **Głośnik nie wyłącza się między utworami**, a **dwa głośniki grają równo** po zgrupowaniu ich odtwarzaczy w Music
   Assistant (z korektą opóźnienia dla każdego głośnika).
 - **Siła sygnału** każdego połączonego głośnika: w procentach, w dB albo jako opis.
-- **Jedno urządzenie audio na adapter**: drugi głośnik albo słuchawki na tym samym adapterze dzieliłyby jego pasmo
-  i powodowały przycięcia, więc BT Audio na to nie pozwala i ostrzega (można to wyłączyć).
+- **Jeden adapter, jedno lub więcej urządzeń**: domyślnie każdy adapter obsługuje jeden głośnik, bo wtedy dźwięk jest
+  najstabilniejszy. Możesz pozwolić, by jeden adapter obsługiwał kilka głośników albo głośnik i telefon. Bluetooth
+  przesyła ograniczoną ilość danych, więc dźwięk może wtedy przerywać.
+- **ESP32 jako adapter Bluetooth przez Wi-Fi**: [płytka podłączona do
+  ładowarki](https://github.com/jtk-works/ha-bt-audio-esp32-bluetooth-adapter) w innym pokoju gra na tamtejszym
+  głośniku albo odbiera muzykę z telefonu. BT Audio wgrywa jej firmware przez USB i aktualizuje go przez Wi-Fi.
 - **Panel w Twoim języku**: według języka profilu Home Assistant (15 języków europejskich, awaryjnie angielski).
 - **Domyślnie bezpieczny**: panel i API działają tylko przez Home Assistant (Ingress, za logowaniem HA).
 
@@ -45,8 +51,8 @@ flowchart LR
   BT -- Bluetooth --> S2["Głośnik 2"]
 ```
 
-Każdy głośnik ma swój adapter Bluetooth i swój player w Music Assistant. Głośność i przyciski działają w obie strony.
-Telefon przejmuje głośnik tylko na czas grania.
+Każdy głośnik ma swój player w Music Assistant, a zwykle także swój adapter Bluetooth. Głośność i przyciski działają w
+obie strony. Telefon przejmuje głośnik tylko na czas grania.
 
 ## Wymagania
 
@@ -54,7 +60,7 @@ Telefon przejmuje głośnik tylko na czas grania.
 |---|---|
 | Home Assistant | Home Assistant OS albo Supervised (dodatki wymagają Supervisora); `amd64` lub `aarch64` |
 | Music Assistant | z dostawcą playerów **Snapcast** (wbudowany Snapserver wystarczy) |
-| Adapter Bluetooth | jeden adapter na każdy głośnik grający w tym samym czasie (wbudowany lub USB, obsługiwany przez jądro HAOS) |
+| Adapter Bluetooth | wbudowany lub USB, obsługiwany przez jądro HAOS; najlepiej jeden na każdy głośnik grający w tym samym czasie, ale jeden może obsłużyć kilka |
 | Głośnik | dowolny głośnik Bluetooth z A2DP; do wspólnej gałki głośności AVRCP Absolute Volume |
 
 ### Sprawdzone na
@@ -62,7 +68,7 @@ Telefon przejmuje głośnik tylko na czas grania.
 | | |
 |---|---|
 | Komputer | Dell OptiPlex 3000 z Proxmox: Home Assistant OS w maszynie wirtualnej, adaptery Bluetooth przekazane do niej |
-| Adapter Bluetooth | UGREEN BT5.4 Adapter |
+| Adapter Bluetooth | UGREEN BT5.4 Adapter; ESP32-S3 + ESP32 (Wi-Fi) |
 | Głośnik | JBL Go 3, JBL GO |
 | Telefon | HONOR Magic6 Pro |
 
@@ -70,6 +76,7 @@ Telefon przejmuje głośnik tylko na czas grania.
 
 1. Kliknij przycisk **Dodaj repozytorium** powyżej albo dodaj je ręcznie: Home Assistant → **Ustawienia → Dodatki →
    Sklep z dodatkami → ⋮ → Repozytoria** → wklej `https://github.com/jtk-works/ha-bt-audio` → **Dodaj**.
+   Od Home Assistant 2026.2 dodatki nazywają się **Apps** (aplikacje).
 2. Znajdź **BT Audio** w sklepie i kliknij **Zainstaluj**. Obraz buduje się na Twoim urządzeniu, więc pierwsza
    instalacja trwa kilka minut.
 3. Kliknij **Uruchom**, włącz **Pokaż na pasku bocznym** i otwórz **BT Audio** z paska bocznego.
@@ -125,6 +132,24 @@ płynnie wraca. ⚙ Ustawienia → **Telefony** zmienia te czasy albo wstrzymuje
 Przyciski głośności telefonu przesuwają ten sam suwak, a rozmowy zostają w telefonie.
 
 Więcej: [Muzyka z telefonu](bt_audio/DOCS.md#playing-from-a-phone) w dokumentacji (po angielsku).
+
+## Głośnik w innym pokoju: ESP32
+
+Adaptery komputera z Home Assistant nie sięgają do każdego pokoju. ESP32 podłączone do ładowarki telefonu działa tam
+jako kolejny adapter Bluetooth, przez Wi-Fi: dla głośnika, dla telefonu albo dla obu.
+
+<img src="docs/images/esp-write-pl.png" width="49%" alt="Wgrywanie ESP32 z panelu"> <img src="docs/images/adapters-pl.png" width="49%" alt="Ustawienia adaptera ESP32">
+
+1. Weź dwie płytki (ESP32-S3 + ESP32 albo dwa ESP32) i sześć krótkich przewodów, żeby mieć wysoką jakość, albo jedno
+   ESP32 bez przewodów.
+2. Podłącz płytkę do USB komputera z Home Assistant i kliknij ⚙ Ustawienia → **Adaptery** → **Wgraj ESP32 przez USB**.
+   Panel pokaże przewody dla Twoich płytek i ustawi Wi-Fi. Gdy płytka jest przy innym komputerze, użyj [strony
+   WWW](https://jtk-works.github.io/ha-bt-audio-esp32-bluetooth-adapter/); niczego nie trzeba instalować.
+3. Podłącz płytkę do ładowarki w jej pokoju. Pojawi się wśród adapterów pod własnym imieniem, np. „Luna ESP32 Wi-Fi”,
+   a kolejne aktualizacje dostanie przez Wi-Fi.
+
+Więcej: [Adapter przez Wi-Fi](bt_audio/DOCS.md#adapter-over-wi-fi-esp32) w dokumentacji (po angielsku); sprawdzone
+płytki i przewody są w [repozytorium firmware](https://github.com/jtk-works/ha-bt-audio-esp32-bluetooth-adapter).
 
 ## Języki
 
@@ -184,4 +209,6 @@ REST API opisuje [docs/API.md](docs/API.md).
 [GPL-3.0](LICENSE). BT Audio możesz za darmo używać, poznawać, zmieniać i udostępniać. Jeśli rozpowszechniasz
 zmienioną wersję, musi pozostać na licencji GPL-3.0 z dostępnym kodem źródłowym.
 
-<!-- source: README.md 87c54f25e72f -->
+Cudze oprogramowanie w BT Audio: [THIRD-PARTY.md](THIRD-PARTY.md).
+
+<!-- source: README.md 6c3af968cd0c -->

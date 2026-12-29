@@ -1,5 +1,7 @@
 # BT Audio para Home Assistant
 
+by Wojtek
+
 [![Añadir el repositorio a Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fjtk-works%2Fha-bt-audio)
 [![Licencia: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
 [![Release](https://img.shields.io/github/v/release/jtk-works/ha-bt-audio)](https://github.com/jtk-works/ha-bt-audio/releases/latest)
@@ -35,8 +37,12 @@ panel de la barra lateral.
 - **El altavoz se mantiene encendido entre canciones**, y **dos altavoces suenan sincronizados** al agrupar sus
   reproductores en Music Assistant (con corrección de latencia por altavoz).
 - **Intensidad de la señal** de cada altavoz conectado, en porcentaje, en dB o como descripción.
-- **Un dispositivo de audio por adaptador**: un segundo altavoz o unos auriculares en el mismo adaptador compartirían su
-  ancho de banda y provocarían cortes, así que BT Audio lo impide y te avisa (se puede desactivar).
+- **Un adaptador, uno o varios dispositivos**: por defecto cada adaptador atiende un altavoz, lo que da el sonido más
+  estable. Si quieres, un adaptador puede atender varios altavoces, o un altavoz y un teléfono. Bluetooth transmite
+  una cantidad limitada de datos, así que entonces el sonido puede cortarse.
+- **Un ESP32 como adaptador Bluetooth por Wi-Fi**: una [placa conectada a un
+  cargador](https://github.com/jtk-works/ha-bt-audio-esp32-bluetooth-adapter) en otra habitación reproduce en un
+  altavoz de allí o recibe la música de un teléfono. BT Audio graba su firmware por USB y lo actualiza por Wi-Fi.
 - **Panel en tu idioma**: sigue el idioma de tu perfil de Home Assistant (15 idiomas europeos; si no, inglés).
 - **Seguro por defecto**: el panel y la API solo se sirven a través de Home Assistant (Ingress, tras el inicio de
   sesión de HA).
@@ -51,8 +57,8 @@ flowchart LR
   BT -- Bluetooth --> S2["Altavoz 2"]
 ```
 
-Cada altavoz tiene su propio adaptador Bluetooth y su propio reproductor en Music Assistant. El volumen y los botones
-funcionan en ambos sentidos. Un teléfono solo ocupa un altavoz mientras reproduce.
+Cada altavoz tiene su propio reproductor en Music Assistant y, normalmente, su propio adaptador Bluetooth. El volumen
+y los botones funcionan en ambos sentidos. Un teléfono solo ocupa un altavoz mientras reproduce.
 
 ## Requisitos
 
@@ -60,7 +66,7 @@ funcionan en ambos sentidos. Un teléfono solo ocupa un altavoz mientras reprodu
 |---|---|
 | Home Assistant | Home Assistant OS o Supervised (los complementos necesitan el Supervisor); `amd64` o `aarch64` |
 | Music Assistant | con el proveedor de reproductores **Snapcast** (basta con su Snapserver integrado) |
-| Adaptador Bluetooth | un adaptador por cada altavoz que suene a la vez (integrado o USB, compatible con el kernel de HAOS) |
+| Adaptador Bluetooth | integrado o USB, compatible con el kernel de HAOS; lo mejor es uno por cada altavoz que suene a la vez, pero uno puede atender varios |
 | Altavoz | cualquier altavoz Bluetooth con A2DP; AVRCP Absolute Volume para el control de volumen compartido |
 
 ### Probado con
@@ -68,7 +74,7 @@ funcionan en ambos sentidos. Un teléfono solo ocupa un altavoz mientras reprodu
 | | |
 |---|---|
 | Ordenador | Dell OptiPlex 3000 con Proxmox: Home Assistant OS en una máquina virtual a la que se pasan los adaptadores Bluetooth |
-| Adaptador Bluetooth | UGREEN BT5.4 Adapter |
+| Adaptador Bluetooth | UGREEN BT5.4 Adapter; ESP32-S3 + ESP32 (Wi-Fi) |
 | Altavoz | JBL Go 3, JBL GO |
 | Teléfono | HONOR Magic6 Pro |
 
@@ -77,6 +83,7 @@ funcionan en ambos sentidos. Un teléfono solo ocupa un altavoz mientras reprodu
 1. Haz clic en el botón **Añadir repositorio** de arriba o añádelo a mano: Home Assistant → **Ajustes →
    Complementos → Tienda de complementos → ⋮ → Repositorios** → pega `https://github.com/jtk-works/ha-bt-audio` →
    **Añadir**.
+   Desde Home Assistant 2026.2 los complementos se llaman **Apps** (aplicaciones).
 2. Busca **BT Audio** en la tienda de complementos y haz clic en **Instalar**. La imagen se construye en tu
    dispositivo, por lo que la primera instalación tarda unos minutos.
 3. Haz clic en **Iniciar**, activa **Mostrar en la barra lateral** y abre **BT Audio** desde la barra lateral.
@@ -137,6 +144,26 @@ teléfono.
 
 Más: [Música desde el teléfono](bt_audio/DOCS.md#playing-from-a-phone) en la documentación (en inglés).
 
+## Un altavoz en otra habitación: ESP32
+
+Los adaptadores del ordenador de Home Assistant no llegan a todas las habitaciones. Un ESP32 en un cargador de móvil
+funciona allí como un adaptador Bluetooth más, por Wi-Fi: para un altavoz, para un teléfono o para ambos.
+
+<img src="docs/images/esp-write-en.png" width="49%" alt="Grabar un ESP32 desde el panel"> <img src="docs/images/adapters-en.png" width="49%" alt="Ajustes de un adaptador ESP32">
+
+1. Usa dos placas (ESP32-S3 + ESP32, o dos ESP32) y seis cables cortos para tener alta calidad, o un solo ESP32 sin
+   cables.
+2. Conecta la placa al USB del ordenador de Home Assistant y haz clic en ⚙ Ajustes → **Adaptadores** → **Grabar un
+   ESP32 por USB**. El panel muestra los cables para tus placas y configura el Wi-Fi. Si la placa está en otro
+   ordenador, usa la [página web](https://jtk-works.github.io/ha-bt-audio-esp32-bluetooth-adapter/); no hay que
+   instalar nada.
+3. Conecta la placa a un cargador en su habitación. Aparece entre los adaptadores con su propio nombre, por ejemplo
+   «Luna ESP32 Wi-Fi», y las actualizaciones posteriores llegan por Wi-Fi.
+
+Más: [Adaptador por Wi-Fi](bt_audio/DOCS.md#adapter-over-wi-fi-esp32) en la documentación (en inglés); las placas
+probadas y los cables están en el [repositorio del
+firmware](https://github.com/jtk-works/ha-bt-audio-esp32-bluetooth-adapter).
+
 ## Idiomas
 
 El panel usa el idioma de tu perfil de Home Assistant. Puedes cambiarlo en ⚙ Ajustes → **General** → **Idioma**.
@@ -196,4 +223,6 @@ traducciones. La API REST se describe en [docs/API.md](docs/API.md).
 [GPL-3.0](LICENSE). Puedes usar, estudiar, modificar y compartir BT Audio gratis. Si distribuyes una versión
 modificada, debe seguir bajo la GPL-3.0 y con su código fuente disponible.
 
-<!-- source: README.md 87c54f25e72f -->
+Software de terceros en BT Audio: [THIRD-PARTY.md](THIRD-PARTY.md).
+
+<!-- source: README.md 6c3af968cd0c -->

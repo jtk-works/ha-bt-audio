@@ -1,5 +1,7 @@
 # BT Audio für Home Assistant
 
+by Wojtek
+
 [![Repository zu Home Assistant hinzufügen](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fjtk-works%2Fha-bt-audio)
 [![Lizenz: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
 [![Release](https://img.shields.io/github/v/release/jtk-works/ha-bt-audio)](https://github.com/jtk-works/ha-bt-audio/releases/latest)
@@ -35,8 +37,13 @@ Seitenleiste.
 - **Der Lautsprecher bleibt zwischen den Titeln an**, und **zwei Lautsprecher spielen synchron**, wenn ihre Player in
   Music Assistant gruppiert sind (mit Latenzausgleich pro Lautsprecher).
 - **Signalstärke** jedes verbundenen Lautsprechers in Prozent, in dB oder als Beschreibung.
-- **Ein Audiogerät pro Adapter**: Ein zweiter Lautsprecher oder ein Kopfhörer am selben Adapter würde sich die
-  Bandbreite teilen und Aussetzer verursachen, deshalb lehnt BT Audio das ab und warnt (abschaltbar).
+- **Ein Adapter, ein oder mehrere Geräte**: Standardmäßig hat jeder Adapter einen Lautsprecher, das ergibt den
+  stabilsten Ton. Ein Adapter kann auf Wunsch auch mehrere Lautsprecher bedienen, oder einen Lautsprecher und ein
+  Telefon. Bluetooth überträgt nur eine begrenzte Datenmenge, dann kann der Ton aussetzen.
+- **Ein ESP32 als Bluetooth-Adapter über WLAN**: Ein [Board am
+  Ladegerät](https://github.com/jtk-works/ha-bt-audio-esp32-bluetooth-adapter) in einem anderen Raum spielt auf einem
+  Lautsprecher dort oder nimmt die Musik eines Telefons entgegen. BT Audio schreibt die Firmware über USB und
+  aktualisiert sie über WLAN.
 - **Panel in deiner Sprache**: folgt der Sprache deines Home-Assistant-Profils (15 europäische Sprachen, sonst
   Englisch).
 - **Standardmäßig sicher**: Panel und API sind nur über Home Assistant erreichbar (Ingress, hinter der HA-Anmeldung).
@@ -51,8 +58,8 @@ flowchart LR
   BT -- Bluetooth --> S2["Lautsprecher 2"]
 ```
 
-Jeder Lautsprecher hat seinen eigenen Bluetooth-Adapter und seinen eigenen Player in Music Assistant. Lautstärke und
-Tasten wirken in beide Richtungen. Ein Telefon übernimmt einen Lautsprecher nur, solange es spielt.
+Jeder Lautsprecher hat seinen eigenen Player in Music Assistant und meist auch seinen eigenen Bluetooth-Adapter.
+Lautstärke und Tasten wirken in beide Richtungen. Ein Telefon übernimmt einen Lautsprecher nur, solange es spielt.
 
 ## Voraussetzungen
 
@@ -60,7 +67,7 @@ Tasten wirken in beide Richtungen. Ein Telefon übernimmt einen Lautsprecher nur
 |---|---|
 | Home Assistant | Home Assistant OS oder Supervised (Add-ons brauchen den Supervisor); `amd64` oder `aarch64` |
 | Music Assistant | mit dem Player-Anbieter **Snapcast** (der eingebaute Snapserver genügt) |
-| Bluetooth-Adapter | ein Adapter pro gleichzeitig spielendem Lautsprecher (eingebaut oder USB, vom HAOS-Kernel unterstützt) |
+| Bluetooth-Adapter | eingebaut oder USB, vom HAOS-Kernel unterstützt; am besten einer pro gleichzeitig spielendem Lautsprecher, einer kann aber auch mehrere bedienen |
 | Lautsprecher | jeder Bluetooth-Lautsprecher mit A2DP; AVRCP Absolute Volume für den gemeinsamen Lautstärkeregler |
 
 ### Getestet mit
@@ -68,7 +75,7 @@ Tasten wirken in beide Richtungen. Ein Telefon übernimmt einen Lautsprecher nur
 | | |
 |---|---|
 | Computer | Dell OptiPlex 3000 mit Proxmox: Home Assistant OS in einer virtuellen Maschine, Bluetooth-Adapter durchgereicht |
-| Bluetooth-Adapter | UGREEN BT5.4 Adapter |
+| Bluetooth-Adapter | UGREEN BT5.4 Adapter; ESP32-S3 + ESP32 (Wi-Fi) |
 | Lautsprecher | JBL Go 3, JBL GO |
 | Telefon | HONOR Magic6 Pro |
 
@@ -76,6 +83,7 @@ Tasten wirken in beide Richtungen. Ein Telefon übernimmt einen Lautsprecher nur
 
 1. Klicke oben auf **Repository hinzufügen** oder füge es von Hand hinzu: Home Assistant → **Einstellungen →
    Add-ons → Add-on Store → ⋮ → Repositories** → `https://github.com/jtk-works/ha-bt-audio` einfügen → **Hinzufügen**.
+   Seit Home Assistant 2026.2 heißen Add-ons **Apps**.
 2. Suche **BT Audio** im Add-on Store und klicke auf **Installieren**. Das Image wird auf deinem Gerät gebaut, die
    erste Installation dauert daher einige Minuten.
 3. Klicke auf **Starten**, aktiviere **In der Seitenleiste anzeigen** und öffne **BT Audio** in der Seitenleiste.
@@ -134,6 +142,26 @@ statt es stummzuschalten. Die Lautstärketasten des Telefons bewegen denselben R
 Telefon.
 
 Mehr dazu: [Musik vom Telefon](bt_audio/DOCS.md#playing-from-a-phone) in der Dokumentation (auf Englisch).
+
+## Ein Lautsprecher in einem anderen Raum: ESP32
+
+Die Adapter des Home-Assistant-Computers erreichen nicht jeden Raum. Ein ESP32 am Handy-Ladegerät arbeitet dort als
+weiterer Bluetooth-Adapter über WLAN: für einen Lautsprecher, für ein Telefon oder für beides.
+
+<img src="docs/images/esp-write-en.png" width="49%" alt="Ein ESP32 im Panel beschreiben"> <img src="docs/images/adapters-en.png" width="49%" alt="Einstellungen eines ESP32-Adapters">
+
+1. Nimm zwei Platinen (ESP32-S3 + ESP32 oder zwei ESP32) und sechs kurze Kabel für hohe Qualität, oder ein einzelnes
+   ESP32 ohne Kabel.
+2. Stecke die Platine in einen USB-Anschluss des Home-Assistant-Computers und klicke auf ⚙ Einstellungen → **Adapter**
+   → **ESP32 über USB beschreiben**. Das Panel zeigt die Verkabelung für deine Platinen und richtet das WLAN ein. Ist
+   die Platine an einem anderen Computer, nimm die
+   [Webseite](https://jtk-works.github.io/ha-bt-audio-esp32-bluetooth-adapter/); installiert werden muss nichts.
+3. Stecke die Platine in ihrem Raum an ein Ladegerät. Sie erscheint unter den Adaptern mit eigenem Namen, zum Beispiel
+   „Luna ESP32 Wi-Fi“, und spätere Updates kommen über WLAN.
+
+Mehr dazu: [Adapter über WLAN](bt_audio/DOCS.md#adapter-over-wi-fi-esp32) in der Dokumentation (auf Englisch);
+getestete Platinen und die Verkabelung stehen im [Repository der
+Firmware](https://github.com/jtk-works/ha-bt-audio-esp32-bluetooth-adapter).
 
 ## Sprachen
 
@@ -196,4 +224,6 @@ Siehe [CONTRIBUTING.md](CONTRIBUTING.md): lokaler Mock-Server ohne Bluetooth-Har
 [GPL-3.0](LICENSE). Du darfst BT Audio kostenlos nutzen, untersuchen, ändern und weitergeben. Wenn du eine geänderte
 Version verbreitest, muss sie unter der GPL-3.0 bleiben und ihr Quellcode verfügbar sein.
 
-<!-- source: README.md 87c54f25e72f -->
+Fremde Software in BT Audio: [THIRD-PARTY.md](THIRD-PARTY.md).
+
+<!-- source: README.md 6c3af968cd0c -->

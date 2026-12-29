@@ -21,7 +21,7 @@ def test_one_top_level_profile_named_after_the_slug():
 
 
 def test_braces_balance_and_every_rule_ends_with_a_comma():
-    assert PROFILE.count('{') == PROFILE.count('}') == 1
+    assert PROFILE.count('{') == PROFILE.count('}') == 2  # the profile and tty{USB,ACM}
     for line in rules():
         assert line.endswith((',', '{', '}')), line
 
@@ -39,5 +39,14 @@ def test_profile_covers_what_the_add_on_uses():
         '/run/audio/** rw,',
         '/data/** rwk,',
         '/usr/bin/** ix,',
+        'capability net_admin,',  # esp_bridge.py
+        '/dev/ptmx rw,',
+        '/dev/pts/** rw,',
+        '/dev/tty{USB,ACM}* rwk,',  # esp_flash.py
     ):
         assert needed in PROFILE, needed
+
+
+def test_the_add_on_may_attach_and_write_an_esp32():
+    assert re.search(r'^uart: true$', (ADDON / 'config.yaml').read_text('utf-8'), re.M)
+    assert re.search(r'^privileged: \[NET_ADMIN\]$', (ADDON / 'config.yaml').read_text('utf-8'), re.M)

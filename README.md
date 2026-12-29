@@ -1,5 +1,7 @@
 # BT Audio for Home Assistant
 
+by Wojtek
+
 [![Add repository to Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fjtk-works%2Fha-bt-audio)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
 [![Release](https://img.shields.io/github/v/release/jtk-works/ha-bt-audio)](https://github.com/jtk-works/ha-bt-audio/releases/latest)
@@ -30,8 +32,12 @@ Pair a speaker from the panel, give it a zone name, and it shows up in Music Ass
 - **The speaker stays on between songs**, and **two speakers play in sync** when you group their players in Music
   Assistant (with a latency offset per speaker).
 - **Signal strength** of every connected speaker, as a percentage, in dB or as a description.
-- **One audio device per adapter**: a second speaker or headphones on the same adapter would share its bandwidth and
-  cause dropouts, so BT Audio refuses it and warns you (you can switch this off).
+- **One adapter, one or more devices**: by default BT Audio keeps one speaker per adapter, which gives the steadiest
+  sound. You can let one adapter serve several speakers, or a speaker and a phone. Bluetooth carries a limited amount
+  of data, so the sound may then cut out.
+- **An ESP32 as a Bluetooth adapter over Wi-Fi**: a [board on a
+  charger](https://github.com/jtk-works/ha-bt-audio-esp32-bluetooth-adapter) in another room plays to a speaker there
+  or takes the music from a phone. BT Audio writes its firmware over USB and updates it over Wi-Fi.
 - **Panel in your language**: follows the Home Assistant profile language (15 European languages, English fallback).
 - **Secure by default**: the panel and API are served only through Home Assistant (Ingress, behind the HA login).
 
@@ -45,8 +51,8 @@ flowchart LR
   BT -- Bluetooth --> S2["Speaker 2"]
 ```
 
-Every speaker has its own Bluetooth adapter and its own player in Music Assistant. Volume and buttons work in both
-directions. A phone takes over a speaker only while it plays.
+Every speaker has its own player in Music Assistant, and usually its own Bluetooth adapter. Volume and buttons work in
+both directions. A phone takes over a speaker only while it plays.
 
 ## Requirements
 
@@ -54,7 +60,7 @@ directions. A phone takes over a speaker only while it plays.
 |---|---|
 | Home Assistant | Home Assistant OS or Supervised (add-ons need the Supervisor); `amd64` or `aarch64` |
 | Music Assistant | with the **Snapcast** player provider (its built-in Snapserver is fine) |
-| Bluetooth adapter | one adapter per speaker that plays at the same time (built-in or USB, supported by the HAOS kernel) |
+| Bluetooth adapter | built-in or USB, supported by the HAOS kernel; best one for each speaker that plays at the same time, but one can serve several |
 | Speaker | any Bluetooth speaker with A2DP; AVRCP Absolute Volume for the shared volume knob |
 
 ### Tested on
@@ -62,7 +68,7 @@ directions. A phone takes over a speaker only while it plays.
 | | |
 |---|---|
 | Computer | Dell OptiPlex 3000 with Proxmox: Home Assistant OS in a virtual machine, Bluetooth adapters passed through |
-| Bluetooth adapter | UGREEN BT5.4 Adapter |
+| Bluetooth adapter | UGREEN BT5.4 Adapter; ESP32-S3 + ESP32 (Wi-Fi) |
 | Speaker | JBL Go 3, JBL GO |
 | Phone | HONOR Magic6 Pro |
 
@@ -70,6 +76,7 @@ directions. A phone takes over a speaker only while it plays.
 
 1. Click the **Add repository** button above, or add it by hand: Home Assistant → **Settings → Add-ons →
    Add-on store → ⋮ → Repositories** → paste `https://github.com/jtk-works/ha-bt-audio` → **Add**.
+   Since Home Assistant 2026.2 add-ons are called **Apps**.
 2. Find **BT Audio** in the add-on store and click **Install**. The image is built on your device, so the first
    install takes a few minutes.
 3. Click **Start**, enable **Show in sidebar**, and open **BT Audio** from the sidebar.
@@ -125,6 +132,24 @@ Settings → **Phones** changes the times, or pauses Music Assistant instead of 
 phone move the same slider, and calls stay on the phone.
 
 More: [Music from your phone](bt_audio/DOCS.md#playing-from-a-phone) in the documentation.
+
+## A speaker in another room: ESP32
+
+The adapters of the Home Assistant computer do not reach every room. An ESP32 on a phone charger works there as one
+more Bluetooth adapter, over Wi-Fi: for a speaker, for a phone, or for both.
+
+<img src="docs/images/esp-write-en.png" width="49%" alt="Writing an ESP32 from the panel"> <img src="docs/images/adapters-en.png" width="49%" alt="Settings of an ESP32 adapter">
+
+1. Take two boards (ESP32-S3 + ESP32, or two ESP32) and six short wires for high quality, or a single ESP32 without
+   wires.
+2. Plug the board into USB of the Home Assistant computer and click ⚙ Settings → **Adapters** → **Write an ESP32 over
+   USB**. The panel shows the wires for your boards and sets up Wi-Fi. With the board at another computer, use the
+   [web page](https://jtk-works.github.io/ha-bt-audio-esp32-bluetooth-adapter/); it needs no installation.
+3. Plug the board into a charger in its room. It appears among the adapters with a name of its own, such as "Luna
+   ESP32 Wi-Fi", and later updates come over Wi-Fi.
+
+More: [Adapter over Wi-Fi](bt_audio/DOCS.md#adapter-over-wi-fi-esp32) in the documentation; tested boards and wires
+are in the [firmware repository](https://github.com/jtk-works/ha-bt-audio-esp32-bluetooth-adapter).
 
 ## Languages
 
@@ -184,3 +209,5 @@ translations. The REST API is described in [docs/API.md](docs/API.md).
 
 [GPL-3.0](LICENSE). You may use, study, change and share BT Audio for free. If you distribute a modified version,
 it must stay under the GPL-3.0 with its source code available.
+
+Other people's software in BT Audio: [THIRD-PARTY.md](THIRD-PARTY.md).

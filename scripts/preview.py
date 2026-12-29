@@ -26,11 +26,14 @@ VIEWS = {  # name -> (hash, width, height)
     'settings': ('#settings', 700, 900),
     'settings-phones': ('#settings=phones', 700, 900),
     'settings-adapters': ('#settings=adapters', 700, 900),
+    'settings-adapter': ('#adapter=AA:BB:CC:00:32:00', 700, 1500),
     'settings-connection': ('#settings=connection', 700, 1000),
     'settings-advanced': ('#settings=advanced', 700, 1000),
     'add': ('#add', 700, 900),
     'phone': ('#phone', 700, 900),
     'events': ('#events', 700, 900),
+    'esp': ('#esp', 700, 1700),
+    'report': ('#report', 700, 1500),
 }
 
 
@@ -77,6 +80,8 @@ class Panel:
             self.wait_for(lambda: self.api('GET', '/health'))
             self.api('POST', '/phones/pairing?adapter_id=hci1')  # a mock phone pairs after 2 s
             self.add_demo_zones()
+            self.api('POST', '/esp', {'host': '192.168.1.32'})
+            self.api('POST', '/esp/AA:BB:CC:00:32:00/trial')
             self.wait_for(lambda: self.api('GET', '/status')['phones'])
         except BaseException:
             self.__exit__()

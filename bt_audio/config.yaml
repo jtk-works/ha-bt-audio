@@ -1,7 +1,7 @@
 name: BT Audio
-version: "4.7.0"
+version: "5.0.0"
 slug: bt_audio
-description: Bluetooth (A2DP) speakers as Snapcast / Music Assistant players
+description: Play Music Assistant, or your phone, on Bluetooth speakers
 url: https://github.com/jtk-works/ha-bt-audio
 arch: [amd64, aarch64]
 startup: services
@@ -9,6 +9,10 @@ init: false
 host_network: true
 host_dbus: true
 audio: true
+# An ESP32 over Wi-Fi becomes a Bluetooth adapter of this computer (esp_bridge.py).
+privileged: [NET_ADMIN]
+# Writing the firmware of an ESP32 on a USB port (esp_flash.py).
+uart: true
 services: ["mqtt:want"]
 ingress: true
 ingress_port: 8765

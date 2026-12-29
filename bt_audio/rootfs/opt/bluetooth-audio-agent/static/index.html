@@ -172,8 +172,28 @@
         <div class="set-body">
           <div class="hint" data-i18n="settings.adapter_name_hint"></div>
           <div id="sAdapters"></div>
-          <label class="check"><input type="checkbox" id="sSingle"> <span data-i18n="settings.single_device">One audio device per adapter (recommended)</span></label>
+          <div id="espList"></div>
+          <div id="espExpected"></div>
+          <div id="espWifi" class="esp-wifi" hidden>
+            <div class="hint" data-i18n="settings.esp_wifi_hint"></div>
+            <label><span data-i18n="settings.esp_wifi_name"></span><select id="espNetwork"></select>
+              <input id="espSsid" maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false" data-i18n-placeholder="settings.esp_wifi_type"></label>
+            <label id="espPasswordRow"><span data-i18n="settings.esp_wifi_password"></span><input id="espPassword" type="password" maxlength="64" autocomplete="new-password"></label>
+            <label class="check"><input type="checkbox" id="espLater"> <span data-i18n="settings.esp_wifi_later"></span></label>
+            <div class="row"><button data-action="esp-wifi-send" data-i18n="settings.esp_wifi_change">Change Wi-Fi</button>
+              <button class="secondary" data-action="esp-wifi-close" data-i18n="common.close">Close</button></div>
+          </div>
+          <label class="check"><input type="checkbox" id="sSingle"> <span data-i18n="settings.single_device">One audio device per adapter</span></label>
           <div class="hint" data-i18n="settings.single_device_hint"></div>
+          <h4 data-i18n="settings.esp_title">Adapters over Wi-Fi (ESP32)</h4>
+          <div class="hint" data-i18n="settings.esp_hint"></div>
+          <div class="row"><button class="secondary" id="espSearch" data-action="esp-search" data-i18n="settings.esp_search">Search for ESP32</button>
+            <button class="secondary" data-action="open-esp" data-i18n="esp_flash.title">Write an ESP32 over USB</button></div>
+          <div id="espFound"></div>
+          <div class="row" id="espManual" hidden>
+            <input id="espHost" class="grow" maxlength="253" data-i18n-placeholder="settings.esp_ip">
+            <button class="secondary" data-action="esp-add-host" data-i18n="settings.esp_add">Add</button>
+          </div>
         </div>
       </section>
       <section class="set" data-section="ha">
@@ -222,7 +242,7 @@
             <div><label for="sPhoneSeconds" data-i18n="settings.phone_seconds">Visible for (s)</label><input id="sPhoneSeconds" type="number" min="30" max="300"></div>
           </div>
           <div class="hint" data-i18n="settings.phone_adapter_hint"></div>
-          <label for="sPhoneBuffer" data-i18n="settings.phone_buffer">Sound buffer (ms)</label>
+          <label for="sPhoneBuffer" data-i18n="settings.phone_buffer">Sound buffer for phones (ms)</label>
           <input id="sPhoneBuffer" type="number" min="100" max="2000" step="100">
           <div class="hint" data-i18n="settings.phone_buffer_hint"></div>
           <h4 data-i18n="settings.security">Security</h4>
@@ -238,6 +258,7 @@
             <a id="sReport" class="report" target="_blank" rel="noopener" data-i18n="settings.report_problem">Report a problem</a>
           </div>
           <div class="hint" data-i18n="settings.report_hint"></div>
+          <div class="hint">BT Audio by Wojtek</div>
           <div class="row">
             <button class="secondary" data-action="export-config" data-i18n="settings.export">Export settings</button>
             <button class="secondary" data-action="import-config" data-i18n="settings.import">Import settings</button>
@@ -246,6 +267,82 @@
         </div>
       </section>
       <div class="actions save-bar"><button data-action="save-settings" data-i18n="common.save">Save</button></div>
+    </div>
+  </div>
+
+  <!-- An ESP32 on a USB port of the Home Assistant computer: drawFlash() in app.js. -->
+  <div class="overlay" id="espModal">
+    <div class="modal">
+      <div class="modal-head"><h3 data-i18n="esp_flash.title">Write an ESP32 over USB</h3><button class="icon-btn" data-action="close" data-i18n-title="common.close">✕</button></div>
+      <div id="fOffline" class="note" data-i18n="esp_flash.offline" hidden></div>
+      <div class="flash-count">
+        <label class="check"><input type="radio" name="fCount" value="2" checked> <span data-i18n="esp_flash.two">Two boards</span></label>
+        <label class="check"><input type="radio" name="fCount" value="1"> <span data-i18n="esp_flash.one">One ESP32</span></label>
+      </div>
+      <div class="flash-boards">
+        <div><label><span id="fWifiTitle"></span><select id="fWifi"></select></label><div class="hint" id="fWifiLooks"></div></div>
+        <div id="fRadioColumn"><label><span >Bluetooth</span><select id="fRadio"></select></label><div class="hint" id="fRadioLooks"></div></div>
+      </div>
+      <div id="fFound" class="flash-state" role="status"></div>
+      <div id="fWires">
+        <h4>1. <span data-i18n="esp_flash.wires_title">Wires</span></h4>
+        <p data-i18n="esp_flash.wires_text"></p>
+        <img id="fDrawing" class="flash-drawing" alt="">
+        <p class="bad"><b data-i18n="esp_flash.wires_warning"></b></p>
+      </div>
+      <div id="fAlone" class="flash-alone">
+        <img id="fAloneDrawing" class="flash-drawing" alt="">
+        <p data-i18n="esp_flash.one_note"></p>
+      </div>
+      <h4><span id="fWifiNumber"></span>Firmware + Wi-Fi</h4>
+      <p id="fWifiText"></p>
+      <p id="fBoot" class="hint" data-i18n="esp_flash.boot_text"></p>
+      <label><span data-i18n="esp_flash.port">USB port of the Home Assistant computer</span><select id="fPort"></select></label>
+      <div class="hint" id="fPortNone" data-i18n="esp_flash.port_none"></div>
+      <div class="hint"><a id="fPage" class="report" target="_blank" rel="noopener" data-i18n="esp_flash.page">The board is at another computer</a></div>
+      <button data-action="flash-write" data-role="wifi" class="flash-write"></button>
+      <div id="fWifiState" class="flash-state" role="status"></div>
+      <div id="fArrival" class="flash-state" role="status"></div>
+      <div id="fNetwork" class="esp-wifi" hidden>
+        <label><span data-i18n="settings.esp_wifi_name"></span><select id="fSsid"></select>
+          <input id="fOther" maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false" data-i18n-placeholder="settings.esp_wifi_type"></label>
+        <label id="fPasswordRow"><span data-i18n="settings.esp_wifi_password"></span><input id="fPassword" type="password" maxlength="64" autocomplete="new-password"></label>
+        <div class="row"><button data-action="flash-join" data-i18n="esp_flash.join">Connect the board</button>
+          <button class="secondary" data-action="flash-again" data-i18n-title="settings.esp_wifi_searching">↻</button>
+          <button class="secondary" data-action="flash-keep" id="fKeep" data-i18n="esp_flash.keep">Keep the Wi-Fi it has</button></div>
+      </div>
+      <details>
+        <summary data-i18n="zone.advanced">Advanced</summary>
+        <label class="check"><input type="checkbox" id="fErase"> <span data-i18n="esp_flash.erase"></span></label>
+        <label class="check"><input type="checkbox" id="fSlow"> <span data-i18n="esp_flash.slow"></span></label>
+        <label class="check"><input type="checkbox" id="fBeta"> <span data-i18n="esp_flash.beta"></span></label>
+        <button class="secondary" data-action="flash-setup" data-i18n="esp_flash.only_wifi">Only set up Wi-Fi</button>
+        <div id="fRadioStep">
+          <h4 data-i18n="esp_flash.radio_title">Bluetooth board</h4>
+          <p data-i18n="esp_flash.radio_text"></p>
+          <button data-action="flash-write" data-role="radio" class="flash-write secondary"></button>
+          <div id="fRadioState" class="flash-state" role="status"></div>
+        </div>
+      </details>
+    </div>
+  </div>
+
+  <!-- Result of a board test, for the firmware repository -->
+  <div class="overlay" id="reportModal">
+    <div class="modal">
+      <div class="modal-head"><h3 data-i18n="esp_report.title">Board test result</h3><button class="icon-btn" data-action="close" data-i18n-title="common.close">✕</button></div>
+      <p data-i18n="esp_report.intro"></p>
+      <div id="rBoards"></div>
+      <div id="rUnknown" class="hint" data-i18n="esp_report.unknown_hint" hidden></div>
+      <button id="rStart" data-action="report-start"></button>
+      <div id="rState" class="flash-state" role="status"></div>
+      <div id="rFile" hidden>
+        <div class="hint" data-i18n="esp_report.preview"></div>
+        <pre id="rText" class="report-text" tabindex="0"></pre>
+        <div class="row"><button class="secondary" data-action="report-save" data-i18n="esp_report.save">Save the file</button>
+          <a id="rForm" class="report" target="_blank" rel="noopener" data-i18n="esp_report.form">Open the form on GitHub</a></div>
+        <div class="hint" data-i18n="esp_report.form_hint"></div>
+      </div>
     </div>
   </div>
 

@@ -11,9 +11,8 @@ Music Assistant ── Snapserver ── snapclient (one per zone) ── PulseA
 
 - Home Assistant OS or Supervised.
 - Music Assistant with the **Snapcast** player provider. Its built-in Snapserver is fine.
-- **One Bluetooth adapter per speaker that plays at the same time** is recommended. You can pair more speakers on
-  one adapter; with [One audio device per adapter](#one-audio-device-per-adapter) on (the default) only one of them
-  plays.
+- A Bluetooth adapter. **One for each speaker that plays at the same time** gives the steadiest sound, but one adapter can
+  also serve several speakers, or a speaker and a phone: see [One audio device per adapter](#one-audio-device-per-adapter).
 - A speaker with A2DP. For the shared volume knob it also needs AVRCP Absolute Volume (most current speakers have it).
 
 ## Music Assistant: Snapcast
@@ -41,7 +40,7 @@ Good to know:
 
 ## First setup
 
-1. Open **BT Audio** from the sidebar (enable **Show in sidebar** on the add-on page if it is missing).
+1. Open **BT Audio** from the sidebar (enable **Show in sidebar** on the page of BT Audio in Settings → Apps, called Add-ons before Home Assistant 2026.2).
 2. **⚙ Settings → Connection**
    - **Snapserver**: for Music Assistant's built-in Snapserver use host `127.0.0.1`, audio port `1704`,
      control port `1705`. **Test connection** checks it.
@@ -105,8 +104,14 @@ and the card shows no badge.
 The panel shows adapters by name instead of `hci0` and `hci1`: a USB dongle by what it calls itself (for example
 "TP-Link UB500 Adapter"), an adapter inside the computer as "Built-in Bluetooth". Give them your own names, such as
 "Dongle by the window", in ⚙ Settings → **Adapters**; an empty name is automatic again. A name belongs to the adapter's
-address, so it stays right when `hci0` and `hci1` change places. The id is still shown in ⚙ Settings, in diagnostics
-and when you point at the name on a card.
+address, so it stays right when `hci0` and `hci1` change places. So do speakers and phones: they stay with their adapter.
+The id is still shown in ⚙ Settings, in diagnostics and when you point at the name on a card.
+
+Each ESP32 gets a name by itself, such as "Luna ESP32 Wi-Fi" or "Atlas ESP32 Wi-Fi", so that ten boards in a house can be told apart. There are 50 such names;
+further boards get a number. Your own name in ⚙ Settings comes first.
+
+A zone whose adapter is unplugged or without power shows **Adapter offline** and goes on by itself once the adapter is
+back. If you replaced the adapter for good, pair the speaker again on the new one: its zone moves there.
 
 Phones see the same name after the name of the computer, for example "Homeassistant - TP-Link UB500 Adapter" instead of
 "homeassistant #2"; ⚙ Settings → **Adapters** shows it. It has at most 48 bytes, because a phone that searches receives no
@@ -115,9 +120,9 @@ the old name until it is paired again.
 
 ## One audio device per adapter
 
-A Bluetooth adapter has one radio. A second speaker, headphones or a phone connected to the same adapter share its
-bandwidth, and the sound of both cuts out. So ⚙ Settings → **Adapters** → **One audio device per adapter** is on by
-default:
+One adapter can serve one device or several; you decide. A Bluetooth adapter has one radio, and it carries only a limited amount of data. A second
+speaker, headphones or a phone on the same adapter share it, so the sound may cut out; how easily depends on the adapter, the
+distance and the Wi-Fi around. That is why ⚙ Settings → **Adapters** → **One audio device per adapter** is on by default:
 
 - **Connect** on a speaker whose adapter already serves another audio device is refused with a message.
 - After **Pair** on such an adapter the speaker stays paired but is not connected.
@@ -128,10 +133,78 @@ default:
 Phones added with [＋ Add phone](#playing-from-a-phone) are the exception: they may share an adapter with a speaker. The
 phone's card then warns that the sound may cut out.
 
-Switch the option off only if you want to try two devices on one adapter anyway. BT Audio then connects them, and
-one adapter can serve several speakers (zones) that play at the same time. It shows a warning banner and a note on
-the card, because the speakers share the bandwidth. The option cannot be switched back on while an adapter serves
+Switch the option off to let one adapter serve several speakers (zones) that play at the same time. A banner and a note on
+the card then remind you that they share the bandwidth. If the sound cuts out, lower the load: one speaker less, or another adapter. The option cannot be switched back on while an adapter serves
 two zones: disable one of them or move it to another adapter first.
+
+## Adapter over Wi-Fi (ESP32)
+
+An ESP32 on a phone charger works as a Bluetooth adapter in a room that the adapters of the Home Assistant computer do not
+reach. It can serve a speaker, a phone, or both.
+
+- **Two boards (recommended): ESP32-S3 + ESP32, or two ESP32.** One takes care of Wi-Fi, the other of Bluetooth, so the music plays in
+  high quality. Six wires connect them.
+- **One ESP32.** No wires, but Wi-Fi and Bluetooth share one antenna. A phone that plays on a speaker of the same board does not need Wi-Fi
+  for its music. Music from Home Assistant crosses Wi-Fi and may break off, above all far from the router. It starts with medium quality; try high.
+- An ESP32-S3, C3 or C6 alone does not work: they have only Bluetooth LE.
+
+**The firmware** is written once over USB; later versions come over Wi-Fi. There are two ways:
+
+- **In BT Audio**, with the board in a USB port of the Home Assistant computer: ⚙ Settings → **Adapters** → **Write an ESP32 over USB**.
+  Plug in a board, still without wires: BT Audio recognises it, or says which ones it can be, because many boards are the same inside. A
+  board that was written before is always recognised. Then connect the wires as in the drawing, and plug the Wi-Fi board into USB. One click writes both boards; then you
+  choose the Wi-Fi, and BT Audio adds the board by itself. You may connect the wires later: the board waits in ⚙ Settings → **Adapters** until then.
+- **On a web page**, with the board at any other computer: open
+  [the page of the firmware](https://jtk-works.github.io/ha-bt-audio-esp32-bluetooth-adapter/) in Chrome, Edge, Brave, Opera or Firefox 151
+  and newer, then add the board as described below.
+
+Never plug USB into the Bluetooth board while its 5V wire is connected. A Zigbee or Z-Wave stick has the same USB chip as an ESP32.
+BT Audio therefore opens a USB port by itself only for a board that you plug in while the window is open, and asks before it uses one that
+was plugged in before. Do not plug in such a stick while the window is open.
+[The full instructions](https://github.com/jtk-works/ha-bt-audio-esp32-bluetooth-adapter#readme) list the tested boards and say what to do when writing
+fails.
+
+To add a board that already has the firmware, plug it into the charger and click ⚙ Settings → **Adapters** → **Search for ESP32** → **Add**. If it is
+not found, enter its IP address (shown in the router). After a moment it is one of the adapters: pair speakers and phones
+with it like with any other. Its IP address may change later; BT Audio finds it again in the same network.
+
+⚙ Settings → **Adapters** lists all adapters; click an ESP32 to open its settings:
+
+- **Sound buffer for the speaker** (200 ms): the music for a speaker waits that long in the board, so a short pause of Wi-Fi is not
+  heard. A change works at once. BT Audio corrects the delay in Snapserver, so grouped speakers stay in time.
+- **Sound quality**: lower it when a larger buffer does not help. The phone uses the new quality after it connects
+  again; a speaker has to be forgotten and paired again.
+- **Bluetooth power**: the most that the board may use; the highest is standard. The board and the speaker or the phone agree on less by themselves when they are close, up to 9 dB. The speaker and the phone use another one after they connect again. It does not change how strongly
+  the phone itself sends.
+- **Wi-Fi power**: some boards lose data, or the whole connection, with full power, so 11 dBm is standard. BT Audio checks for 3 seconds whether it still reaches the board; otherwise the board
+  returns to the previous value within half a minute.
+
+The last two come from the board itself; when they are missing, update its firmware. Later firmware may add more of them, without a new version of BT Audio.
+
+**Lost packets** and **Gaps in the sound** count since the board started. A few in an hour are normal; when they grow, move
+the board closer to the router (the signal should be above −70 dBm).
+
+**A phone that plays on a speaker of the same board** does not send its music through Wi-Fi to Home Assistant and back: the board passes it
+straight to the speaker; the settings then say **Music goes straight to the speaker**. The volume,
+the buttons and the choice of the speaker work as before. The long way is still used when the phone plays on several speakers, when
+the speaker has no volume control of its own, and when the phone and the speaker use different sound settings.
+
+**Change Wi-Fi** moves the board to another network without a cable. The list shows the networks that the board itself hears
+(2.4 GHz only); **Another network** takes the name of a hidden one. When the new one does not work, or BT Audio does not
+reach the board there, it returns to the old one within a few minutes, and **Events** tell why. Before you replace the
+router, enter its network as **Another network** with **Only save it**: the board then finds the new router by itself.
+
+When there is new firmware, ⚙ Settings → **Adapters** shows **Update** next to the ESP32: click it and leave the board on its
+charger. It goes over Wi-Fi in about a minute, also to the second board on the wires. Wi-Fi and the pairing with BT Audio stay. If the new firmware does not start or does not connect, the board goes back to the previous one by itself.
+
+**Board test result** tells the authors of the firmware how your boards work: that is how a board gets on the list of tested ones.
+Start the test and play music for 10 minutes. BT Audio counts the breaks and writes a short report, which you can read there.
+It has no addresses, names, passwords or song titles. You do not choose the boards: the chips tell what they are, and the model was saved in
+the board when it was written over USB. If it was not, enter it in the form. Save the report, open the form on GitHub and drag the file into it. BT Audio
+sends nothing by itself. A test that went wrong, or that you did not finish, can be reported too.
+
+If Home Assistant offers the new adapter for its own **Bluetooth** integration, ignore it: an ESP32 with this firmware does
+not receive Bluetooth LE sensors.
 
 ## Keeping the speaker on
 
@@ -241,7 +314,7 @@ speaker that Music Assistant starts later keeps playing Music Assistant.
 Several speakers playing from one phone are not synchronised with each other as precisely as a Music Assistant group.
 
 ⚙ Settings → **Phones** also sets the time after which an idle phone is disconnected. ⚙ Settings → **Advanced** has the
-**Adapter for phones**, how long it stays visible (30–300 s) and the **Sound buffer**, see [Dropouts](#troubleshooting).
+**Adapter for phones**, how long it stays visible (30–300 s) and the **Sound buffer for phones**, see [Dropouts](#troubleshooting).
 
 ## Giving the speaker to a phone
 
@@ -384,7 +457,7 @@ see lines with `apparmor="ALLOWED"` and `bt_audio` in Settings → System → Lo
 ## Troubleshooting
 
 Start with the **Events** log (☰ in the header): scanning, pairing, connecting, Music Assistant and Snapserver all
-report there. The add-on log is under Settings → Add-ons → BT Audio → **Log**.
+report there. The log of the app is under Settings → Apps → BT Audio → **Log** (Settings → Add-ons in older versions of Home Assistant).
 
 **Dropouts (the sound cuts out).** The most common cause is one adapter serving two audio devices at once: a second
 speaker or headphones. They share the adapter's bandwidth.
@@ -394,9 +467,20 @@ device or move it to another adapter. Other causes: a weak signal (see
 [Signal strength](#signal-strength)), USB 3 ports or Wi-Fi on 2.4 GHz next to the adapter (a short USB extension
 cable helps).
 
+**"The sound breaks because…" at the top of the panel.** BT Audio looks at the music that passes each adapter. After 3
+breaks in a minute it names the adapter and the most likely cause:
+
+- Wi-Fi is too slow or gets interrupted (ESP32 only): move the board closer to the router, or lower its **Sound quality**;
+- the Bluetooth connection is weak: move the phone or the speaker closer to the adapter;
+- the wires between the two boards lose data (ESP32 only): shorter wires, firmly connected;
+- two streams of music at once through one adapter: move one device to another adapter;
+- the Home Assistant computer does not keep up: look for what loads it.
+
+The message goes away after 2 minutes without a break. A pause or another song does not count.
+
 **The sound from a phone cuts out.** Two Bluetooth streams run at once, so try these in turn:
 
-1. Raise ⚙ Settings → **Advanced** → **Sound buffer** from 500 ms to 1000 or 1500 ms while the phone plays; the change
+1. Raise ⚙ Settings → **Advanced** → **Sound buffer for phones** from 500 ms to 1000 or 1500 ms while the phone plays; the change
    is heard at once. It bridges short gaps, but the sound reacts later and lags behind the picture in videos.
 2. Pair the phone with a different adapter than the one of the speaker it plays on.
 3. If the phone's adapter has another speaker, set that speaker's **When playback stops** to **Let the speaker sleep**.
@@ -404,6 +488,28 @@ cable helps).
 4. Home Assistant's own **Bluetooth** integration searches for sensors with the same adapters. Set it to passive
    scanning, or disable the adapter there if you do not use Bluetooth sensors (or use a Bluetooth proxy for them).
 5. A separate USB adapter only for phones is the surest solution.
+
+**An ESP32 is offline.** Check that it has power and that the router shows it. The `esp` events say why the connection
+failed. After a change of the router or its password there are two ways:
+
+- with a cable: plug the Wi-Fi board into the Home Assistant computer and click ⚙ Settings → **Adapters** → **Write an ESP32 over
+  USB** → **Advanced** → **Only set up Wi-Fi**. At another computer
+  [the page of the firmware](https://jtk-works.github.io/ha-bt-audio-esp32-bluetooth-adapter/) does the same. The board stays added;
+- without a cable: hold the **BOOT** button of the Wi-Fi board (not of the Bluetooth board) for 5 seconds and release it. The board shows
+  nothing, but about 10 seconds later there is a network **BT-Audio-…** without a password. Connect a phone to it: the page for the
+  Wi-Fi opens by itself (if not, go to `http://192.168.4.1`). Choose your network and enter its password. Then add the board again; its
+  speakers and phones stay.
+
+**Home Assistant wants to update ESPHome on a board that now belongs to BT Audio.** The board used to be an ESPHome device, for example
+a Bluetooth proxy, and its old entry is still there. Delete it in Settings → Devices & services → **ESPHome**. The board has no ESPHome
+any more, so there is nothing to update.
+
+**The Bluetooth board is not found.** The Wi-Fi board works, but the other one does not answer. ⚙ Settings → **Adapters** tells what to
+check: its power, the wire to EN, or all wires.
+
+**"Belongs to another BT Audio".** The first BT Audio that adds a board gets its key, and writing new firmware does not change that. When the
+other BT Audio still runs, remove the board there. Otherwise free it with its **BOOT** button and set up its Wi-Fi, as described above under
+*without a cable*. A board that this BT Audio had before can be added again without that.
 
 **The volume buttons of the phone do not move the slider.** Restart the phone: some phones stop sending their volume over
 Bluetooth until then. The slider in the panel and the buttons on the speaker work meanwhile.

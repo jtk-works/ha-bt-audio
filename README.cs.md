@@ -1,5 +1,7 @@
 # BT Audio pro Home Assistant
 
+by Wojtek
+
 [![Přidat repozitář do Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fjtk-works%2Fha-bt-audio)
 [![Licence: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
 [![Release](https://img.shields.io/github/v/release/jtk-works/ha-bt-audio)](https://github.com/jtk-works/ha-bt-audio/releases/latest)
@@ -34,8 +36,12 @@ Spárujte reproduktor v panelu, dejte mu název zóny a v Music Assistant se obj
 - **Reproduktor se mezi skladbami nevypíná** a **dva reproduktory hrají synchronně**, když jejich přehrávače seskupíte
   v Music Assistant (s korekcí zpoždění pro každý reproduktor).
 - **Síla signálu** každého připojeného reproduktoru v procentech, v dB nebo slovním popisem.
-- **Jedno zvukové zařízení na adaptér**: druhý reproduktor nebo sluchátka na stejném adaptéru by sdílely jeho šířku
-  pásma a způsobovaly výpadky, proto to BT Audio odmítne a upozorní vás (lze vypnout).
+- **Jeden adaptér, jedno nebo více zařízení**: ve výchozím nastavení má každý adaptér jeden reproduktor, zvuk je tak
+  nejstabilnější. Jeden adaptér ale může obsluhovat i několik reproduktorů, nebo reproduktor a telefon. Bluetooth
+  přenese jen omezené množství dat, zvuk pak může vypadávat.
+- **ESP32 jako adaptér Bluetooth přes Wi-Fi**: [deska na
+  nabíječce](https://github.com/jtk-works/ha-bt-audio-esp32-bluetooth-adapter) v jiné místnosti hraje na tamní
+  reproduktor nebo přijímá hudbu z telefonu. BT Audio do ní nahraje firmware přes USB a aktualizuje ho přes Wi-Fi.
 - **Panel ve vašem jazyce**: řídí se jazykem vašeho profilu Home Assistant (15 evropských jazyků, jinak angličtina).
 - **Ve výchozím stavu bezpečný**: panel a API jsou dostupné pouze přes Home Assistant (Ingress, za přihlášením do HA).
 
@@ -49,8 +55,8 @@ flowchart LR
   BT -- Bluetooth --> S2["Reproduktor 2"]
 ```
 
-Každý reproduktor má vlastní adaptér Bluetooth a vlastní přehrávač v Music Assistant. Hlasitost a tlačítka fungují
-oběma směry. Telefon převezme reproduktor jen po dobu, kdy hraje.
+Každý reproduktor má vlastní přehrávač v Music Assistant a obvykle i vlastní adaptér Bluetooth. Hlasitost a tlačítka
+fungují oběma směry. Telefon převezme reproduktor jen po dobu, kdy hraje.
 
 ## Požadavky
 
@@ -58,7 +64,7 @@ oběma směry. Telefon převezme reproduktor jen po dobu, kdy hraje.
 |---|---|
 | Home Assistant | Home Assistant OS nebo Supervised (doplňky vyžadují Supervisor); `amd64` nebo `aarch64` |
 | Music Assistant | s poskytovatelem přehrávačů **Snapcast** (stačí jeho vestavěný Snapserver) |
-| Adaptér Bluetooth | jeden adaptér na každý reproduktor, který hraje současně (vestavěný nebo USB, podporovaný jádrem HAOS) |
+| Adaptér Bluetooth | vestavěný nebo USB, podporovaný jádrem HAOS; nejlépe jeden na každý reproduktor, který hraje současně, ale jeden zvládne i několik |
 | Reproduktor | jakýkoli reproduktor Bluetooth s A2DP; pro společný ovladač hlasitosti AVRCP Absolute Volume |
 
 ### Vyzkoušeno na
@@ -66,7 +72,7 @@ oběma směry. Telefon převezme reproduktor jen po dobu, kdy hraje.
 | | |
 |---|---|
 | Počítač | Dell OptiPlex 3000 s Proxmoxem: Home Assistant OS ve virtuálním stroji, adaptéry Bluetooth do něj předané |
-| Adaptér Bluetooth | UGREEN BT5.4 Adapter |
+| Adaptér Bluetooth | UGREEN BT5.4 Adapter; ESP32-S3 + ESP32 (Wi-Fi) |
 | Reproduktor | JBL Go 3, JBL GO |
 | Telefon | HONOR Magic6 Pro |
 
@@ -74,6 +80,7 @@ oběma směry. Telefon převezme reproduktor jen po dobu, kdy hraje.
 
 1. Klikněte na tlačítko **Přidat repozitář** výše, nebo ho přidejte ručně: Home Assistant → **Nastavení → Doplňky →
    Obchod s doplňky → ⋮ → Repozitáře** → vložte `https://github.com/jtk-works/ha-bt-audio` → **Přidat**.
+   Od verze Home Assistant 2026.2 se doplňky jmenují **Apps** (aplikace).
 2. Najděte **BT Audio** v obchodě s doplňky a klikněte na **Instalovat**. Obraz se sestavuje na vašem zařízení, takže
    první instalace trvá několik minut.
 3. Klikněte na **Spustit**, zapněte **Zobrazit v postranním panelu** a otevřete **BT Audio** z postranního panelu.
@@ -130,6 +137,24 @@ vrátí. ⚙ Nastavení → **Telefony** mění tyto časy nebo Music Assistant 
 telefonu posouvají stejný posuvník a hovory zůstávají v telefonu.
 
 Více: [Hudba z telefonu](bt_audio/DOCS.md#playing-from-a-phone) v dokumentaci (anglicky).
+
+## Reproduktor v jiné místnosti: ESP32
+
+Adaptéry počítače s Home Assistant nedosáhnou do každé místnosti. ESP32 na nabíječce telefonu tam funguje jako další
+adaptér Bluetooth přes Wi-Fi: pro reproduktor, pro telefon nebo pro obojí.
+
+<img src="docs/images/esp-write-en.png" width="49%" alt="Nahrání ESP32 z panelu"> <img src="docs/images/adapters-en.png" width="49%" alt="Nastavení adaptéru ESP32">
+
+1. Vezměte dvě desky (ESP32-S3 + ESP32, nebo dvě ESP32) a šest krátkých vodičů pro vysokou kvalitu, nebo jediné ESP32
+   bez vodičů.
+2. Připojte desku k USB počítače s Home Assistant a klikněte na ⚙ Nastavení → **Adaptéry** → **Nahrát ESP32 přes
+   USB**. Panel ukáže zapojení pro vaše desky a nastaví Wi-Fi. Je-li deska u jiného počítače, použijte [webovou
+   stránku](https://jtk-works.github.io/ha-bt-audio-esp32-bluetooth-adapter/); nic se neinstaluje.
+3. Připojte desku k nabíječce v její místnosti. Objeví se mezi adaptéry s vlastním jménem, například „Luna ESP32
+   Wi-Fi“, a další aktualizace přicházejí přes Wi-Fi.
+
+Více: [Adaptér přes Wi-Fi](bt_audio/DOCS.md#adapter-over-wi-fi-esp32) v dokumentaci (anglicky); vyzkoušené desky a
+zapojení jsou v [repozitáři firmwaru](https://github.com/jtk-works/ha-bt-audio-esp32-bluetooth-adapter).
 
 ## Jazyky
 
@@ -189,4 +214,6 @@ REST API popisuje [docs/API.md](docs/API.md).
 [GPL-3.0](LICENSE). BT Audio můžete zdarma používat, zkoumat, měnit a sdílet. Pokud šíříte upravenou verzi, musí
 zůstat pod licencí GPL-3.0 a s dostupným zdrojovým kódem.
 
-<!-- source: README.md 87c54f25e72f -->
+Cizí software v BT Audio: [THIRD-PARTY.md](THIRD-PARTY.md).
+
+<!-- source: README.md 6c3af968cd0c -->

@@ -12,6 +12,8 @@ from fastapi import HTTPException
 from .audio_zones import ZoneAudioManager
 from .bluez import BluezManager
 from .chime import Chime
+from .esp_adapters import EspAdapters
+from .esp_flash import EspFlash
 from .keep_awake import KeepAwake
 from .music_assistant import MusicAssistantClient
 from .phones import PhoneBridge
@@ -19,6 +21,7 @@ from .playback_resume import PlaybackResume
 from .snapcast_control import SnapcastControl
 from .state import StateStore
 from .supervisor import ZoneSupervisor
+from .usb_watch import UsbWatch
 from .volume_sync import VolumeSync
 
 
@@ -68,6 +71,8 @@ bluez = BluezManager(store, broadcast)
 supervisors = ZoneSupervisor(store, bluez, audio, broadcast, volume_sync)
 bluez.on_connection.append(supervisors.on_connection)
 audio.on_exit = supervisors.on_snapclient_exit
+supervisors.before_restart = resume.snapclient_restarts
+volume_sync.on_outdated = supervisors.wake
 bluez.on_transport_volume.append(volume_sync.on_transport_volume)
 phones = PhoneBridge(store, bluez, audio, ma, volume_sync, broadcast)
 bluez.is_phone = phones.is_phone
@@ -75,4 +80,9 @@ bluez.on_media.append(phones.trigger)
 bluez.on_transport_volume.append(phones.on_transport_volume)
 bluez.on_remote_control = phones.on_remote_control
 volume_sync.on_zone_volume = phones.on_zone_volume
+esp = EspAdapters(store, broadcast)
+esp.on_volume = phones.on_volume_message
+phones.on_shortcut = esp.set_shortcuts
+esp_flash = EspFlash(store, esp.catalog, esp)
+usb_watch = UsbWatch(store)
 connected_at = {}  # (adapter, MAC) -> time.monotonic() of the last connection

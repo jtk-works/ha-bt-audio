@@ -72,6 +72,7 @@ class PhoneBridge:
     ECHO_WINDOW = 2.0  # s: a volume from the phone right after ours is an echo
     ECHO_TOLERANCE = 7  # %: Android has about 15 volume steps
     SETTLE = 3.0  # s after the remote control connects: a volume then is the phone's memory, not its buttons
+    VOLUME_WAIT = 4.0  # s: a phone tells its volume within 0.3 s
     FADE_FROM = 20  # %: quieter than that cannot be heard (PulseAudio's scale is cubic)
     FADE_STEP = 0.1  # s
     FADE_WAIT = 10.0  # s: a resumed player starts after a moment, with a new stream
@@ -93,9 +94,13 @@ class PhoneBridge:
         self.levels: dict[str, int] = {}  # store key of the phone -> its volume, % (100 = it has no remote volume)
         self.sent: dict[str, tuple[int, float]] = {}  # the last volume we sent to the phone
         self.settling: dict[str, float] = {}  # until when a volume from the phone is not from its buttons
+        # Phones that watch our volume, but have not told theirs in this connection yet: since when.
+        self.silent: dict[str, float] = {}
+        self.renewed: set[str] = set()  # once per connection
         self.active_since: dict[str, float] = {}
         self.idle_since: dict[str, float] = {}  # connected phones that do not play here
         self.errors: dict[str, str] = {}  # last reported error per phone, so a failure is logged once
+        self.on_shortcut = lambda wanted: None  # adapter -> (phone, speaker), see esp_shortcut.py
         self.lock = asyncio.Lock()
         self.tasks: set[asyncio.Task] = set()
         # Pairing window
@@ -158,6 +163,7 @@ class PhoneBridge:
             now = self.clock()
             for key in self.store.phones:
                 self._track(key, now)
+                self._check_volume(key, now)
             for key in [k for k in self.sessions if k not in self.store.phones]:
                 del self.sessions[key]
             self._disconnect_idle(now)
@@ -169,11 +175,27 @@ class PhoneBridge:
                     session.zones = [z.id for z in self._choose(key, session.zones)] or session.zones
                     session.rule = rule
                 wanted.update(dict.fromkeys(session.zones, key))
+            self.on_shortcut(self._shortcuts(wanted))  # ends before Music Assistant gets a speaker back
             for zone_id in [z for z in self.holds if z not in wanted]:
                 await self._release(zone_id)
             loaded = await self.audio.loopbacks() if self.holds or wanted else set()
             for zone_id, key in wanted.items():
                 await self._hold(self.store.zones[zone_id], key, loaded)
+            self.on_shortcut(self._shortcuts(wanted))
+
+    def _shortcuts(self, wanted: dict[str, str]) -> dict[str, tuple[str, str]]:
+        """Phones whose music needs nothing from us: one speaker, on the same adapter. The phone sends full volume when it
+        has a remote volume, so the speaker has to attenuate by itself."""
+        found = {}
+        for key in self.sessions:
+            phone, zones = self.store.phones[key], self._zones_of(key)
+            if [z.id for z in zones] != [z for z, k in wanted.items() if k == key] or len(zones) != 1:
+                continue
+            if not self.holds[zones[0].id].module:
+                continue
+            if zones[0].adapter_id == phone.adapter_id and zones[0].effective_volume_mode == VolumeMode.ABSOLUTE:
+                found.setdefault(phone.adapter_id, (phone.mac.upper(), zones[0].device_mac.upper()))
+        return found
 
     def _track(self, key: str, now: float) -> None:
         session = self.sessions.get(key)
@@ -427,6 +449,49 @@ class PhoneBridge:
         # Hardware volume: the speaker attenuates. Software volume: its sink stays at 100 %, so the loopback does.
         wanted = 100 if zone.effective_volume_mode == VolumeMode.ABSOLUTE else zone.volume or 0
         await self.audio.set_loopback_volume(zone.id, min(self.MAX_BOOST, round(wanted * 100 / level)) if level else 0)
+
+    def on_volume_message(self, adapter_id: str, message: dict) -> None:
+        """An AVRCP message seen by esp_bridge.VolumeTrace."""
+        key = self.key(adapter_id, message.get('device') or '')
+        if key not in self.store.phones or message.get('direction') != 'from':
+            return
+        if message.get('what') == 'set':
+            self.silent[key] = float('inf')
+        elif message.get('what') == 'events' and message.get('kind') == 'notify':
+            self.silent.setdefault(key, self.clock())
+
+    def _check_volume(self, key: str, now: float) -> None:
+        """An Android phone that starts to play while it still connects may never use our volume: its buttons and the
+        zone's slider stay apart until its remote control connects again."""
+        d = self.store.devices.get(key)
+        if not d or not d.connected:
+            self.silent.pop(key, None)
+            self.renewed.discard(key)
+            return
+        session = self.sessions.get(key)
+        if not session or key in self.renewed or key not in self.silent:
+            return
+        if now - max(self.silent[key], session.started) >= self.VOLUME_WAIT:
+            self.renewed.add(key)
+            self._spawn(self._renew_remote_control(key))
+
+    async def _renew_remote_control(self, key: str) -> None:
+        phone, error = self.store.phones[key], None
+        self.silent.pop(key, None)
+        try:
+            await self.bluez.renew_remote_control(phone.adapter_id, phone.mac)
+        except (DBusError, asyncio.TimeoutError, RuntimeError) as exc:
+            error = str(exc) or type(exc).__name__
+        if error:
+            self._report_error(key, 'phone.volume_renew_failed', 'Could not renew the remote control', error=error)
+            return
+        self.store.event(
+            'info',
+            'phone',
+            'The phone did not tell its volume, so its remote control was connected again',
+            code='phone.volume_renewed',
+            name=self.phone_name(key),
+        )
 
     def on_remote_control(self, adapter_id: str, mac: str, connected: bool) -> None:
         # Gone: the volume may come back before the player does, so wait longer.

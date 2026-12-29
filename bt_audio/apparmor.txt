@@ -8,6 +8,15 @@ profile bt_audio flags=(attach_disconnected,mediate_deleted,complain) {
 
   # Raw HCI socket for the signal of a connected speaker (link_quality.py); the kernel filters its commands.
   capability net_raw,
+  # An ESP32 as a Bluetooth adapter (esp_bridge.py): a pseudo-terminal with the kernel's Bluetooth driver on it.
+  capability net_admin,
+  /dev/ptmx rw,
+  /dev/pts/ r,
+  /dev/pts/** rw,
+
+  # An ESP32 on USB: esptool and the console of the board (esp_flash.py, esp_writer.py).
+  /dev/ r,
+  /dev/tty{USB,ACM}* rwk,
 
   # Ingress panel, Music Assistant WebSocket, Snapserver, name lookups; Bluetooth for link_quality.py.
   network inet stream,

@@ -1,7 +1,7 @@
 from __future__ import annotations
 import json
 from pathlib import Path
-from .models import Adapter, Device, DiscoveryStatus, EventItem, Phone, Settings, Zone
+from .models import Adapter, Device, DiscoveryStatus, EspAdapter, EspExpected, EventItem, Phone, Settings, Zone
 from .numbering import assign_numbers
 
 
@@ -15,7 +15,11 @@ class StateStore:
         self.discovered = {}
         self.zones = {}
         self.phones = {}  # key(adapter, MAC) -> Phone
+        self.esp_adapters = {}  # Bluetooth address -> EspAdapter
+        self.esp_expected = {}  # name -> EspExpected
+        self.esp_old_keys = []  # of boards that were removed while they were off, or took another key: they still have it
         self.mqtt_numbers = []  # zone numbers with entities published to Home Assistant (ha_mqtt.py)
+        self.adapter_addresses = {}  # hci0, hci1… -> the address of the adapter that had this number last
         self.adapter_aliases = {}  # adapter address -> the name we gave it (adapters.name_adapters)
         self.mqtt_hub = False  # the phone pairing switch is published to Home Assistant
         self.discovery = DiscoveryStatus()
@@ -43,6 +47,12 @@ class StateStore:
             self.mqtt_numbers = [int(n) for n in d.get('mqtt_numbers', [])]
             self.mqtt_hub = bool(d.get('mqtt_hub'))
             self.adapter_aliases = dict(d.get('adapter_aliases') or {})
+            self.adapter_addresses = d.get('adapter_addresses') or {
+                a.id: a.address.upper() for a in self.adapters.values() if a.address
+            }
+            self.esp_adapters = {x['address']: EspAdapter(**x) for x in d.get('esp_adapters', [])}
+            self.esp_expected = {x['name']: EspExpected(**x) for x in d.get('esp_expected', [])}
+            self.esp_old_keys = list(d.get('esp_old_keys') or [])
             for x in d.get('phones', []):
                 p = Phone(**x)
                 self.phones[self.key(p.adapter_id, p.mac)] = p
@@ -68,7 +78,11 @@ class StateStore:
             'mqtt_numbers': self.mqtt_numbers,
             'mqtt_hub': self.mqtt_hub,
             'adapter_aliases': self.adapter_aliases,
+            'adapter_addresses': self.adapter_addresses,
             'phones': [x.model_dump() for x in self.phones.values()],
+            'esp_adapters': [x.model_dump() for x in self.esp_adapters.values()],
+            'esp_expected': [x.model_dump() for x in self.esp_expected.values()],
+            'esp_old_keys': self.esp_old_keys,
         }
         tmp.write_text(json.dumps(d, ensure_ascii=False, indent=2, default=str), 'utf-8')
         tmp.replace(self.path)

@@ -1,5 +1,7 @@
 # BT Audio voor Home Assistant
 
+by Wojtek
+
 [![Repository toevoegen aan Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fjtk-works%2Fha-bt-audio)
 [![Licentie: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
 [![Release](https://img.shields.io/github/v/release/jtk-works/ha-bt-audio)](https://github.com/jtk-works/ha-bt-audio/releases/latest)
@@ -35,8 +37,12 @@ in de zijbalk.
 - **De speaker blijft aan tussen nummers**, en **twee speakers spelen synchroon** als hun spelers in Music Assistant
   gegroepeerd zijn (met vertragingscorrectie per speaker).
 - **Signaalsterkte** van elke verbonden speaker, als percentage, in dB of als omschrijving.
-- **Eén audioapparaat per adapter**: een tweede speaker of een koptelefoon op dezelfde adapter zou de bandbreedte delen
-  en haperingen veroorzaken, dus BT Audio weigert dat en waarschuwt je (uit te zetten).
+- **Eén adapter, één of meer apparaten**: standaard heeft elke adapter één speaker, dat geeft het stabielste geluid.
+  Je kunt één adapter ook meerdere speakers laten bedienen, of een speaker en een telefoon. Bluetooth verwerkt een
+  beperkte hoeveelheid gegevens, dus dan kan het geluid haperen.
+- **Een ESP32 als Bluetooth-adapter via wifi**: een [bordje aan een
+  oplader](https://github.com/jtk-works/ha-bt-audio-esp32-bluetooth-adapter) in een andere kamer speelt op een speaker
+  daar of ontvangt de muziek van een telefoon. BT Audio schrijft de firmware via USB en werkt die bij via wifi.
 - **Paneel in jouw taal**: volgt de taal van je Home Assistant-profiel (15 Europese talen, anders Engels).
 - **Standaard veilig**: paneel en API zijn alleen bereikbaar via Home Assistant (Ingress, achter de HA-login).
 
@@ -50,8 +56,8 @@ flowchart LR
   BT -- Bluetooth --> S2["Speaker 2"]
 ```
 
-Elke speaker heeft zijn eigen Bluetooth-adapter en zijn eigen speler in Music Assistant. Volume en knoppen werken in
-beide richtingen. Een telefoon neemt een speaker alleen over zolang hij speelt.
+Elke speaker heeft zijn eigen speler in Music Assistant en meestal zijn eigen Bluetooth-adapter. Volume en knoppen
+werken in beide richtingen. Een telefoon neemt een speaker alleen over zolang hij speelt.
 
 ## Vereisten
 
@@ -59,7 +65,7 @@ beide richtingen. Een telefoon neemt een speaker alleen over zolang hij speelt.
 |---|---|
 | Home Assistant | Home Assistant OS of Supervised (add-ons hebben de Supervisor nodig); `amd64` of `aarch64` |
 | Music Assistant | met de spelerprovider **Snapcast** (de ingebouwde Snapserver volstaat) |
-| Bluetooth-adapter | één adapter per speaker die tegelijk speelt (ingebouwd of USB, ondersteund door de HAOS-kernel) |
+| Bluetooth-adapter | ingebouwd of USB, ondersteund door de HAOS-kernel; het liefst één per speaker die tegelijk speelt, maar één kan er meerdere bedienen |
 | Speaker | elke Bluetooth-speaker met A2DP; AVRCP Absolute Volume voor de gedeelde volumeknop |
 
 ### Getest op
@@ -67,7 +73,7 @@ beide richtingen. Een telefoon neemt een speaker alleen over zolang hij speelt.
 | | |
 |---|---|
 | Computer | Dell OptiPlex 3000 met Proxmox: Home Assistant OS in een virtuele machine waaraan de Bluetooth-adapters zijn doorgegeven |
-| Bluetooth-adapter | UGREEN BT5.4 Adapter |
+| Bluetooth-adapter | UGREEN BT5.4 Adapter; ESP32-S3 + ESP32 (Wi-Fi) |
 | Speaker | JBL Go 3, JBL GO |
 | Telefoon | HONOR Magic6 Pro |
 
@@ -75,6 +81,7 @@ beide richtingen. Een telefoon neemt een speaker alleen over zolang hij speelt.
 
 1. Klik hierboven op **Repository toevoegen**, of voeg hem met de hand toe: Home Assistant → **Instellingen →
    Add-ons → Add-on winkel → ⋮ → Repositories** → plak `https://github.com/jtk-works/ha-bt-audio` → **Toevoegen**.
+   Sinds Home Assistant 2026.2 heten add-ons **Apps**.
 2. Zoek **BT Audio** in de add-on winkel en klik op **Installeren**. De image wordt op je apparaat gebouwd, dus de
    eerste installatie duurt een paar minuten.
 3. Klik op **Starten**, zet **Weergeven in zijbalk** aan en open **BT Audio** vanuit de zijbalk.
@@ -131,6 +138,26 @@ geleidelijk terug. ⚙ Instellingen → **Telefoons** wijzigt deze tijden of pau
 dempen. De volumeknoppen van de telefoon bewegen dezelfde schuifregelaar, en gesprekken blijven op de telefoon.
 
 Meer: [Muziek van je telefoon](bt_audio/DOCS.md#playing-from-a-phone) in de documentatie (in het Engels).
+
+## Een speaker in een andere kamer: ESP32
+
+De adapters van de Home Assistant-computer bereiken niet elke kamer. Een ESP32 op een telefoonlader werkt daar als
+extra Bluetooth-adapter via wifi: voor een speaker, voor een telefoon of voor allebei.
+
+<img src="docs/images/esp-write-en.png" width="49%" alt="Een ESP32 schrijven vanuit het paneel"> <img src="docs/images/adapters-en.png" width="49%" alt="Instellingen van een ESP32-adapter">
+
+1. Neem twee printplaten (ESP32-S3 + ESP32, of twee ESP32) en zes korte draden voor hoge kwaliteit, of één ESP32
+   zonder draden.
+2. Steek de printplaat in een USB-poort van de Home Assistant-computer en klik op ⚙ Instellingen → **Adapters** →
+   **Een ESP32 via USB schrijven**. Het paneel toont de bedrading voor jouw printplaten en stelt de wifi in. Zit de
+   printplaat aan een andere computer, gebruik dan de
+   [webpagina](https://jtk-works.github.io/ha-bt-audio-esp32-bluetooth-adapter/); je hoeft niets te installeren.
+3. Steek de printplaat in haar kamer in een lader. Ze verschijnt bij de adapters met een eigen naam, bijvoorbeeld
+   "Luna ESP32 Wi-Fi", en latere updates komen via wifi.
+
+Meer: [Adapter via wifi](bt_audio/DOCS.md#adapter-over-wi-fi-esp32) in de documentatie (in het Engels); geteste
+printplaten en de bedrading staan in de
+[firmware-repository](https://github.com/jtk-works/ha-bt-audio-esp32-bluetooth-adapter).
 
 ## Talen
 
@@ -191,4 +218,6 @@ De REST-API staat beschreven in [docs/API.md](docs/API.md).
 [GPL-3.0](LICENSE). Je mag BT Audio gratis gebruiken, bestuderen, aanpassen en delen. Verspreid je een aangepaste
 versie, dan moet die onder de GPL-3.0 blijven met de broncode beschikbaar.
 
-<!-- source: README.md 87c54f25e72f -->
+Software van anderen in BT Audio: [THIRD-PARTY.md](THIRD-PARTY.md).
+
+<!-- source: README.md 6c3af968cd0c -->
